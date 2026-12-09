@@ -1,0 +1,10 @@
+
+# فایل‌های محرمانه و بانک SQLite باید بیرون از گیت بمانند (پاک‌سازی ۰.۸۸)
+server_config.json
+server_config.secure.json
+nexus_warehouse.db
+nexus_warehouse.db-shm
+nexus_warehouse.db-wal
+# خروجی ساخت و کش پایتون
+installer_config/build/
+__pycache__/
