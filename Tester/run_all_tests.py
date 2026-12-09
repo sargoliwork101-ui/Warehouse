@@ -1,0 +1,37 @@
+# -*- coding: utf-8 -*-
+"""
+@file  Tester/run_all_tests.py
+@brief اجرای همه تست‌ها (قانون ۲) — آفلاین، بدون دیتابیس واقعی، بدون وابستگی خارجی
+@note  اجرا:  python Tester/run_all_tests.py     (کد خروج ۰ = سبز، ۱ = قرمز)
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
+
+
+def main():
+    suite = unittest.TestLoader().discover(HERE, pattern="test_*.py", top_level_dir=HERE)
+    result = unittest.TextTestRunner(verbosity=2, buffer=False).run(suite)
+
+    failures = len(result.failures)
+    errors = len(result.errors)
+    passed = result.testsRun - failures - errors - len(result.skipped)
+
+    print("\n" + "=" * 70)
+    print(f"خلاصه: {passed} سبز | {failures} قرمز | {errors} خطای اجرا | {len(result.skipped)} رد‌شده")
+    if result.failures:
+        print("\nایرادهای پیدا‌شده (قرمز):")
+        for test, trace in result.failures:
+            message = trace.strip().splitlines()[-1]
+            print(f" - {test.id().split('.')[-1]}: {message}")
+    print("=" * 70)
+    return 0 if result.wasSuccessful() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
