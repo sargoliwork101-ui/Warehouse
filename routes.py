@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.26 (مهاجرت کامل به MySQL - نسخه نهایی و جامع)
+# نسخه: 0.27 (مهاجرت کامل به MySQL - نسخه نهایی و جامع)
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -40,6 +40,17 @@ def extract_request_token() -> str:
     if header.lower().startswith('bearer '):
         return header[7:].strip()
     return (request.args.get('token') or '').strip()
+
+
+# [تگ: حذف امن فایل ناقص]
+# @param path مسیر فایل پشتیبان ناقص
+# فایل ناقص (خالی یا خروجی خطا) پاک می‌شود تا کاربر آن را پشتیبان سالم نپندارد.
+def remove_empty_file(path: str) -> None:
+    try:
+        if path and os.path.exists(path):
+            os.remove(path)
+    except OSError:
+        pass
 
 
 # [تگ: نام کاربر جاری]
@@ -183,6 +194,10 @@ def register_routes(app, server_state):
                             mysqldump_path = saved.get('mysqldump_path')
                 except: pass
 
+            # بررسی وجود برنامهٔ mysqldump قبل از شروع (خطای واضح به‌جای فایل خالی)
+            if not os.path.exists(mysqldump_path):
+                return jsonify({"success": False, "error": f"برنامه mysqldump پیدا نشد: {mysqldump_path}"}), 400
+
             dump_cmd = [
                 mysqldump_path,
                 f'--host={current_conf["host"]}',
@@ -191,10 +206,20 @@ def register_routes(app, server_state):
                 f'--port={current_conf["port"]}',
                 current_conf["database"]
             ]
-            
+
+            # اجرای دامپ و بررسی نتیجه: خروجی خالی یا خطا نباید «پشتیبان موفق» گزارش شود
             with open(dest_path, 'w', encoding='utf-8') as f:
-                subprocess.run(dump_cmd, stdout=f, check=True)
-                
+                result = subprocess.run(dump_cmd, stdout=f, stderr=subprocess.PIPE, check=False)
+
+            dump_error = (result.stderr or b"").decode('utf-8', errors='replace').strip()
+            if result.returncode != 0:
+                remove_empty_file(dest_path)
+                return jsonify({"success": False, "error": f"mysqldump با خطا تمام شد: {dump_error or result.returncode}"}), 400
+
+            if os.path.getsize(dest_path) == 0:
+                remove_empty_file(dest_path)
+                return jsonify({"success": False, "error": "خروجی پشتیبان خالی بود؛ فایل ناقص حذف شد"}), 400
+
             return jsonify({"success": True, "filename": filename})
         except Exception as e: return jsonify({"error": str(e)}), 500
 
@@ -252,6 +277,11 @@ def register_routes(app, server_state):
             return jsonify({"success": False, "error": "فقط فایل‌های .sql مجاز هستند"}), 400
 
         try:
+            content = file.read()
+            if not content.strip():
+                return jsonify({"success": False, "error": "فایل بازگردانی خالی است"}), 400
+            file.stream.seek(0)
+
             temp_path = os.path.join(BACKUP_FOLDER, "temp_restore.sql")
             file.save(temp_path)
             
@@ -295,6 +325,8 @@ def register_routes(app, server_state):
             
             if not os.path.exists(file_path):
                 return jsonify({"error": "File not found"}), 404
+            if os.path.getsize(file_path) == 0:
+                return jsonify({"success": False, "error": "فایل پشتیبان خالی است و بازگردانی نمی‌شود"}), 400
 
             current_conf = DB_CONFIG.copy()
             mysql_client_path = r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"

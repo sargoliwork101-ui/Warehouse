@@ -26,6 +26,16 @@ def translate(sql: str) -> str:
     )
     query = query.replace("NOW()", "CURRENT_TIMESTAMP")
     query = query.replace("%s", "?")
+
+    # --- ترجمهٔ DDL مخصوص MySQL برای اجرا روی SQLite (فقط در تست) ---
+    query = query.replace("INT AUTO_INCREMENT PRIMARY KEY", "INTEGER PRIMARY KEY AUTOINCREMENT")
+    query = re.sub(r"ENGINE=\w+\s*(DEFAULT\s+)?CHARSET=\w+", "", query)
+    query = re.sub(r"VARCHAR\(\d+\)|LONGTEXT|TEXT", "TEXT", query)
+    query = re.sub(r"DATETIME\s+DEFAULT\s+CURRENT_TIMESTAMP(\s+ON\s+UPDATE\s+CURRENT_TIMESTAMP)?",
+                   "TEXT DEFAULT CURRENT_TIMESTAMP", query)
+    query = query.replace("DOUBLE", "REAL")
+    # SQLite نسخهٔ پایتون ۳.۱۱ تابع CONCAT ندارد؛ با || جایگزین می‌شود
+    query = re.sub(r"CONCAT\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)", r"(\1 || \2)", query)
     return query
 
 
@@ -35,8 +45,23 @@ class FakeCursor:
         self._raw = connection.raw.cursor()
         self._dictionary = dictionary
         self.lastrowid = 0
+        self._precomputed = None
 
     def execute(self, sql, params=None):
+        # پرس‌وجوهای information_schema (بررسی وجود ستون) با PRAGMA شبیه‌سازی می‌شوند
+        if "information_schema.COLUMNS" in sql:
+            table = re.search(r"TABLE_NAME\s*=\s*'([^']+)'", sql)
+            column = re.search(r"COLUMN_NAME\s*=\s*'([^']+)'", sql)
+            found = 0
+            if table and column:
+                try:
+                    info = self._connection.raw.execute(f"PRAGMA table_info({table.group(1)})").fetchall()
+                    found = 1 if any(row[1] == column.group(1) for row in info) else 0
+                except sqlite3.Error:
+                    found = 0
+            self._precomputed = [((found,),)]
+            return self
+        self._precomputed = None
         try:
             self._raw.execute(translate(sql), tuple(params or ()))
         except sqlite3.IntegrityError as exc:
@@ -54,10 +79,23 @@ class FakeCursor:
         return dict(row) if self._dictionary else tuple(row)
 
     def fetchone(self):
+        if self._precomputed:
+            rows = self._precomputed.pop(0)
+            row = rows[0] if rows else None
+            if row is None:
+                return None
+            return self._tuple_to_dict(row) if self._dictionary else tuple(row)
         return self._shape(self._raw.fetchone())
 
     def fetchall(self):
+        if self._precomputed:
+            rows = self._precomputed.pop(0)
+            return [self._tuple_to_dict(r) if self._dictionary else tuple(r) for r in rows]
         return [self._shape(row) for row in self._raw.fetchall()]
+
+    @staticmethod
+    def _tuple_to_dict(row):
+        return {f"c{i}": value for i, value in enumerate(row)}
 
     def close(self):
         self._raw.close()

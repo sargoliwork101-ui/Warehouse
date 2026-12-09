@@ -1,0 +1,100 @@
+# -*- coding: utf-8 -*-
+"""
+@file  Tester/test_services.py
+@brief تست سرویس‌های جانبی: نرخ دلار (کش، ذخیره در دیتابیس، حالت آفلاین) و Watchdog
+@note  اینترنت لازم نیست؛ پاسخ سایت با mock شبیه‌سازی می‌شود.
+"""
+import json
+import os
+import sys
+import time
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
+
+try:
+    import services
+    from fake_mysql import FakeConnection, create_schema
+    DEPS_OK = services.SCRAPING_AVAILABLE
+except ImportError:
+    DEPS_OK = False
+
+FAKE_HTML = '<html><span data-col="info.last_trade.prc">price_dollar_rl: 1,000,000</span></html>'
+
+
+class FakeResponse:
+    def __init__(self, text=FAKE_HTML, status_code=200):
+        self.text = text
+        self.status_code = status_code
+
+
+@unittest.skipIf(not DEPS_OK, "requests/beautifulsoup نصب نیست")
+class UsdPriceTest(unittest.TestCase):
+    def setUp(self):
+        services.USD_CACHE.update({"price": 0, "date_str": "", "status": "init"})
+        self.db = FakeConnection()
+        create_schema(self.db)
+        services.get_db_connection = lambda: self.db
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_online_price_is_parsed_and_saved(self):
+        with mock.patch.object(services.requests, "get", return_value=FakeResponse()):
+            price = services.fetch_daily_usd_price()
+        self.assertEqual(price, 100_000)  # ۱٬۰۰۰٬۰۰۰ ریال ÷ ۱۰
+        self.assertEqual(services.USD_CACHE["status"], "online")
+        row = self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='last_usd_info'").fetchone()
+        self.assertIsNotNone(row, "قیمت در دیتابیس ذخیره نشد")
+        self.assertEqual(json.loads(row[0])["price"], 100_000)
+
+    def test_cache_prevents_repeated_requests(self):
+        with mock.patch.object(services.requests, "get", return_value=FakeResponse()) as getter:
+            services.fetch_daily_usd_price()
+            services.fetch_daily_usd_price()
+        self.assertEqual(getter.call_count, 1, "قیمت امروز باید از کش خوانده شود")
+
+    def test_offline_falls_back_to_saved_price(self):
+        self.db.raw.execute("INSERT INTO app_config (`key`, `value`) VALUES ('last_usd_info', ?)",
+                            (json.dumps({"price": 90_000, "date_str": "2026-12-08", "status": "online"}),))
+        self.db.commit()
+        with mock.patch.object(services.requests, "get", side_effect=OSError("offline")):
+            price = services.fetch_daily_usd_price()
+        self.assertEqual(price, 90_000, "بدون اینترنت باید آخرین قیمت ذخیره‌شده برگردد")
+        self.assertEqual(services.USD_CACHE["status"], "offline_db")
+
+    def test_bad_page_returns_zero_without_crash(self):
+        with mock.patch.object(services.requests, "get", return_value=FakeResponse("<html>no price</html>")):
+            price = services.fetch_daily_usd_price()
+        self.assertEqual(price, 0)
+        self.db.close()
+        self.db = FakeConnection()  # جلوگیری از خطای tearDown
+        create_schema(self.db)
+        services.get_db_connection = lambda: self.db
+
+
+class WatchdogTest(unittest.TestCase):
+    def test_exit_when_client_requests_shutdown(self):
+        state = {"last_heartbeat": time.time(), "shutdown_trigger": True}
+        with mock.patch.object(services.time, "sleep", return_value=None), \
+                mock.patch.object(services.os, "_exit", side_effect=SystemExit) as exiter:
+            with self.assertRaises(SystemExit):
+                services.watchdog_service(state, 70)
+        exiter.assert_called_once()
+
+    def test_exit_when_heartbeat_expires(self):
+        # مهلت صفر: اولین بررسی باید سرور را ببندد (بدون انتظار واقعی ۷۰ ثانیه)
+        state = {"last_heartbeat": time.time() - 10_000, "shutdown_trigger": False}
+        with mock.patch.object(services.time, "sleep", return_value=None), \
+                mock.patch.object(services.os, "_exit", side_effect=SystemExit) as exiter:
+            with self.assertRaises(SystemExit):
+                services.watchdog_service(state, 0)
+        exiter.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

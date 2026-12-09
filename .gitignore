@@ -1,0 +1,19 @@
+# کش پایتون و ابزارهای تست
+__pycache__/
+*.py[cod]
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+
+# فایل‌های بک‌آپ دیتابیس: خروجی محلی است و نباید در گیت بیاید
+backups/*.sql
+
+# لاگ‌ها و فایل‌های موقت
+*.log
+*.tmp
+
+# محیط مجازی و ماژول‌های نود
+.venv/
+venv/
+node_modules/

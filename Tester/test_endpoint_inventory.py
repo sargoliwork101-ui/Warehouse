@@ -1,0 +1,99 @@
+# -*- coding: utf-8 -*-
+"""
+@file  Tester/test_endpoint_inventory.py
+@brief قفل کردن فهرست اندپوینت‌ها: هیچ مسیری نباید در ریفاکتور گم یا عوض شود
+@note  این تست «تور ایمنی» خرد کردن routes.py است. اگر مسیری حذف/اضافه/تغییر نام دهد،
+       اینجا قرمز می‌شود و باید آگاهانه به‌روزرسانی شود.
+"""
+import os
+import re
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+ROUTE_PATTERN = re.compile(
+    r"@app\.route\(\s*['\"]([^'\"]+)['\"]\s*(?:,\s*methods=\[([^\]]*)\])?\)\s*\n\s*def\s+(\w+)"
+)
+
+# فهرست تثبیت‌شده: (مسیر، متدها، نام تابع)
+EXPECTED = [
+    ("/", ('GET',), "serve_index"),
+    ("/api/heartbeat", ('POST',), "heartbeat"),
+    ("/api/client_closed", ('POST',), "client_closed"),
+    ("/api/exit_app", ('POST',), "exit_app"),
+    ("/api/backup/create", ('POST',), "create_backup"),
+    ("/api/backup/download/<filename>", ('GET',), "download_backup"),
+    ("/api/backup/list", ('GET',), "list_backups"),
+    ("/api/backup/restore_upload", ('POST',), "restore_database_upload"),
+    ("/api/backup/restore/<filename>", ('POST',), "restore_backup"),
+    ("/api/backup/delete/<filename>", ('DELETE',), "delete_backup"),
+    ("/api/login", ('POST',), "login"),
+    ("/api/logout", ('POST',), "logout"),
+    ("/api/users", ('GET',), "get_users"),
+    ("/api/users/save", ('POST',), "save_user"),
+    ("/api/users/delete/<int:id>", ('DELETE',), "delete_user"),
+    ("/api/user/change_password", ('POST',), "change_password_api"),
+    ("/api/settings/config", ('GET',), "get_config"),
+    ("/api/settings/config", ('POST',), "save_config"),
+    ("/api/settings/rename", ('POST',), "rename_item_api"),
+    ("/api/parts", ('GET',), "get_parts"),
+    ("/api/save", ('POST',), "save_part"),
+    ("/api/withdraw", ('POST',), "withdraw_parts"),
+    ("/api/delete/<int:id>", ('DELETE',), "delete_part"),
+    ("/api/contacts", ('GET',), "get_contacts"),
+    ("/api/contacts/save", ('POST',), "save_contact"),
+    ("/api/contacts/delete/<int:id>", ('DELETE',), "delete_contact"),
+    ("/api/log", ('GET',), "get_log"),
+    ("/api/inventory/stats", ('GET',), "get_inventory_stats"),
+    ("/api/log/delete/<int:log_id>", ('DELETE',), "delete_log_entry"),
+    ("/api/log/update", ('POST',), "update_log_entry"),
+    ("/api/admin/server-settings", ('GET', 'POST'), "server_settings"),
+    ("/api/projects", ('GET',), "get_projects"),
+    ("/api/projects/save", ('POST',), "save_project"),
+    ("/api/projects/delete/<int:id>", ('DELETE',), "delete_project"),
+    ("/api/projects/<int:id>/details", ('GET',), "get_project_details"),
+    ("/api/projects/save_details", ('POST',), "save_project_details"),
+    ("/api/projects/deduct", ('POST',), "deduct_project_bom"),
+    ("/api/projects/duplicate/<int:id>", ('POST',), "duplicate_project"),
+]
+
+
+def current_routes():
+    """خواندن روت‌ها از همهٔ فایل‌های routes_*.py و routes.py"""
+    found = []
+    for name in sorted(os.listdir(ROOT)):
+        if not name.startswith("routes") or not name.endswith(".py"):
+            continue
+        with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
+            source = fh.read()
+        for path, methods, func in ROUTE_PATTERN.findall(source):
+            method_list = tuple(sorted({m.strip().strip("'\"") for m in methods.split(",")})) if methods else ("GET",)
+            found.append((path, method_list, func))
+    return sorted(found)
+
+
+class EndpointInventoryTest(unittest.TestCase):
+    def test_routes_are_unchanged(self):
+        expected = sorted(EXPECTED)
+        actual = current_routes()
+        missing = [item for item in expected if item not in actual]
+        extra = [item for item in actual if item not in expected]
+        self.assertEqual(
+            (missing, extra), ([], []),
+            f"مسیرهای گم‌شده: {missing} | مسیرهای تازه: {extra}",
+        )
+
+    def test_no_duplicate_endpoint_function_names(self):
+        """نام تابع در Flask همان نام endpoint است؛ تکراری بودن یعنی خطای ثبت روت."""
+        names = [item[2] for item in current_routes()]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        self.assertEqual(duplicates, [], f"نام تابع تکراری: {duplicates}")
+
+    def test_route_count_is_stable(self):
+        self.assertEqual(len(current_routes()), 38)
+
+
+if __name__ == "__main__":
+    unittest.main()
