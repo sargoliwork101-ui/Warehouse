@@ -1,0 +1,302 @@
+# ==============================================================================
+# نسخه: 0.28
+# فایل: routes_admin.py
+# تهیه کننده: ------
+# توضیحات کلی فایل:
+# مدیریت: کاربران، تنظیمات برنامه، تغییر نام، مخاطبین و تنظیمات سرور.
+# این فایل بخشی از routes.py است که برای خوانایی به فایل جداگانه منتقل شده؛
+# منطق هیچ اندپوینتی تغییر نکرده و فقط محل تعریف آن‌ها جدا شده است.
+# اتصال با register_routes در routes.py انجام می‌شود.
+# ==============================================================================
+
+import os
+import json
+
+import mysql.connector
+from flask import jsonify, request
+
+import config
+import database
+from auth_utils import hash_password, parse_permissions_recursive
+
+
+def register_admin_routes(app, server_state):
+    @app.route('/api/users', methods=['GET'])
+    def get_users():
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT id, username, role, full_name, mobile, permissions FROM users")
+            users = cursor.fetchall()
+            result = []
+            for u in users:
+                u['permissions'] = parse_permissions_recursive(u['permissions'])
+                result.append(u)
+            return jsonify(result)
+        finally:
+            cursor.close()
+            conn.close()
+
+    # ------------------------------------------------------------------------------
+    # ذخیره کاربر: افزودن کاربر جدید یا ویرایش اطلاعات و دسترسی‌های کاربر فعلی
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/users/save', methods=['POST'])
+    def save_user():
+        try:
+            d = request.json
+            user_id = d.get('id'); username = d.get('username'); password = d.get('password')
+            role = d.get('role', 'operator'); full_name = d.get('full_name', ''); mobile = d.get('mobile', '')
+            perms_input = d.get('permissions', {})
+            if isinstance(perms_input, str): perms_input = parse_permissions_recursive(perms_input)
+            perms_json = json.dumps(perms_input)
+            if not username: return jsonify({"error": "نام کاربری الزامی است"}), 400
+
+            conn = database.get_db_connection()
+            cursor = conn.cursor()
+            try:
+                if user_id:
+                    if password and password.strip():
+                        cursor.execute("UPDATE users SET username=%s, password=%s, role=%s, full_name=%s, mobile=%s, permissions=%s WHERE id=%s", 
+                                    (username, hash_password(password), role, full_name, mobile, perms_json, user_id))
+                    else:
+                        cursor.execute("UPDATE users SET username=%s, role=%s, full_name=%s, mobile=%s, permissions=%s WHERE id=%s", 
+                                    (username, role, full_name, mobile, perms_json, user_id))
+                else:
+                    if not password: return jsonify({"error": "رمز عبور برای کاربر جدید الزامی است"}), 400
+                    cursor.execute("INSERT INTO users (username, password, role, full_name, mobile, permissions) VALUES (%s, %s, %s, %s, %s, %s)", 
+                                (username, hash_password(password), role, full_name, mobile, perms_json))
+                conn.commit()
+                return jsonify({"success": True})
+            finally:
+                cursor.close()
+                conn.close()
+        except mysql.connector.Error as err:
+            if err.errno == 1062: return jsonify({"error": "نام کاربری تکراری است"}), 400
+            return jsonify({"error": str(err)}), 500
+        except Exception as e: return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # حذف کاربر: حذف اکانت کاربر (به استثنای کاربر ادمین اصلی)
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/users/delete/<int:id>', methods=['DELETE'])
+    def delete_user(id: int):
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT username FROM users WHERE id=%s", (id,))
+            target = cursor.fetchone()
+            if target and target['username'] == 'admin': return jsonify({"error": "کاربر ادمین اصلی قابل حذف نیست"}), 403
+            cursor.execute("DELETE FROM users WHERE id=%s", (id,))
+            conn.commit()
+            return jsonify({"success": True})
+        finally:
+            cursor.close()
+            conn.close()
+
+    # ------------------------------------------------------------------------------
+    # تغییر رمز عبور: به‌روزرسانی گذرواژه کاربر فعلی با تایید رمز عبور قبلی
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/settings/config', methods=['GET'])
+    def get_config():
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+            row = cursor.fetchone()
+            if row: 
+                stored_config = json.loads(row['value'])
+                for key, val in config.DEFAULT_COMPONENT_CONFIG.items():
+                    if key not in stored_config: stored_config[key] = val
+                return jsonify(stored_config)
+            return jsonify(config.DEFAULT_COMPONENT_CONFIG)
+        finally:
+            cursor.close()
+            conn.close()
+
+    # ------------------------------------------------------------------------------
+    # ذخیره کانفیگ: ثبت تنظیمات جدید و بروزرسانی کدهای انبار در صورت تغییر پیشوند
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/settings/config', methods=['POST'])
+    def save_config():
+        try:
+            new_config = request.json
+            conn = database.get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            try:
+                cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+                old_row = cursor.fetchone()
+                if old_row:
+                    old_config = json.loads(old_row['value'])
+                    for category, settings in new_config.items():
+                        if category in old_config:
+                            old_prefix = old_config[category].get('prefix')
+                            new_prefix = settings.get('prefix')
+                            if old_prefix and new_prefix and old_prefix != new_prefix:
+                                # استفاده از CONCAT در MySQL برای اتصال رشته‌ها
+                                cursor.execute(
+                                    "UPDATE parts SET part_code = CONCAT(%s, SUBSTR(part_code, %s)) WHERE type = %s AND part_code LIKE %s",
+                                    (new_prefix, len(old_prefix) + 1, category, f"{old_prefix}%")
+                                )
+                                cursor.execute(
+                                    "UPDATE purchase_log SET part_code = CONCAT(%s, SUBSTR(part_code, %s)) WHERE type = %s AND part_code LIKE %s",
+                                    (new_prefix, len(old_prefix) + 1, category, f"{old_prefix}%")
+                                )
+
+                # استفاده از ON DUPLICATE KEY UPDATE در MySQL برای شبیه‌سازی Replace
+                cursor.execute(
+                    "INSERT INTO app_config (`key`, `value`) VALUES (%s, %s) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)", 
+                    ('component_config', json.dumps(new_config))
+                )
+                conn.commit()
+                return jsonify({"success": True})
+            finally:
+                cursor.close()
+                conn.close()
+        except Exception as e: 
+            return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # تغییر نام آیتم: به‌روزرسانی نام دسته‌ها یا آیتم‌های لیست در کل دیتابیس
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/settings/rename', methods=['POST'])
+    def rename_item_api():
+        try:
+            d = request.json
+            mode = d.get('mode'); old_val = d.get('oldVal'); new_val = d.get('newVal'); category = d.get('category'); list_name = d.get('listName')
+            if not old_val or not new_val: return jsonify({"error": "مقادیر نمی‌توانند خالی باشند"}), 400
+
+            conn = database.get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            try:
+                cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+                row = cursor.fetchone()
+                if not row: return jsonify({"error": "خطا در بارگذاری تنظیمات"}), 500
+                config = json.loads(row['value'])
+
+                if mode == 'category':
+                    if old_val not in config: return jsonify({"error": "دسته یافت نشد"}), 404
+                    if new_val in config: return jsonify({"error": "دسته جدید از قبل وجود دارد"}), 400
+                    config[new_val] = config.pop(old_val); config[new_val]['label'] = new_val 
+                    cursor.execute("UPDATE parts SET type = %s WHERE type = %s", (new_val, old_val))
+                elif mode == 'item':
+                    if category not in config: return jsonify({"error": "دسته یافت نشد"}), 404
+                    target_list = config[category].get(list_name)
+                    if target_list is None or old_val not in target_list: return jsonify({"error": "آیتم یافت نشد"}), 404
+                    idx = target_list.index(old_val); target_list[idx] = new_val
+                    col_map = {'packages': 'package', 'techs': 'tech', 'locations': 'storage_location', 'paramOptions': 'watt'}
+                    if list_name in col_map:
+                        db_col = col_map[list_name]
+                        if category == 'General' and list_name == 'locations': 
+                            cursor.execute(f"UPDATE parts SET `{db_col}` = %s WHERE `{db_col}` = %s", (new_val, old_val))
+                        else: 
+                            cursor.execute(f"UPDATE parts SET `{db_col}` = %s WHERE `{db_col}` = %s AND type = %s", (new_val, old_val, category))
+
+                cursor.execute("UPDATE app_config SET `value` = %s WHERE `key` = 'component_config'", (json.dumps(config),))
+                conn.commit()
+                return jsonify({"success": True})
+            finally:
+                cursor.close()
+                conn.close()
+        except Exception as e: return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # [بخش: مدیریت موجودی و تراکنش‌ها (Parts & Transactions)]
+    # مدیریت اصلی قطعات شامل ثبت، ورود، خروج و حذف.
+    # ------------------------------------------------------------------------------
+
+    # ------------------------------------------------------------------------------
+    # لیست قطعات: دریافت مشخصات تمامی کالاهای موجود در انبار
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/contacts', methods=['GET'])
+    def get_contacts():
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute('SELECT * FROM contacts ORDER BY name ASC')
+            rows = cursor.fetchall()
+            return jsonify(rows)
+        finally:
+            cursor.close()
+            conn.close()
+
+    # ------------------------------------------------------------------------------
+    # ذخیره مخاطب: افزودن تامین‌کننده جدید یا ویرایش اطلاعات فعلی
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/contacts/save', methods=['POST'])
+    def save_contact():
+        try:
+            d = request.json
+            params = (d.get("name"), d.get("phone"), d.get("mobile"), d.get("fax"), d.get("website"), d.get("email"), d.get("address"), d.get("notes"))
+
+            conn = database.get_db_connection()
+            cursor = conn.cursor()
+            try:
+                if d.get('id'): 
+                    cursor.execute("UPDATE contacts SET name=%s, phone=%s, mobile=%s, fax=%s, website=%s, email=%s, address=%s, notes=%s WHERE id=%s", (*params, d['id']))
+                else: 
+                    cursor.execute("INSERT INTO contacts (name, phone, mobile, fax, website, email, address, notes) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", params)
+                conn.commit()
+                return jsonify({"success": True})
+            finally:
+                cursor.close()
+                conn.close()
+        except Exception as e: return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # حذف مخاطب: پاک کردن یک تامین‌کننده از لیست مخاطبین
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/contacts/delete/<int:id>', methods=['DELETE'])
+    def delete_contact(id: int):
+        conn = database.get_db_connection()
+        cursor = conn.cursor()
+        try:
+            cursor.execute('DELETE FROM contacts WHERE id = %s', (id,))
+            conn.commit()
+            return jsonify({"success": True})
+        finally:
+            cursor.close()
+            conn.close()
+
+    # ------------------------------------------------------------------------------
+    # [بخش: لاگ و آمار (Logs & Stats)]
+    # ------------------------------------------------------------------------------
+
+    # ------------------------------------------------------------------------------
+    # دریافت لاگ: مشاهده تاریخچه کامل ورود و خروج کالاها
+    # ------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------
+    # دریافت لاگ: اصلاح شده برای تبدیل فرمت زمان و جلوگیری از خطای JSON
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/admin/server-settings', methods=['GET', 'POST'])
+    def server_settings():
+        if request.method == 'GET':
+            if os.path.exists(database.SERVER_CONFIG_FILE):
+                with open(database.SERVER_CONFIG_FILE, 'r', encoding='utf-8') as f:
+                    return jsonify(json.load(f))
+            # اگر فایل وجود نداشت، تنظیمات پیش‌فرض را از config برگردان
+            return jsonify(config.DB_CONFIG)
+
+        # بخش POST برای ذخیره تنظیمات (که از قبل در admin_server.js داشتی)
+        new_settings = request.json
+        try:
+            with open(database.SERVER_CONFIG_FILE, 'w', encoding='utf-8') as f:
+                json.dump(new_settings, f, indent=4)
+            return jsonify({"success": True})
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # [بخش جدید: ماژول مدیریت پروژه‌ها و BOM]
+    # اضافه شده در نسخه 0.23 - شامل APIهای CRUD پروژه، BOM و کسر از انبار
+    # ------------------------------------------------------------------------------
+
+    # 1. دریافت لیست پروژه‌ها (با شمارش تعداد قطعات BOM)

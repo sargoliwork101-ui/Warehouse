@@ -11,12 +11,19 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-FILES = ["warehouse_app.py", "config.py", "database.py", "routes.py", "services.py", "auth_utils.py"]
+ROUTE_FILES = ["routes.py", "routes_common.py", "routes_auth.py", "routes_parts.py",
+               "routes_projects.py", "routes_admin.py", "routes_backup.py"]
+FILES = ["warehouse_app.py", "config.py", "database.py", "services.py", "auth_utils.py"] + ROUTE_FILES
 
 
 def read(name):
     with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
         return fh.read()
+
+
+def read_all_routes():
+    """متن همهٔ ماژول‌های مسیر، برای تست‌هایی که به «کل مسیرها» نگاه می‌کنند"""
+    return "\n".join(read(name) for name in ROUTE_FILES)
 
 
 def find_lines(name, pattern):
@@ -50,7 +57,7 @@ class SecurityAuditTest(unittest.TestCase):
 
     def test_backup_routes_sanitize_filename(self):
         """مسیر ورودی بک‌آپ باید basename شود (جلوگیری از Path Traversal)."""
-        source = read("routes.py")
+        source = read_all_routes()
         unsafe = []
         for func in ("download_backup", "delete_backup"):
             block = re.search(rf"def {func}\(.*?(?=\n    @app\.route|\Z)", source, re.DOTALL)
@@ -60,7 +67,7 @@ class SecurityAuditTest(unittest.TestCase):
 
     def test_restore_upload_validates_content(self):
         """آپلود بازگردانی فقط پسوند را چک می‌کند؛ محتوا بدون اعتبارسنجی روی دیتابیس اجرا می‌شود."""
-        source = read("routes.py")
+        source = read_all_routes()
         block = re.search(r"def restore_database_upload\(.*?(?=\n    @app\.route|\Z)", source, re.DOTALL)
         self.assertIsNotNone(block, "تابع restore_database_upload پیدا نشد")
         self.assertIn("endswith('.sql')", block.group(0), "چک پسوند تغییر کرده؛ این تست را بازبینی کن")
@@ -82,8 +89,8 @@ class SecurityAuditTest(unittest.TestCase):
 
     def test_all_api_routes_go_through_token_guard(self):
         """همهٔ /api/* باید از دروازهٔ مشترک رد شوند، نه اینکه هر روت جدا محافظت شود."""
-        source = read("routes.py")
-        self.assertIn("@app.before_request", source, "دروازهٔ احراز هویت سراسری در routes.py نیست")
+        source = read_all_routes()
+        self.assertIn("@app.before_request", source, "دروازهٔ احراز هویت سراسری در ماژول‌های مسیر نیست")
         self.assertIn("PUBLIC_API_PATHS", source, "فهرست مسیرهای عمومی تعریف نشده")
         self.assertIn("get_session(", source, "توکن ورود بررسی نمی‌شود")
         self.assertIn("/api/login", source)

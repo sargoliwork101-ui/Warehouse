@@ -6,9 +6,11 @@
        هدف اصلی: «پشتیبان خالی» نباید به‌عنوان موفقیت گزارش شود.
 """
 import json
+import mysql.connector
 import os
 import sys
 import tempfile
+import subprocess
 import unittest
 from unittest import mock
 
@@ -20,6 +22,8 @@ sys.path.insert(0, HERE)
 try:
     from flask import Flask
 
+    import database as database_module
+    import config as config_module
     import routes as routes_module
     from auth_session import clear_all_sessions
     from auth_utils import hash_password
@@ -65,10 +69,14 @@ class BackupRoutesTest(unittest.TestCase):
         )
         self.db.commit()
 
-        routes_module.get_db_connection = lambda: self.db
-        routes_module.BACKUP_FOLDER = self.backup_dir
-        routes_module.SERVER_CONFIG_FILE = self.config_path
-        routes_module.mysql.connector.Error = FakeMySQLError
+        # مقادیر واقعی نگه داشته می‌شوند تا بعد از تست به حالت اول برگردند
+        self._real_db_getter = database_module.get_db_connection
+        self._real_backup_folder = config_module.BACKUP_FOLDER
+        self._real_config_file = database_module.SERVER_CONFIG_FILE
+        database_module.get_db_connection = lambda: self.db
+        config_module.BACKUP_FOLDER = self.backup_dir
+        database_module.SERVER_CONFIG_FILE = self.config_path
+        mysql.connector.Error = FakeMySQLError
 
         app = Flask(__name__)
         app.config["TESTING"] = True
@@ -79,6 +87,9 @@ class BackupRoutesTest(unittest.TestCase):
         self.headers = {"Authorization": f"Bearer {token}"}
 
     def tearDown(self):
+        database_module.get_db_connection = self._real_db_getter
+        config_module.BACKUP_FOLDER = self._real_backup_folder
+        database_module.SERVER_CONFIG_FILE = self._real_config_file
         clear_all_sessions()
         self.db.close()
         for base, _dirs, files in os.walk(self.tmp, topdown=False):
@@ -96,7 +107,7 @@ class BackupRoutesTest(unittest.TestCase):
                 std.write(content)
             return FakeCompleted(0)
 
-        return mock.patch.object(routes_module.subprocess, "run", side_effect=fake_run)
+        return mock.patch.object(subprocess, "run", side_effect=fake_run)
 
     def test_empty_dump_is_reported_as_error_and_file_removed(self):
         with self._save_fake_dump(""):
@@ -115,7 +126,7 @@ class BackupRoutesTest(unittest.TestCase):
             self.assertIn("CREATE TABLE", fh.read())
 
     def test_failed_dump_reports_error_and_keeps_no_file(self):
-        with mock.patch.object(routes_module.subprocess, "run", return_value=FakeCompleted(2, b"access denied")):
+        with mock.patch.object(subprocess, "run", return_value=FakeCompleted(2, b"access denied")):
             response = self.client.post("/api/backup/create", json={"username": "admin"}, headers=self.headers)
         self.assertEqual(response.status_code, 400)
         self.assertIn("mysqldump", response.get_json().get("error", ""))

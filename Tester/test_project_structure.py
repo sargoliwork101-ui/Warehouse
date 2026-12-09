@@ -38,7 +38,8 @@ class ProjectStructureTest(unittest.TestCase):
     def test_no_sqlite_database_used_by_code(self):
         """فایل‌های SQLite بازمانده نباید در کد صدا زده شوند (منبع داده فقط MySQL است)."""
         offenders = []
-        for name in ("warehouse_app.py", "config.py", "database.py", "routes.py", "services.py"):
+        route_files = [n for n in os.listdir(ROOT) if n == "routes.py" or (n.startswith("routes_") and n.endswith(".py"))]
+        for name in ["warehouse_app.py", "config.py", "database.py", "services.py"] + sorted(route_files):
             with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
                 text = fh.read()
             if "nexus_warehouse.db" in text or "sqlite3" in text:

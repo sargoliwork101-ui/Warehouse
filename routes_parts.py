@@ -1,0 +1,513 @@
+# ==============================================================================
+# نسخه: 0.28
+# فایل: routes_parts.py
+# تهیه کننده: ------
+# توضیحات کلی فایل:
+# هستهٔ انبار: قطعات، ثبت ورود، برداشت، حذف، لاگ و آمار موجودی.
+# این فایل بخشی از routes.py است که برای خوانایی به فایل جداگانه منتقل شده؛
+# منطق هیچ اندپوینتی تغییر نکرده و فقط محل تعریف آن‌ها جدا شده است.
+# اتصال با register_routes در routes.py انجام می‌شود.
+# ==============================================================================
+
+import json
+from datetime import datetime
+
+from flask import jsonify, request, Response
+
+import database
+import services
+from routes_common import current_username, get_current_jalali_date
+
+
+def register_parts_routes(app, server_state):
+    @app.route('/api/parts', methods=['GET'])
+    def get_parts():
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute('SELECT * FROM parts ORDER BY id DESC')
+            parts = cursor.fetchall()
+            return jsonify(parts)
+        finally:
+            cursor.close()
+            conn.close()
+
+    # ------------------------------------------------------------------------------
+    # [تگ: تابع کمکی تشخیص تغییرات]
+    # مقایسه داده‌های قدیم و جدید و تولید گزارش متنی از تغییرات برای ثبت در لاگ
+    # ------------------------------------------------------------------------------
+    # [تگ: تابع کمکی گزارش تغییرات - نسخه کامل و دقیق]
+    def generate_change_report(old_data, new_data):
+        changes = []
+
+        # لیست کامل تمام فیلدهایی که باید چک شوند (هیچ موردی حذف نشده است)
+        field_labels = {
+            'val': 'نام قطعه',
+            'quantity': 'موجودی',
+            'unit': 'واحد',
+            'toman_price': 'قیمت (تومان)',
+            'usd_rate': 'نرخ دلار',
+            'type': 'دسته',
+            'package': 'پکیج',
+            'tolerance': 'تولرانس',
+            'watt': 'توان/مشخصه',
+            'tech': 'تکنولوژی',
+            'vendor_name': 'فروشنده',
+            'storage_location': 'آدرس/محل نگهداری',
+            'part_code': 'کد انبار',
+            'invoice_number': 'شماره فاکتور',
+            'min_quantity': 'حد حداقل',
+            'buy_date': 'تاریخ خرید',
+            'purchase_links': 'لینک خرید',
+            'reason': 'دلیل خرید/پروژه',
+            'description': 'توضیحات',
+            'list5': 'فیلد ۵', 'list6': 'فیلد ۶', 'list7': 'فیلد ۷', 
+            'list8': 'فیلد ۸', 'list9': 'فیلد ۹', 'list10': 'فیلد ۱۰'
+        }
+
+        # نگاشت نام‌های احتمالی متفاوت در فرانت‌اند به نام‌های دیتابیس
+        key_map = {
+            'qty': 'quantity', 
+            'price_toman': 'toman_price',
+            'price': 'toman_price',
+            'location': 'storage_location',
+            'pkg': 'package', 
+            'tol': 'tolerance',
+            'desc': 'description',
+            'date': 'buy_date',
+            'min_qty': 'min_quantity'
+        }
+
+        for key, label in field_labels.items():
+            # دریافت مقدار جدید (اول با کلید اصلی، اگر نبود با کلید جایگزین)
+            new_val = new_data.get(key)
+            if new_val is None:
+                # جستجوی کلید معادل در دیتای ورودی فرانت
+                front_key = next((k for k, v in key_map.items() if v == key), key)
+                new_val = new_data.get(front_key)
+
+            # دریافت مقدار قدیم
+            old_val = old_data.get(key)
+
+            # تبدیل به رشته و حذف فاصله‌ها برای مقایسه دقیق
+            s_new = str(new_val if new_val is not None else '').strip()
+            s_old = str(old_val if old_val is not None else '').strip()
+
+            # نادیده گرفتن تفاوت‌های جزئی در اعداد اعشاری (مثلاً 100.0 با 100) و None با ''
+            if s_old == 'None': s_old = ''
+            if s_new == 'None': s_new = ''
+
+            try:
+                # اگر هر دو عدد هستند، مقایسه عددی کن
+                if s_old and s_new and float(s_old) == float(s_new): continue
+            except ValueError:
+                pass
+
+            # اگر واقعاً تغییری رخ داده باشد
+            if s_new != s_old:
+                if not s_old:
+                    changes.append(f"{label}: {s_new}")
+                else:
+                    changes.append(f"{label}: {s_old} -> {s_new}")
+
+        # [نکته مهم]: اگر لیست تغییرات خالی بود، None برمی‌گرداند تا در تابع اصلی لاگ نشود
+        return " | ".join(changes) if changes else None
+
+    # ------------------------------------------------------------------------------
+    # ذخیره قطعه: ثبت قطعه جدید، شارژ موجودی یا ویرایش مشخصات فنی
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/save', methods=['POST'])
+    def save_part():
+        try:
+            d = request.json
+            part_id = d.get('id'); username = current_username()
+
+            # تبدیل و پاکسازی اعداد
+            raw_price = str(d.get("price", "")).replace(',', ''); price = float(raw_price) if raw_price and raw_price.replace('.', '', 1).isdigit() else 0.0
+            raw_usd = str(d.get("usd_rate", "")).replace(',', ''); usd_rate = float(raw_usd) if raw_usd and raw_usd.replace('.', '', 1).isdigit() else 0.0
+            inv_num = d.get("invoice_number", "")
+
+            # زمان دقیق سرور
+            now_dt = datetime.now()
+            current_timestamp = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+
+            conn = database.get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            try:
+                # بررسی وجود ID
+                if part_id:
+                    cursor.execute("SELECT id FROM parts WHERE id = %s", (part_id,))
+                    if not cursor.fetchone(): part_id = None
+
+                # تولید کد قطعه خودکار (اگر جدید باشد)
+                part_code = d.get("part_code", "")
+                if not part_id and not part_code:
+                    cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+                    row_cfg = cursor.fetchone()
+                    component_config = json.loads(row_cfg['value']) if row_cfg else {}
+                    prefix = component_config.get(d.get("type"), {}).get("prefix", "PRT")
+
+                    cursor.execute("SELECT part_code FROM parts WHERE type = %s AND part_code LIKE %s ORDER BY part_code DESC LIMIT 1", (d.get("type"), f"{prefix}%"))
+                    last_row = cursor.fetchone()
+                    next_num = 1
+                    if last_row and last_row['part_code']:
+                        try: next_num = int(last_row['part_code'][len(prefix):]) + 1
+                        except: pass
+                    part_code = f"{prefix}{str(next_num).zfill(9)}"
+
+                links = d.get("purchase_links", []); links_json = json.dumps(links[:5]) if isinstance(links, list) else "[]"
+
+                # دیکشنری داده‌های جدید (Payload)
+                payload = {
+                    "val": d.get("val", ""), "watt": d.get("watt", ""), "tolerance": d.get("tol", ""), "package": d.get("pkg", ""), "type": d.get("type", ""), 
+                    "buy_date": d.get("date", ""), "quantity": int(d.get("qty") or 0), "toman_price": price, 
+                    "reason": d.get("reason", ""), "min_quantity": int(d.get("min_qty") or 1), "vendor_name": d.get("vendor_name", ""),
+                    "last_modified_by": username, "storage_location": d.get("location", ""), "tech": d.get("tech", ""), 
+                    "usd_rate": usd_rate, "purchase_links": links_json, "invoice_number": inv_num, "entry_date": current_timestamp, "part_code": part_code,
+                    "list5": d.get("list5", ""), "list6": d.get("list6", ""), "list7": d.get("list7", ""), 
+                    "list8": d.get("list8", ""), "list9": d.get("list9", ""), "list10": d.get("list10", "")
+                }
+
+                rid = None
+                qty_change = payload['quantity']
+                op = 'ENTRY (New)'
+                final_edit_report = "" # متنی که قرار است در ستون edit_reason ذخیره شود
+
+                # --- سناریوی ۱: ویرایش قطعه موجود ---
+                if part_id:
+                    cursor.execute('SELECT * FROM parts WHERE id = %s', (part_id,))
+                    old_data = cursor.fetchone()
+
+                    if old_data:
+                        # محاسبه تغییر تعداد
+                        old_q = old_data['quantity']
+                        qty_change = payload['quantity'] - old_q
+
+                        if qty_change > 0: op = 'ENTRY (Refill)'
+                        elif qty_change < 0: op = 'UPDATE (Decrease)'
+                        else: op = 'UPDATE (Edit)'
+
+                        # [استفاده از تابع هوشمند] تولید گزارش تغییرات
+                        final_edit_report = generate_change_report(old_data, payload)
+
+                        # قانون مهم: اگر هیچ چیزی تغییر نکرده، عملیات را کنسل کن
+                        if qty_change == 0 and not final_edit_report:
+                            return jsonify({"success": True, "message": "No changes detected"})
+
+                        # انجام آپدیت در جدول parts
+                        cursor.execute("""UPDATE parts SET val=%s, watt=%s, tolerance=%s, package=%s, type=%s, buy_date=%s, quantity=%s, toman_price=%s, reason=%s, min_quantity=%s, vendor_name=%s, last_modified_by=%s, storage_location=%s, tech=%s, usd_rate=%s, purchase_links=%s, invoice_number=%s, entry_date=%s, part_code=%s, list5=%s, list6=%s, list7=%s, list8=%s, list9=%s, list10=%s WHERE id=%s""", (*payload.values(), part_id))
+                        rid = part_id
+
+                # --- سناریوی ۲: قطعه جدید (یا ادغام) ---
+                if not rid:
+                    # چک کردن تکراری بودن
+                    dup_sql = "SELECT id, quantity FROM parts WHERE val=%s AND watt=%s AND tolerance=%s AND package=%s AND type=%s AND tech=%s AND storage_location=%s"
+                    dup_params = (payload['val'], payload['watt'], payload['tolerance'], payload['package'], payload['type'], payload['tech'], payload['storage_location'])
+                    cursor.execute(dup_sql, dup_params)
+                    existing = cursor.fetchone()
+
+                    if existing:
+                        # ادغام با موجودی قبلی
+                        rid = existing['id']
+                        new_qty = existing['quantity'] + qty_change
+                        op = 'ENTRY (Refill - Merge)'
+                        final_edit_report = "افزایش موجودی از طریق ادغام با قطعه جدید"
+
+                        # حفظ کد قطعه قدیمی
+                        cursor.execute("SELECT part_code FROM parts WHERE id=%s", (rid,))
+                        p_code_row = cursor.fetchone()
+                        if p_code_row and p_code_row['part_code']: payload['part_code'] = p_code_row['part_code']
+
+                        cursor.execute("UPDATE parts SET quantity=%s, toman_price=%s, buy_date=%s, vendor_name=%s, last_modified_by=%s, reason=%s, usd_rate=%s, purchase_links=%s, invoice_number=%s, entry_date=%s, part_code=%s WHERE id=%s", (new_qty, payload['toman_price'], payload['buy_date'], payload['vendor_name'], username, payload['reason'], payload['usd_rate'], payload['purchase_links'], payload['invoice_number'], payload['entry_date'], payload['part_code'], rid))
+                    else:
+                        # کاملاً جدید
+                        final_edit_report = "ثبت اولیه قطعه"
+                        cursor.execute("INSERT INTO parts (val, watt, tolerance, package, type, buy_date, quantity, toman_price, reason, min_quantity, vendor_name, last_modified_by, storage_location, tech, usd_rate, purchase_links, invoice_number, entry_date, part_code, list5, list6, list7, list8, list9, list10) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", tuple(payload.values()))
+                        rid = cursor.lastrowid
+
+                # ثبت در لاگ با گزارش کامل تغییرات
+                log_sql = """
+                    INSERT INTO purchase_log (
+                        part_id, val, quantity_added, unit_price, vendor_name, purchase_date, 
+                        reason, edit_reason, operation_type, username, watt, tolerance, package, type, 
+                        storage_location, tech, usd_rate, invoice_number, part_code, timestamp,
+                        list5, list6, list7, list8, list9, list10
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """
+                log_params = (
+                    rid, payload['val'], qty_change, payload['toman_price'], payload['vendor_name'], payload['buy_date'],
+                    payload['reason'], final_edit_report, op, username, payload['watt'], payload['tolerance'], payload['package'], payload['type'],
+                    payload['storage_location'], payload['tech'], payload['usd_rate'], inv_num, payload['part_code'], current_timestamp,
+                    payload['list5'], payload['list6'], payload['list7'], payload['list8'], payload['list9'], payload['list10']
+                )
+
+                cursor.execute(log_sql, log_params)
+                conn.commit()
+                return jsonify({"success": True})
+            finally:
+                cursor.close()
+                conn.close()
+        except Exception as e: return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # برداشت کالا: ثبت خروج قطعات از انبار برای مصارف پروژه‌ای
+    # ------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------
+    # برداشت کالا: ثبت خروج + ثبت توضیحات اصلاح + گزارش تغییر موجودی (هوشمند)
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/withdraw', methods=['POST'])
+    def withdraw_parts():
+        try:
+            data = request.json
+            items = data.get('items', [])
+            project_name = data.get('project', 'General Usage')
+            username = current_username()
+
+            # دریافت توضیحات دستی کاربر
+            user_note = data.get('description', '') or data.get('edit_reason', '')
+
+            if not items: return jsonify({"error": "قطعه‌ای انتخاب نشده است"}), 400
+
+            # دریافت تاریخ شمسی و زمان دقیق همان لحظه
+            persian_date = get_current_jalali_date()
+            current_timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+            conn = database.get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            try:
+                # گام ۱: چک کردن موجودی
+                for item in items:
+                    cursor.execute("SELECT quantity, val FROM parts WHERE id = %s", (item['id'],))
+                    row = cursor.fetchone()
+                    if not row: return jsonify({"error": f"قطعه {item['id']} یافت نشد"}), 404
+                    if row['quantity'] < int(item['qty']): 
+                        return jsonify({"error": f"موجودی ناکافی برای قطعه {row['val']}"}), 400
+
+                # گام ۲: ثبت خروج و لاگ
+                for item in items:
+                    part_id = item['id']; qty = int(item['qty'])
+                    cursor.execute("SELECT * FROM parts WHERE id = %s", (part_id,))
+                    part = cursor.fetchone()
+
+                    # محاسبه مقادیر قبل و بعد برای ثبت در گزارش
+                    old_qty = part['quantity']
+                    new_qty = old_qty - qty
+
+                    # تولید گزارش هوشمند (شبیه بخش ورود کالا)
+                    change_report = f"موجودی: {old_qty} -> {new_qty}"
+
+                    # ترکیب توضیحات کاربر با گزارش سیستم
+                    final_edit_reason = f"{user_note} | {change_report}" if user_note else change_report
+
+                    # کسر موجودی از دیتابیس
+                    cursor.execute("UPDATE parts SET quantity = %s, last_modified_by = %s WHERE id = %s", (new_qty, username, part_id))
+
+                    # ثبت لاگ کامل
+                    log_sql = """INSERT INTO purchase_log (
+                        part_id, val, quantity_added, unit_price, vendor_name, purchase_date, 
+                        reason, edit_reason, operation_type, username, watt, tolerance, package, type, 
+                        storage_location, tech, usd_rate, invoice_number, part_code, timestamp,
+                        list5, list6, list7, list8, list9, list10
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'EXIT (Project)', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"""
+
+                    cursor.execute(log_sql, (
+                        part_id, part['val'], -qty, part['toman_price'], part['vendor_name'], 
+                        persian_date,       # تاریخ شمسی
+                        project_name,       # دلیل اصلی (پروژه)
+                        final_edit_reason,  # دلیل اصلاح (شامل توضیحات کاربر + تغییر موجودی)
+                        username, part['watt'], part['tolerance'], part['package'], part['type'],
+                        part['storage_location'], part['tech'], part['usd_rate'], part['invoice_number'], 
+                        part['part_code'], 
+                        current_timestamp,  # زمان دقیق
+                        part['list5'], part['list6'], part['list7'], part['list8'], part['list9'], part['list10']
+                    ))
+                conn.commit()
+                return jsonify({"success": True})
+            finally:
+                cursor.close(); conn.close()
+        except Exception as e: return jsonify({"error": str(e)}), 500
+    # ------------------------------------------------------------------------------
+    # حذف قطعه: پاک کردن یک قطعه از لیست + ثبت دقیق در تاریخچه با زمان سرور
+    # ------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------
+    # حذف قطعه: پاک کردن یک قطعه از لیست + ثبت دقیق در تاریخچه با زمان سرور
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/delete/<int:id>', methods=['DELETE'])
+    def delete_part(id: int):
+        # تلاش برای دریافت نام کاربر از پارامترهای URL (چون متد DELETE بدنه ندارد)
+        username = current_username()
+
+        # زمان دقیق برای ثبت در لاگ
+        now_dt = datetime.now()
+        current_timestamp = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT * FROM parts WHERE id=%s", (id,))
+            part = cursor.fetchone()
+
+            if part: 
+                # ثبت عملیات حذف در جدول لاگ با تمام جزئیات
+                # اصلاح: اضافه شدن ستون edit_reason به لاگ
+                log_sql = """
+                    INSERT INTO purchase_log (
+                        part_id, val, quantity_added, unit_price, vendor_name, purchase_date, 
+                        reason, edit_reason, operation_type, username, watt, tolerance, package, type, 
+                        storage_location, tech, usd_rate, invoice_number, part_code, timestamp,
+                        list5, list6, list7, list8, list9, list10
+                    ) VALUES (%s, %s, 0, %s, %s, %s, %s, %s, 'DELETE', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """
+
+                params = (
+                    id, part['val'], part['toman_price'], part['vendor_name'], part['buy_date'],
+                    'حذف قطعه از انبار', # reason
+                    '', # edit_reason (مقدار خالی برای جلوگیری از خطا)
+                    username, part['watt'], part['tolerance'], part['package'], part['type'],
+                    part['storage_location'], part['tech'], part['usd_rate'], part['invoice_number'], 
+                    part['part_code'], current_timestamp,
+                    part['list5'], part['list6'], part['list7'], part['list8'], part['list9'], part['list10']
+                )
+
+                cursor.execute(log_sql, params)
+
+            cursor.execute('DELETE FROM parts WHERE id = %s', (id,))
+            conn.commit()
+            return jsonify({"success": True})
+        except Exception as e: return jsonify({"error": str(e)}), 500
+        finally:
+            cursor.close()
+            conn.close()
+
+    # ------------------------------------------------------------------------------
+    # [بخش: مدیریت مخاطبین (Contacts)]
+    # ------------------------------------------------------------------------------
+
+    # ------------------------------------------------------------------------------
+    # لیست مخاطبین: دریافت اطلاعات تمامی تامین‌کنندگان ثبت شده
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/log', methods=['GET'])
+    def get_log():
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute('SELECT * FROM purchase_log ORDER BY timestamp DESC')
+            rows = cursor.fetchall()
+
+            # تبدیل datetime به رشته (چون json نمیتواند datetime را سریالایز کند)
+            for row in rows:
+                if row.get('timestamp'):
+                    row['timestamp'] = str(row['timestamp'])
+
+            return jsonify(rows)
+        finally:
+            cursor.close()
+            conn.close()
+
+    # ------------------------------------------------------------------------------
+    # آمار انبار: محاسبه ارزش سرمایه، قیمت زنده دلار و لیست کسری‌ها
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/inventory/stats', methods=['GET'])
+    def get_inventory_stats():
+        try:
+            daily_usd_price = services.fetch_daily_usd_price()
+            usd_date = services.USD_CACHE.get("date_str", "")
+
+            conn = database.get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            try:
+                cursor.execute("SELECT id, val, quantity, toman_price, usd_rate, min_quantity, type, package, storage_location, watt, tolerance, tech, vendor_name, purchase_links, invoice_number, part_code FROM parts")
+                rows = cursor.fetchall()
+                total_items = len(rows); total_quantity = 0; total_value_toman_calculated = 0.0; total_value_usd_live = 0.0; shortages = []; categories = {}
+                for row in rows:
+                    q = row['quantity'] or 0; p = row['toman_price'] or 0.0; u = row['usd_rate'] or 0.0; min_q = row['min_quantity'] or 0; cat = row['type'] or 'Uncategorized'
+                    total_quantity += q
+                    if u > 0 and daily_usd_price > 0: current_part_value_toman = (p / u) * q * daily_usd_price
+                    else: current_part_value_toman = p * q
+                    total_value_toman_calculated += current_part_value_toman
+                    if q <= min_q:
+                        links = []
+                        try: 
+                            if row['purchase_links']: links = json.loads(row['purchase_links'])
+                        except: pass
+                        shortages.append({"id": row['id'], "val": row['val'], "pkg": row['package'], "qty": q, "min": min_q, "loc": row['storage_location'], "type": row['type'], "watt": row['watt'], "tolerance": row['tolerance'], "tech": row['tech'], "vendor": row['vendor_name'], "links": links, "invoice_number": row['invoice_number'], "part_code": row['part_code']})
+                    if cat not in categories: categories[cat] = {"count": 0, "value": 0}
+                    categories[cat]["count"] += q; categories[cat]["value"] += current_part_value_toman
+                if daily_usd_price > 0: total_value_usd_live = total_value_toman_calculated / daily_usd_price
+                else: total_value_usd_live = 0
+                shortages.sort(key=lambda x: x['qty'])
+                return jsonify({"total_items": total_items, "total_quantity": total_quantity, "total_value_toman": int(total_value_toman_calculated), "total_value_usd_live": round(total_value_usd_live, 2), "live_usd_price": daily_usd_price, "usd_date": usd_date, "shortages": shortages, "categories": categories})
+            finally:
+                cursor.close()
+                conn.close()
+        except Exception as e: return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # حذف لاگ: حذف فیزیکی رکورد تراکنش و واگردانی موجودی انبار
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/log/delete/<int:log_id>', methods=['DELETE'])
+    def delete_log_entry(log_id: int) -> Response:
+        try:
+            conn = database.get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            try:
+                cursor.execute("SELECT * FROM purchase_log WHERE log_id = %s", (log_id,))
+                log = cursor.fetchone()
+                if not log: return jsonify({"ok": False, "error": "Log not found"}), 404
+                cursor.execute("UPDATE parts SET quantity = quantity - %s WHERE id = %s", (log['quantity_added'], log['part_id']))
+                cursor.execute("DELETE FROM purchase_log WHERE log_id = %s", (log_id,))
+                conn.commit()
+                return jsonify({"ok": True})
+            finally:
+                cursor.close()
+                conn.close()
+        except Exception as e: return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # ویرایش لاگ: تغییر اطلاعات یک تراکنش و اصلاح مابه‌تفاوت روی انبار
+    # ------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------
+    # ویرایش لاگ: اصلاح شده برای ثبت "دلیل ویرایش" در ستون جداگانه
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/log/update', methods=['POST'])
+    def update_log_entry() -> Response:
+        try:
+            data = request.get_json()
+            log_id = data.get('log_id')
+            new_qty = float(data.get('quantity_added', 0))
+            new_reason = data.get('reason', '') # دلیل اصلی (مثلا نام پروژه)
+            edit_note = data.get('edit_reason', '') # دلیل ویرایش (مثلا اشتباه تایپی) - ستون جدید
+
+            conn = database.get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            try:
+                cursor.execute("SELECT * FROM purchase_log WHERE log_id = %s", (log_id,))
+                old_log = cursor.fetchone()
+                if not old_log: return jsonify({"ok": False, "error": "Log not found"}), 404
+
+                # اصلاح موجودی انبار
+                diff = new_qty - old_log['quantity_added']
+                cursor.execute("UPDATE parts SET quantity = quantity + %s WHERE id = %s", (diff, old_log['part_id']))
+
+                # بروزرسانی لاگ: ثبت دلیل اصلی و دلیل ویرایش در ستون‌های جداگانه
+                cursor.execute(
+                    "UPDATE purchase_log SET quantity_added = %s, reason = %s, edit_reason = %s WHERE log_id = %s", 
+                    (new_qty, new_reason, edit_note, log_id)
+                )
+                conn.commit()
+                return jsonify({"ok": True})
+            finally:
+                cursor.close()
+                conn.close()
+        except Exception as e: return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # تنظیمات سرور: خواندن و نوشتن فایل server_config.json
+    # ------------------------------------------------------------------------------

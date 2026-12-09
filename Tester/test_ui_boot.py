@@ -7,6 +7,7 @@
        سرور واقعی Flask روی یک پورت آزاد بالا می‌آید و دیتابیس آزمایشی است.
 """
 import json
+import mysql.connector
 import os
 import shutil
 import subprocess
@@ -23,6 +24,8 @@ try:
     from flask import Flask
     from werkzeug.serving import make_server
 
+    import database as database_module
+    import services as services_module
     import routes as routes_module
     from auth_session import clear_all_sessions
     from auth_utils import hash_password
@@ -55,9 +58,11 @@ class UiBootTest(unittest.TestCase):
                             ("component_config", json.dumps(DEFAULT_COMPONENT_CONFIG)))
         self.db.commit()
 
-        routes_module.get_db_connection = lambda: self.db
-        routes_module.fetch_daily_usd_price = lambda: 100_000
-        routes_module.mysql.connector.Error = FakeMySQLError
+        self._real_db_getter = database_module.get_db_connection
+        self._real_price = services_module.fetch_daily_usd_price
+        database_module.get_db_connection = lambda: self.db
+        services_module.fetch_daily_usd_price = lambda: 100_000
+        mysql.connector.Error = FakeMySQLError
 
         app = Flask(__name__, static_folder=os.path.join(ROOT, "static"), static_url_path="/static")
         routes_module.register_routes(app, {"last_heartbeat": 0, "shutdown_trigger": False})
@@ -68,6 +73,8 @@ class UiBootTest(unittest.TestCase):
 
     def tearDown(self):
         self.server.shutdown()
+        database_module.get_db_connection = self._real_db_getter
+        services_module.fetch_daily_usd_price = self._real_price
         clear_all_sessions()
         self.db.close()
 

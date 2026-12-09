@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 @file  Tester/test_jalali_date.py
-@brief تست دقیق تبدیل تاریخ میلادی به شمسی (get_current_jalali_date در routes.py)
-@note  تابع از روی سورس routes.py استخراج می‌شود (نیازی به Flask و MySQL نیست) و با یک
+@brief تست دقیق تبدیل تاریخ میلادی به شمسی (get_current_jalali_date در routes_common.py)
+@note  تابع از روی سورس routes_common.py استخراج می‌شود (نیازی به Flask و MySQL نیست) و با یک
        پیاده‌سازی مرجع (الگوریتم استاندارد جلالی / jdatetime) روی بازه‌ای از تاریخ‌ها مقایسه می‌شود.
 """
 import ast
@@ -13,7 +13,7 @@ from datetime import datetime as real_datetime
 from datetime import timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTES = os.path.join(ROOT, "routes.py")
+ROUTES = os.path.join(ROOT, "routes_common.py")
 
 G_DAYS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
 
@@ -44,7 +44,7 @@ def reference_jalali(gy, gm, gd):
 
 
 def load_function(name="get_current_jalali_date"):
-    """استخراج توابع سطح‌بالای routes.py (بدون import کردن کل ماژول و بدون Flask/MySQL)"""
+    """استخراج توابع سطح‌بالای routes_common.py (بدون import کردن کل ماژول و بدون Flask/MySQL)"""
     with open(ROUTES, encoding="utf-8") as fh:
         source = fh.read()
     tree = ast.parse(source)
@@ -59,7 +59,7 @@ def load_function(name="get_current_jalali_date"):
             if node.name == name:
                 found = True
     if not found:
-        raise AssertionError(f"تابع {name} در routes.py پیدا نشد")
+        raise AssertionError(f"تابع {name} در routes_common.py پیدا نشد")
     return namespace[name]
 
 

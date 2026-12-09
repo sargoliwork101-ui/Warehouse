@@ -5,6 +5,7 @@
 @note  با دیتابیس آزمایشی؛ فایل تنظیمات سرور در پوشهٔ موقت ساخته می‌شود.
 """
 import json
+import mysql.connector
 import os
 import sys
 import tempfile
@@ -48,11 +49,12 @@ class UsersTest(unittest.TestCase):
                             ("component_config", json.dumps(DEFAULT_COMPONENT_CONFIG)))
         self.db.commit()
 
-        routes_module.get_db_connection = lambda: self.db
+        self._real_db_getter = database_module.get_db_connection
+        database_module.get_db_connection = lambda: self.db
         # نکته: اندپوینت تنظیمات سرور از database.SERVER_CONFIG_FILE می‌خواند، نه routes
         self._real_config_file = database_module.SERVER_CONFIG_FILE
         database_module.SERVER_CONFIG_FILE = self.config_path
-        routes_module.mysql.connector.Error = FakeMySQLError
+        mysql.connector.Error = FakeMySQLError
 
         app = Flask(__name__)
         app.config["TESTING"] = True
@@ -64,6 +66,7 @@ class UsersTest(unittest.TestCase):
 
     def tearDown(self):
         database_module.SERVER_CONFIG_FILE = self._real_config_file
+        database_module.get_db_connection = self._real_db_getter
         clear_all_sessions()
         self.db.close()
         for name in os.listdir(self.tmp):

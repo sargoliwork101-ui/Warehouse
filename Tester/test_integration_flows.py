@@ -6,6 +6,7 @@
        هنوز تأیید/اصلاح نشده‌اند (وقتی اصلاح شوند، به‌صورت «unexpected success» دیده می‌شوند).
 """
 import json
+import mysql.connector
 import os
 import sys
 import unittest
@@ -18,6 +19,8 @@ sys.path.insert(0, HERE)
 try:
     from flask import Flask
 
+    import database as database_module
+    import services as services_module
     import routes as routes_module
     from auth_session import clear_all_sessions
     from auth_utils import hash_password
@@ -47,9 +50,11 @@ class FlowBase(unittest.TestCase):
         self.db.commit()
 
         # همهٔ مسیرهای اتصال برنامه به دیتابیس و شبکه به نسخهٔ آزمایشی وصل می‌شوند
-        routes_module.get_db_connection = lambda: self.db
-        routes_module.fetch_daily_usd_price = lambda: 100_000
-        routes_module.mysql.connector.Error = FakeMySQLError
+        self._real_db_getter = database_module.get_db_connection
+        self._real_price = services_module.fetch_daily_usd_price
+        database_module.get_db_connection = lambda: self.db
+        services_module.fetch_daily_usd_price = lambda: 100_000
+        mysql.connector.Error = FakeMySQLError
 
         app = Flask(__name__)
         app.config["TESTING"] = True
@@ -64,6 +69,8 @@ class FlowBase(unittest.TestCase):
         self.headers = {"Authorization": f"Bearer {token}"}
 
     def tearDown(self):
+        database_module.get_db_connection = self._real_db_getter
+        services_module.fetch_daily_usd_price = self._real_price
         clear_all_sessions()
         self.db.close()
 

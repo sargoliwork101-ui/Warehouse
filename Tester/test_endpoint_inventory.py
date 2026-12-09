@@ -94,6 +94,26 @@ class EndpointInventoryTest(unittest.TestCase):
     def test_route_count_is_stable(self):
         self.assertEqual(len(current_routes()), 38)
 
+    def test_routes_py_is_only_wiring(self):
+        """routes.py باید فقط سیم‌کشی باشد؛ هیچ اندپوینتی داخلش تعریف نشود."""
+        with open(os.path.join(ROOT, "routes.py"), encoding="utf-8") as fh:
+            source = fh.read()
+        self.assertNotIn("@app.route", source, "routes.py دیگر نباید اندپوینت تعریف کند")
+        self.assertIn("def register_routes(app, server_state):", source)
+
+    def test_every_module_has_register_function(self):
+        """هر ماژول مسیر باید تابع register_xxx_routes داشته باشد."""
+        modules = {
+            "routes_auth.py": "register_auth_routes",
+            "routes_parts.py": "register_parts_routes",
+            "routes_projects.py": "register_projects_routes",
+            "routes_admin.py": "register_admin_routes",
+            "routes_backup.py": "register_backup_routes",
+        }
+        for filename, func in modules.items():
+            with open(os.path.join(ROOT, filename), encoding="utf-8") as fh:
+                self.assertIn(f"def {func}(app, server_state):", fh.read(), f"{filename}: {func} نیست")
+
 
 if __name__ == "__main__":
     unittest.main()

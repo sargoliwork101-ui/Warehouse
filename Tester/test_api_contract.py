@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 @file  Tester/test_api_contract.py
-@brief تطبیق قرارداد فرانت‌اند و بک‌اند: هر آدرسی که فرانت صدا می‌زند باید در routes.py باشد
+@brief تطبیق قرارداد فرانت‌اند و بک‌اند: هر آدرسی که فرانت صدا می‌زند باید در ماژول‌های routes*.py باشد
 @note  `fetchAPI` در فرانت، خودش پیشوند `/api` را اضافه می‌کند؛ مسیرهای پویا نرمال می‌شوند.
 """
 import os
@@ -9,7 +9,12 @@ import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTES = os.path.join(ROOT, "routes.py")
+def route_files():
+    """همهٔ فایل‌های مسیر: routes.py و ماژول‌های routes_*.py"""
+    return [os.path.join(ROOT, name) for name in sorted(os.listdir(ROOT))
+            if name == "routes.py" or (name.startswith("routes_") and name.endswith(".py"))]
+
+ROUTES = route_files()
 JS_DIR = os.path.join(ROOT, "static", "js")
 
 ROUTE_RE = re.compile(r"@app\.route\(\s*['\"]([^'\"]+)['\"]\s*(?:,\s*methods=\[([^\]]*)\])?")
@@ -26,10 +31,11 @@ def normalize(path):
 def backend_routes():
     """نگاشت مسیر → مجموعه متدها"""
     routes = {}
-    with open(ROUTES, encoding="utf-8") as fh:
-        for path, methods in ROUTE_RE.findall(fh.read()):
-            methods = {m.strip().strip("'\"") for m in methods.split(",")} if methods else {"GET"}
-            routes.setdefault(normalize(path), set()).update(methods)
+    for filename in ROUTES:
+        with open(filename, encoding="utf-8") as fh:
+            for path, methods in ROUTE_RE.findall(fh.read()):
+                methods = {m.strip().strip("'\"") for m in methods.split(",")} if methods else {"GET"}
+                routes.setdefault(normalize(path), set()).update(methods)
     return routes
 
 
@@ -57,14 +63,15 @@ class ApiContractTest(unittest.TestCase):
 
     def test_no_duplicate_route_with_same_methods(self):
         seen, dupes = {}, []
-        with open(ROUTES, encoding="utf-8") as fh:
-            for path, methods in ROUTE_RE.findall(fh.read()):
-                key = normalize(path)
-                method_set = {m.strip().strip("'\"") for m in methods.split(",")} if methods else {"GET"}
-                overlap = seen.get(key, set()) & method_set
-                if overlap:
-                    dupes.append(f"{key} {sorted(overlap)}")
-                seen[key] = seen.get(key, set()) | method_set
+        for filename in ROUTES:
+            with open(filename, encoding="utf-8") as fh:
+                for path, methods in ROUTE_RE.findall(fh.read()):
+                    key = normalize(path)
+                    method_set = {m.strip().strip("'\"") for m in methods.split(",")} if methods else {"GET"}
+                    overlap = seen.get(key, set()) & method_set
+                    if overlap:
+                        dupes.append(f"{key} {sorted(overlap)}")
+                    seen[key] = seen.get(key, set()) | method_set
         self.assertEqual(dupes, [], f"مسیر تکراری با همان متد در routes.py: {dupes}")
 
 
