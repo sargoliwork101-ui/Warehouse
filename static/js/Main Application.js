@@ -118,7 +118,6 @@ const LoginPage = ({ onLogin }) => {
       // ارسال درخواست POST به روت /login
       const { ok, data } = await fetchAPI('/login', { method: 'POST', body: { username, password } });
       if (ok && data.success) {
-        setAuthToken(data.token); // نگه‌داشتن توکن نشست برای بقیه درخواست‌ها
         onLogin(data); // ذخیره اطلاعات کاربر و انتقال به برنامه اصلی
       } else {
         notify.show('خطای ورود', data.message || "نام کاربری یا رمز عبور اشتباه است", 'error');
@@ -273,13 +272,7 @@ const App = () => {
   // ۱. بروزرسانی ساعت سیستم هر ثانیه
   useEffect(() => { const t = setInterval(() => setCurrentTime(new Date()), 1000); return () => clearInterval(t); }, []);
   
-  // ۲. بازگشت خودکار به صفحه ورود وقتی نشست منقضی یا نامعتبر شود
-  useEffect(() => {
-    window.__onAuthExpired = () => { clearAuthToken(); setUser(null); setActiveTab('dashboard'); };
-    return () => { delete window.__onAuthExpired; };
-  }, []);
-
-  // ۳. بررسی وضعیت سرور (Heartbeat) هر ۵ ثانیه
+  // ۲. بررسی وضعیت سرور (Heartbeat) هر ۵ ثانیه
   useEffect(() => { 
     const check = () => fetchAPI('/heartbeat', { method: 'POST' }).then(() => setServerStatus(true)).catch(() => setServerStatus(false));
     check(); const i = setInterval(check, 5000); return () => clearInterval(i); 
@@ -310,12 +303,7 @@ const App = () => {
     catch (e) { showNotify('خطا', 'خطای شبکه در بک‌آپ گیری', 'error'); setExitLoading(false); setShowExitConfirm(false); }
   };
 
-  const handleLogout = () => {
-    // ابطال نشست در سرور و پاک کردن توکن، بعد بازگشت به صفحه ورود
-    fetchAPI('/logout', { method: 'POST' }).catch(() => {});
-    clearAuthToken();
-    setUserMenuOpen(false); setUser(null); setActiveTab('dashboard');
-  };
+  const handleLogout = () => { setUserMenuOpen(false); setUser(null); setActiveTab('dashboard'); };
 
   // ------------------------------------------------------------------------------------------------
   // [تگ: رندر شرطی - صفحه لاگین]
