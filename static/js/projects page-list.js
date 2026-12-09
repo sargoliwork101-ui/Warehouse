@@ -1,0 +1,175 @@
+// ====================================================================================================
+// نسخه: 0.29
+// فایل: projects page-list.js
+// تهیه کننده: ------
+//
+// توضیحات کلی فایل:
+// نمای «لیست پروژه‌ها» (کارت‌ها، جستجو، مودال ایجاد پروژه) از صفحهٔ پروژه‌ها.
+// این بخش از «Projects Page.js» جدا شده و یک تابع خالص از شیء logic است؛
+// هیچ خطی از منطق یا JSX تغییر نکرده، فقط محل تعریف جابه‌جا شده است.
+// ====================================================================================================
+
+window.renderProjectsList = (logic) => {
+    const {
+        view, setView,
+        searchTerm, setSearchTerm,
+        liveUsdRate,
+        isModalOpen, setIsModalOpen,
+        projectForm, setProjectForm,
+        activeProject,
+        bomItems, setBomItems,
+        extraCosts, setExtraCosts,
+        searchInventory, setSearchInventory,
+        isSaving,
+        productionCount, setProductionCount,
+        shortageData, setShortageData,
+        isDeducting,
+        conversionRate, setConversionRate,
+        partProfit, setPartProfit,
+        draggedIndex,
+        onDragStart,
+        onDragOver,
+        onDrop,
+        SpecBadges,
+        handlePrintBOM,
+        handleOpenBOM,
+        handleSaveProject,
+        handleDeleteProject,
+        handleDuplicateProject,
+        saveBOMDetails,
+        addPartToBOM,
+        updateBOMQty,
+        removeBOMItem,
+        addExtraCost,
+        updateExtraCost,
+        handleDeduct,
+        totals,
+        filteredInventory,
+        filteredProjects,
+        toShamsi
+    } = logic;
+
+    return (
+            <div className="flex-1 p-8 pb-20 overflow-y-auto custom-scroll text-right" dir="rtl">
+                {/* بخش هدر صفحه لیست */}
+                <div className="flex flex-col md:flex-row items-center justify-between mb-8 gap-4 pb-6 border-b border-white/5">
+                    <div>
+                        <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
+                            <i data-lucide="briefcase" className="w-8 h-8 text-nexus-primary"></i>
+                            پروژه ها و لیست BOM
+                        </h2>
+                        <p className="text-gray-400 text-sm mt-1">مدیریت تولید و آنالیز هزینه در سیستم H&Y</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <div className="relative w-64">
+                            <i data-lucide="search" className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"></i>
+                            <input 
+                                type="text" placeholder="جستجوی پروژه..."
+                                className="w-full bg-white/5 border border-white/10 rounded-xl py-2.5 pr-10 pl-4 text-sm text-white focus:border-nexus-primary outline-none"
+                                value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </div>
+                        <button 
+                            className="bg-nexus-primary hover:bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg flex items-center gap-2"
+                            onClick={() => { setProjectForm({ id: null, name: '', description: '' }); setIsModalOpen(true); }}
+                        >
+                            <i data-lucide="plus" className="w-5 h-5"></i> پروژه جدید
+                        </button>
+                    </div>
+                </div>
+
+                {/* شبکه کارت‌های پروژه */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {filteredProjects.map(p => {
+                        const hasBOM = (p.bom_count || 0) > 0;
+                        const usdBase = parseFloat(p.total_price_usd || 0);
+                        const cRate = parseFloat(p.conversion_rate || 0);
+                        const pProfit = parseFloat(p.part_profit || 0);
+                        const baseToman = usdBase * liveUsdRate;
+                        const finalPriceToman = baseToman * (1 + cRate / 100) * (1 + pProfit / 100);
+
+                        return (
+                            <div key={p.id} onClick={() => handleOpenBOM(p)} className="glass-panel p-5 rounded-[2rem] border border-white/5 hover:border-nexus-primary/40 transition-all group flex flex-col h-[280px] shadow-xl overflow-hidden relative cursor-pointer">
+                                <div className="absolute top-0 right-0 w-40 h-40 bg-nexus-primary/5 blur-3xl -z-10 group-hover:bg-nexus-primary/10 transition-all"></div>
+                                
+                                <div className="flex justify-between items-start mb-3 relative z-10">
+                                    <h3 className="text-lg font-black text-white truncate pl-2">{p.name}</h3>
+                                    
+                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/40 rounded-xl p-1 backdrop-blur-md absolute left-0 top-0">
+                                        <button onClick={(e) => handleDuplicateProject(e, p.id)} title="کپی" className="p-1.5 rounded-lg text-amber-400 hover:bg-amber-500 hover:text-white transition-all"><i data-lucide="copy" className="w-4 h-4"></i></button>
+                                        <button onClick={(e) => { e.stopPropagation(); setProjectForm(p); setIsModalOpen(true); }} title="ویرایش" className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-500 hover:text-white transition-all"><i data-lucide="edit-3" className="w-4 h-4"></i></button>
+                                        <button onClick={(e) => handleDeleteProject(e, p.id)} title="حذف" className="p-1.5 rounded-lg text-red-400 hover:bg-red-500 hover:text-white transition-all"><i data-lucide="trash-2" className="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+
+                                <p className="text-gray-400 text-[11px] leading-relaxed line-clamp-2 mb-4 h-8">{p.description || 'توضیحات ثبت نشده...'}</p>
+                                
+                                <div className="flex flex-wrap gap-2 mb-auto">
+                                    <div className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/5 flex items-center gap-1.5">
+                                        <i data-lucide="layers" className="w-3 h-3 text-indigo-400"></i>
+                                        <span className="text-[10px] text-gray-300 font-bold">{p.total_parts_count || 0} <span className="text-gray-500 font-normal">قطعه</span></span>
+                                    </div>
+                                    <div className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/5 flex items-center gap-1.5">
+                                        <i data-lucide="list" className="w-3 h-3 text-blue-400"></i>
+                                        <span className="text-[10px] text-gray-300 font-bold">{p.bom_count || 0} <span className="text-gray-500 font-normal">تنوع</span></span>
+                                    </div>
+                                </div>
+
+                                <div className="pt-4 border-t border-white/5 mt-2 flex justify-between items-end relative z-10">
+                                    <div className="flex flex-col gap-1">
+                                        <span className="text-[9px] text-gray-500 font-bold">آخرین تغییر:</span>
+                                        <span className="text-[10px] text-gray-400 font-mono bg-white/5 px-2 py-0.5 rounded-md border border-white/5">
+                                            {toShamsi ? toShamsi(p.last_modified) : p.last_modified}
+                                        </span>
+                                    </div>
+
+                                    {hasBOM ? (
+                                        <div className="flex flex-col items-end">
+                                            <div className="flex items-baseline gap-1">
+                                                <span className="text-xl font-black text-emerald-400 tracking-tight">{Math.round(finalPriceToman).toLocaleString()}</span>
+                                                <span className="text-[9px] text-emerald-500/70 font-bold">تومان</span>
+                                            </div>
+                                            <div className="text-[9px] text-gray-500 font-mono mt-0.5">
+                                                (Base: ${usdBase.toFixed(2)})
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center gap-1 py-1 px-2 rounded-lg bg-amber-500/10 border border-amber-500/10">
+                                            <span className="text-[10px] text-amber-500 font-bold">BOM خالی</span>
+                                            <i data-lucide="alert-circle" className="w-3 h-3 text-amber-500"></i>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {/* مودال ایجاد/ویرایش پروژه */}
+                {isModalOpen && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                        <div className="glass-panel border border-white/10 p-8 rounded-[2.5rem] max-w-md w-full shadow-2xl bg-[#0f172a]/95 text-right animate-scale-in" onClick={e => e.stopPropagation()}>
+                            <h3 className="text-2xl font-black text-white mb-8 flex items-center gap-3">
+                                {projectForm.id ? <i data-lucide="edit-3" className="text-blue-400"></i> : <i data-lucide="folder-plus" className="text-emerald-400"></i>}
+                                {projectForm.id ? 'ویرایش پروژه' : 'پروژه جدید'}
+                            </h3>
+                            <div className="space-y-6">
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold text-gray-400 mr-2">نام پروژه *</label>
+                                    <input className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-white font-bold outline-none focus:border-nexus-primary" value={projectForm.name} onChange={e => setProjectForm({...projectForm, name: e.target.value})} placeholder="نام مدل یا نام مشتری..." />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold text-gray-400 mr-2">توضیحات</label>
+                                    <textarea className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm min-h-[120px] resize-none outline-none focus:border-nexus-primary" value={projectForm.description} onChange={e => setProjectForm({...projectForm, description: e.target.value})} />
+                                </div>
+                                <div className="flex gap-4 pt-4">
+                                    <button onClick={() => setIsModalOpen(false)} className="flex-1 py-4 rounded-2xl bg-white/5 text-gray-300 font-bold hover:bg-white/10 transition">انصراف</button>
+                                    <button onClick={handleSaveProject} className="flex-[2] py-4 rounded-2xl bg-nexus-primary text-white font-black shadow-lg hover:bg-indigo-600 transition">ذخیره نهایی</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+    );
+};

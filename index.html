@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- 
 ====================================================================================================
-  نسخه: 0.28
+  نسخه: 0.29
   فایل: index.html
   تهیه کننده: ------
   
@@ -199,8 +199,12 @@
     <!-- صفحه ورود قطعات-->
     <link rel="stylesheet" href="/static/js/entry page-styles.css">
     <script type="text/babel" src="/static/js/entry page-logic.js"></script>
+    <!-- اجزای کوچک صفحهٔ ورود قطعه (فیلتر، خلاصه، جستجوی کشویی) -->
+    <script type="text/babel" src="/static/js/entry%20page-parts.js"></script>
     <script type="text/babel" src="/static/js/Entry%20Page.jsx"></script>
     
+    <!-- سازندهٔ HTML حوالهٔ خروج (قبل از Withdraw Page) -->
+    <script type="text/babel" src="/static/js/withdraw%20page-print.js"></script>
     <script type="text/babel" src="/static/js/Withdraw%20Page.js"></script>
     
     
@@ -214,7 +218,7 @@
       [تگ: ماژول‌های پنل مدیریت]
       اسکریپت‌های مربوط به بخش ادمین که به صورت ماژولار جدا شده‌اند تا مدیریت کد آسان‌تر باشد:
       - مدیریت کاربران (admin_users)
-      - تنظیمات سیستم (admin_management)
+      - تنظیمات سیستم (admin management)
       - پشتیبان‌گیری (admin_backup)
       - فایل اصلی ترکیب کننده بخش‌های ادمین (admin_main)
     ----------------------------------------------------------------------------------------------------
@@ -234,7 +238,12 @@
 
     <!-- صفحه پروژه ها-->
     <link rel="stylesheet" href="/static/js/projects page-styles.css">
+    <!-- سازندهٔ HTML برگهٔ چاپ BOM (قبل از projects page-logic) -->
+    <script type="text/babel" src="/static/js/projects%20page-print.js"></script>
     <script type="text/babel" src="/static/js/projects page-logic.js"></script>
+    <!-- نماهای صفحهٔ پروژه‌ها: فهرست و BOM (قبل از Projects Page) -->
+    <script type="text/babel" src="/static/js/projects%20page-list.js"></script>
+    <script type="text/babel" src="/static/js/projects%20page-bom.js"></script>
     <script type="text/babel" src="/static/js/Projects Page.js"></script>
     <!-- صفحه تاریخچه-->
     <link rel="stylesheet" href="/static/js/Log Page-Styles.css">
@@ -246,7 +255,6 @@
     <!-- 
     ----------------------------------------------------------------------------------------------------
       [تگ: صفحات جانبی و نقطه ورود نهایی]
-      - Extra Pages: صفحات اضافی و مودال‌ها.
       - Main Application: فایل نهایی که کامپوننت App را روی div#root رندر می‌کند.
       - Admin Server: منطق‌های سمت سرور مربوط به ادمین (در صورت وجود).
     ----------------------------------------------------------------------------------------------------
@@ -257,6 +265,8 @@
     <script type="text/babel" src="/static/js/Contacts Page.js"></script>
 
 
+    <!-- پوستهٔ برنامه: پس‌زمینه، اعلان، صفحهٔ ورود و مودال گذرواژه (قبل از Main Application) -->
+    <script type="text/babel" src="/static/js/main%20shell.js"></script>
     <script type="text/babel" src="/static/js/Main%20Application.js"></script>
 
     <script type="text/babel" src="/static/js/admin_server.js"></script>
