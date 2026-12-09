@@ -80,6 +80,14 @@ class SecurityAuditTest(unittest.TestCase):
             tokens += find_lines(name, r"Authorization|session\[|@login_required|verify_token")
         self.assertNotEqual(tokens, [], "هیچ بررسی احراز هویت در بک‌اند پیدا نشد")
 
+    def test_all_api_routes_go_through_token_guard(self):
+        """همهٔ /api/* باید از دروازهٔ مشترک رد شوند، نه اینکه هر روت جدا محافظت شود."""
+        source = read("routes.py")
+        self.assertIn("@app.before_request", source, "دروازهٔ احراز هویت سراسری در routes.py نیست")
+        self.assertIn("PUBLIC_API_PATHS", source, "فهرست مسیرهای عمومی تعریف نشده")
+        self.assertIn("get_session(", source, "توکن ورود بررسی نمی‌شود")
+        self.assertIn("/api/login", source)
+
     def test_no_silent_exception_swallow(self):
         """`except: pass` خطا را بی‌صدا می‌خورد (قانون ۵)."""
         hits = []

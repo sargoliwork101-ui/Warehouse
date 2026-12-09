@@ -88,10 +88,44 @@ const formatNumberWithCommas = (v) => v ? String(v).replace(/\B(?=(\d{3})+(?!\d)
 // یک Wrapper هوشمند روی تابع fetch استاندارد جاوااسکریپت.
 // این تابع هدرهای لازم (Content-Type) را تنظیم کرده و خطاها را مدیریت می‌کند.
 // ----------------------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------------------
+// [تگ: مدیریت توکن نشست]
+// توکن پس از ورود موفق از سرور گرفته می‌شود و در sessionStorage نگه داشته می‌شود.
+// بدون این توکن، سرور هیچ درخواست API را قبول نمی‌کند (خطای ۴۰۱).
+// ----------------------------------------------------------------------------------------------------
+const AUTH_TOKEN_KEY = 'hy_auth_token';
+
+const getAuthToken = () => {
+    try { return sessionStorage.getItem(AUTH_TOKEN_KEY) || ''; } catch (e) { return ''; }
+};
+
+const setAuthToken = (token) => {
+    try {
+        if (token) sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+        else sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch (e) { /* حافظه مرورگر در دسترس نیست؛ فقط در حافظه برنامه می‌ماند */ }
+};
+
+const clearAuthToken = () => setAuthToken('');
+
+// ساخت هدرهای استاندارد درخواست (توکن + نوع محتوا)
+const buildAuthHeaders = (extra = {}) => {
+    const headers = { 'Content-Type': 'application/json', ...extra };
+    const token = getAuthToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    return headers;
+};
+
+// برای درخواست‌های FormData: فقط توکن فرستاده می‌شود تا مرورگر خودش boundary را بسازد
+const authHeaderOnly = () => {
+    const token = getAuthToken();
+    return token ? { 'Authorization': `Bearer ${token}` } : {};
+};
+
 const fetchAPI = async (endpoint, { method = 'GET', body = null } = {}) => {
     const options = {
         method,
-        headers: { 'Content-Type': 'application/json' }
+        headers: buildAuthHeaders()
     };
     
     // اگر متدی غیر از GET باشد و بدنه داشته باشد، آن را به JSON تبدیل می‌کند
@@ -99,6 +133,11 @@ const fetchAPI = async (endpoint, { method = 'GET', body = null } = {}) => {
     
     try {
         const res = await fetch(`${API_URL}${endpoint}`, options);
+        // اگر نشست منقضی شده باشد، کاربر به صفحه ورود برمی‌گردد
+        if (res.status === 401 && typeof window.__onAuthExpired === 'function') {
+            clearAuthToken();
+            window.__onAuthExpired();
+        }
         // تبدیل پاسخ سرور به JSON
         const data = await res.json();
         // بازگرداندن یک آبجکت استاندارد شامل وضعیت موفقیت، داده و کد وضعیت HTTP
@@ -170,4 +209,9 @@ window.toShamsiDateTime = toShamsiDateTime;
 window.formatNumberWithCommas = formatNumberWithCommas;
 window.fetchAPI = fetchAPI;
 window.useLucide = useLucide;
+window.getAuthToken = getAuthToken;
+window.setAuthToken = setAuthToken;
+window.clearAuthToken = clearAuthToken;
+window.buildAuthHeaders = buildAuthHeaders;
+window.authHeaderOnly = authHeaderOnly;
 window.ErrorBoundary = ErrorBoundary;

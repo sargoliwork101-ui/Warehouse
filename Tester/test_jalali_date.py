@@ -44,16 +44,23 @@ def reference_jalali(gy, gm, gd):
 
 
 def load_function(name="get_current_jalali_date"):
-    """استخراج و کامپایل یک تابع از routes.py بدون import کردن کل ماژول"""
+    """استخراج توابع سطح‌بالای routes.py (بدون import کردن کل ماژول و بدون Flask/MySQL)"""
     with open(ROUTES, encoding="utf-8") as fh:
         source = fh.read()
     tree = ast.parse(source)
+    namespace = {"datetime": None}
+    found = False
     for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and node.name == name:
-            namespace = {"datetime": None}
-            exec(ast.get_source_segment(source, node), namespace)  # noqa: S102
-            return namespace[name]
-    raise AssertionError(f"تابع {name} در routes.py پیدا نشد")
+        if isinstance(node, ast.FunctionDef):
+            try:
+                exec(ast.get_source_segment(source, node), namespace)  # noqa: S102
+            except Exception:
+                continue
+            if node.name == name:
+                found = True
+    if not found:
+        raise AssertionError(f"تابع {name} در routes.py پیدا نشد")
+    return namespace[name]
 
 
 class FakeDatetime:

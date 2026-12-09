@@ -80,7 +80,7 @@ const BackupPage = () => {
             formData.append('file', file);
             try {
                 // ارسال درخواست POST به API بازگردانی
-                const res = await fetch(`${API_URL}/backup/restore_upload`, { method: 'POST', body: formData });
+                const res = await fetch(`${API_URL}/backup/restore_upload`, { method: 'POST', body: formData, headers: authHeaderOnly() });
                 const result = await res.json();
                 
                 if (result.success) {
@@ -194,7 +194,8 @@ const BackupPage = () => {
     // باز کردن لینک دانلود فایل در یک تب جدید مرورگر.
     // ------------------------------------------------------------------------------------------------
     const handleDownload = (filename) => {
-        window.open(`${API_URL}/backup/download/${filename}`, '_blank');
+        // مرورگر در باز کردن لینک هدر نمی‌فرستد؛ توکن به‌صورت پارامتر در آدرس فرستاده می‌شود
+        window.open(`${API_URL}/backup/download/${encodeURIComponent(filename)}?token=${encodeURIComponent(getAuthToken())}`, '_blank');
     };
 
     // ------------------------------------------------------------------------------------------------

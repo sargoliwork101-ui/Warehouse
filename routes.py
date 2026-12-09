@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.21 (مهاجرت کامل به MySQL - نسخه نهایی و جامع)
+# نسخه: 0.24 (مهاجرت کامل به MySQL - نسخه نهایی و جامع)
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -16,33 +16,72 @@ import mysql.connector
 import subprocess
 import threading
 from datetime import datetime
-from flask import jsonify, request, Response, send_file
+from flask import jsonify, request, Response, send_file, g
 from config import INDEX_FILE, BACKUP_FOLDER, DEFAULT_COMPONENT_CONFIG, DB_CONFIG
 from database import get_db_connection, SERVER_CONFIG_FILE
 from auth_utils import hash_password, parse_permissions_recursive
+from auth_session import create_session, get_session, revoke_session
 from services import fetch_daily_usd_price, USD_CACHE
 
 # متغیر کش برای ذخیره محتوای فایل اصلی (Index) جهت بهینه‌سازی سرعت لود
 GLOBAL_INDEX_CACHE = None
 
+# [تگ: مسیرهای عمومی API]
+# این مسیرها بدون توکن در دسترس‌اند: ورود، ضربان زنده‌بودن کلاینت و اعلام بستن پنجره.
+# هر مسیر تازه‌ای که اضافه می‌شود، به‌صورت پیش‌فرض توکن لازم دارد.
+PUBLIC_API_PATHS = {'/api/login', '/api/heartbeat', '/api/client_closed'}
+
+
+# [تگ: خواندن توکن درخواست]
+# توکن از هدر Authorization (Bearer) خوانده می‌شود؛ برای لینک دانلود بک‌آپ،
+# پارامتر ?token= هم پذیرفته می‌شود چون مرورگر در بازکردن لینک هدر نمی‌فرستد.
+def extract_request_token() -> str:
+    header = request.headers.get('Authorization', '')
+    if header.lower().startswith('bearer '):
+        return header[7:].strip()
+    return (request.args.get('token') or '').strip()
+
+
+# [تگ: نام کاربر جاری]
+# نام کاربر از نشست خوانده می‌شود، نه از بدنه درخواست؛ تا کسی نتواند خود را جای دیگری بزند.
+def current_username(fallback: str = 'unknown') -> str:
+    session = g.get('current_user') if hasattr(g, 'get') else None
+    return session.get('username', fallback) if session else fallback
+
 
 # [تگ: مبدل تاریخ میلادی به شمسی برای ثبت لحظه خروج]
 def get_current_jalali_date():
-    now = datetime.now()
-    gy, gm, gd = now.year, now.month, now.day
-    g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
-    if (gy % 4 == 0 and gy % 100 != 0) or (gy % 400 == 0):
-        g_d_m = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335]
+    today = datetime.now()
+    return gregorian_to_jalali(today.year, today.month, today.day)
+
+
+# [تگ: تبدیل میلادی به شمسی]
+# @param gy سال میلادی، @param gm ماه میلادی، @param gd روز میلادی
+# @return تاریخ شمسی به شکل "YYYY/M/D" (بدون صفر پیشوند)
+# الگوریتم استاندارد جلالی؛ جدول روزهای سال بدون اصلاح کبیسه میلادی است
+# (اصلاح کبیسه پیش‌تر باعث یک روز خطا در سال‌های کبیسه و روزهای ۳۲ به بالا می‌شد).
+def gregorian_to_jalali(gy: int, gm: int, gd: int) -> str:
+    g_days_in_month = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
     jy = 0 if gy <= 1600 else 979
     gy -= 621 if gy <= 1600 else 1600
-    gy2 = (gm > 2) + gy
-    days = (365 * gy) + (int((gy2 + 3) / 4)) - (int((gy2 + 99) / 100)) + (int((gy2 + 399) / 400)) - 80 + gd + g_d_m[gm - 1]
-    jy += 33 * (int(days / 12053)); days %= 12053; jy += 4 * (int(days / 1461)); days %= 1461
-    jy += int((days - 1) / 365)
-    if days > 365: days = (days - 1) % 365
-    jm = (days // 31) if days < 186 else 6 + ((days - 186) // 30)
-    jd = 1 + (days if jm < 6 else days - 186 - (jm - 6) * 30)
-    return f"{jy}/{jm+1}/{jd}"
+    gy2 = gy + 1 if gm > 2 else gy
+    days = (365 * gy) + ((gy2 + 3) // 4) - ((gy2 + 99) // 100) + ((gy2 + 399) // 400) - 80 + gd + g_days_in_month[gm - 1]
+
+    jy += 33 * (days // 12053)
+    days %= 12053
+    jy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        jy += (days - 1) // 365
+        days = (days - 1) % 365
+
+    if days < 186:
+        jm = days // 31
+        jd = 1 + (days % 31)
+    else:
+        jm = 6 + ((days - 186) // 30)
+        jd = 1 + ((days - 186) % 30)
+    return f"{jy}/{jm + 1}/{jd}"
 
 
 # ------------------------------------------------------------------------------
@@ -50,6 +89,29 @@ def get_current_jalali_date():
 # این تابع تمامی مسیرهای API را به اپلیکیشن Flask معرفی و ثبت می‌کند.
 # ------------------------------------------------------------------------------
 def register_routes(app, server_state):
+
+    # ------------------------------------------------------------------------------
+    # [تگ: دروازه احراز هویت]
+    # هر درخواست به /api/* (به‌جز مسیرهای عمومی) باید توکن معتبر داشته باشد.
+    # بدون این دروازه، هر کلاینتی می‌توانست با فرستادن نام کاربر در بدنه، خود را ادمین معرفی کند.
+    # ------------------------------------------------------------------------------
+    @app.before_request
+    def require_valid_session():
+        if not request.path.startswith('/api/'):
+            return None
+        if request.path in PUBLIC_API_PATHS:
+            return None
+        # درخواست پیش‌پرواز مرورگر توکن ندارد و باید بی‌مانع رد شود
+        if request.method == 'OPTIONS':
+            return None
+
+        session = get_session(extract_request_token())
+        if not session:
+            return jsonify({"success": False, "error": "دسترسی غیرمجاز؛ دوباره وارد شوید", "code": "UNAUTHORIZED"}), 401
+
+        g.current_user = session
+        return None
+
     
     # ------------------------------------------------------------------------------
     # مسیر ریشه: ارائه فایل index.html (رابط کاربری) با سیستم کشینگ
@@ -100,7 +162,7 @@ def register_routes(app, server_state):
     def create_backup():
         try:
             data = request.json or {}
-            username = data.get('username', 'System')
+            username = current_username('System')
             safe_username = "".join([c for c in username if c.isalnum() or c in ('-','_')])
             timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
             filename = f"HY_backup_{safe_username}_{timestamp}.sql"
@@ -298,12 +360,22 @@ def register_routes(app, server_state):
                 user = cursor.fetchone()
                 if user:
                     perms = parse_permissions_recursive(user['permissions'])
-                    return jsonify({ "success": True, "role": user['role'], "username": user['username'], "permissions": perms, "full_name": user['full_name'] })
+                    # توکن نشست برای بقیه درخواست‌های API صادر می‌شود
+                    token = create_session(user['username'], user['role'], perms)
+                    return jsonify({ "success": True, "token": token, "role": user['role'], "username": user['username'], "permissions": perms, "full_name": user['full_name'] })
                 return jsonify({"success": False, "message": "نام کاربری یا رمز عبور اشتباه است"}), 401
             finally:
                 cursor.close()
                 conn.close()
         except Exception as e: return jsonify({"error": str(e)}), 500
+
+    # ------------------------------------------------------------------------------
+    # خروج (Logout): ابطال توکن نشست کاربر جاری
+    # ------------------------------------------------------------------------------
+    @app.route('/api/logout', methods=['POST'])
+    def logout():
+        revoke_session(extract_request_token())
+        return jsonify({"success": True})
 
     # ------------------------------------------------------------------------------
     # لیست کاربران: دریافت اطلاعات تمامی کاربران ثبت شده در سیستم
@@ -387,7 +459,7 @@ def register_routes(app, server_state):
     def change_password_api():
         try:
             d = request.json
-            username = d.get('username'); old_pass = d.get('old_password'); new_pass = d.get('new_password')
+            username = current_username(); old_pass = d.get('old_password'); new_pass = d.get('new_password')
             if not username or not old_pass or not new_pass: return jsonify({"success": False, "message": "اطلاعات ناقص است"}), 400
             
             conn = get_db_connection()
@@ -623,7 +695,7 @@ def register_routes(app, server_state):
     def save_part():
         try:
             d = request.json
-            part_id = d.get('id'); username = d.get('username', 'unknown')
+            part_id = d.get('id'); username = current_username()
             
             # تبدیل و پاکسازی اعداد
             raw_price = str(d.get("price", "")).replace(',', ''); price = float(raw_price) if raw_price and raw_price.replace('.', '', 1).isdigit() else 0.0
@@ -764,7 +836,7 @@ def register_routes(app, server_state):
             data = request.json
             items = data.get('items', [])
             project_name = data.get('project', 'General Usage')
-            username = data.get('username', 'unknown')
+            username = current_username()
             
             # دریافت توضیحات دستی کاربر
             user_note = data.get('description', '') or data.get('edit_reason', '')
@@ -838,7 +910,7 @@ def register_routes(app, server_state):
     @app.route('/api/delete/<int:id>', methods=['DELETE'])
     def delete_part(id: int):
         # تلاش برای دریافت نام کاربر از پارامترهای URL (چون متد DELETE بدنه ندارد)
-        username = request.args.get('username', 'unknown')
+        username = current_username()
         
         # زمان دقیق برای ثبت در لاگ
         now_dt = datetime.now()
@@ -1258,7 +1330,7 @@ def register_routes(app, server_state):
             p_id = d.get('project_id')
             count = int(d.get('count', 1))
             force = d.get('force', False)
-            user = d.get('username', 'System')
+            user = current_username('System')
             p_date = get_current_jalali_date()
             conn = get_db_connection()
             cursor = conn.cursor(dictionary=True)
