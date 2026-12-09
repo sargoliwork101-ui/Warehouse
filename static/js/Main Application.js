@@ -285,13 +285,20 @@ const App = () => {
     check(); const i = setInterval(check, 5000); return () => clearInterval(i); 
   }, []);
   
-  // ۳. دریافت تنظیمات اولیه هنگام لود شدن برنامه
-  useEffect(() => { fetchAPI('/settings/config').then(({ok, data}) => { if(ok) setGlobalConfig(data); }); }, []);
+  // ۴. دریافت تنظیمات پس از ورود (این مسیر توکن لازم دارد؛ قبل از ورود ۴۰۱ می‌شود)
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+    fetchAPI('/settings/config')
+      .then(({ ok, data }) => { if (ok && !cancelled) setGlobalConfig(data); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [user]);
   
-  // ۴. ارسال سیگنال بسته شدن کلاینت به سرور هنگام بستن پنجره
+  // ۵. ارسال سیگنال بسته شدن کلاینت به سرور هنگام بستن پنجره
   useEffect(() => { const h = () => fetch(`${API_URL}/client_closed`, { method: 'POST', keepalive: true, body: JSON.stringify({ reason: 'unload' }) }); window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h); }, []);
   
-  // ۵. رفرش کردن آیکون‌ها هنگام تغییر تب
+  // ۶. رفرش کردن آیکون‌ها هنگام تغییر تب
   useEffect(() => { setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 50); }, [activeTab, user, userMenuOpen]);
 
   // ------------------------------------------------------------------------------------------------
@@ -329,7 +336,7 @@ const App = () => {
   );
 
   // اگر تنظیمات هنوز لود نشده باشد، صفحه لودینگ نمایش داده می‌شود
-  if (!globalConfig) return <div className="flex h-screen items-center justify-center text-white font-black animate-pulse bg-[#020617]">H&Y SYSTEM INITIALIZING...</div>;
+  if (user && !globalConfig) return <div className="flex h-screen items-center justify-center text-white font-black animate-pulse bg-[#020617]">H&Y SYSTEM INITIALIZING...</div>;
 
   // ------------------------------------------------------------------------------------------------
   // [تگ: رندر اصلی برنامه (Layout)]
