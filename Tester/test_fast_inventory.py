@@ -35,3 +35,17 @@ class FastInventoryTest(FlowBase):
         finally:
             services.USD_CACHE.clear()
             services.USD_CACHE.update(previous)
+
+    def test_usd_status_is_lightweight_and_does_not_fetch(self):
+        previous = services.USD_CACHE.copy()
+        try:
+            services.USD_CACHE.update({'status': 'offline_db', 'price': 123456, 'date_str': '2026-12-09', 'updated_at': 42})
+            with mock.patch.object(services, 'fetch_daily_usd_price', side_effect=AssertionError('network')), \
+                 mock.patch.object(services, '_use_saved_usd_price', side_effect=AssertionError('db')):
+                response = self.get('/api/usd/status')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()['live_usd_price'], 123456)
+            self.assertEqual(response.get_json()['usd_updated_at'], 42)
+        finally:
+            services.USD_CACHE.clear()
+            services.USD_CACHE.update(previous)

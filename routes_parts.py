@@ -413,6 +413,15 @@ def register_parts_routes(app, server_state):
     # آمار انبار: محاسبه ارزش سرمایه، قیمت زنده دلار و لیست کسری‌ها
     # ------------------------------------------------------------------------------
 
+    @app.route('/api/usd/status', methods=['GET'])
+    def get_usd_status():
+        # فقط تصویری از آخرین وضعیت؛ بدون اتصال به اینترنت یا اجرای آمار انبار.
+        cache = services.USD_CACHE
+        return jsonify({"live_usd_price": cache.get("price", 0),
+                        "usd_status": cache.get("status", "init"),
+                        "usd_date": cache.get("date_str", ""),
+                        "usd_updated_at": cache.get("updated_at", 0)})
+
     @app.route('/api/inventory/stats', methods=['GET'])
     def get_inventory_stats():
         try:

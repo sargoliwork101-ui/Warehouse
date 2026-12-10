@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.39
+// نسخه: 0.40
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -125,6 +125,47 @@ const USD_DIALOG_THEME = {
     validationMessage: 'usd-dialog-validation'
 };
 
+// فقط وضعیت و قیمت واقعاً موجود نمایش داده می‌شود؛ منبع متصل‌نشده قیمت ساختگی ندارد.
+const USD_SOURCE_DIALOG_HTML = `<div class="usd-source-list" aria-label="وضعیت منابع نرخ دلار">
+    <div class="usd-source-row"><b>TGJU</b><span data-usd-source-status>دریافت وضعیت نرخ‌ها…</span>
+        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button></div>
+    <div class="usd-source-row"><b>بن‌بست</b><span>هنوز متصل نیست</span></div>
+    <div class="usd-source-row"><b>الان‌چند</b><span>هنوز متصل نیست</span></div>
+    <small>انتخاب قیمت سایت، عدد را در کادر وارد می‌کند؛ برای اعمال، ثبت را بزنید.</small>
+</div>`;
+
+const loadUsdDialogStatus = async (popup) => {
+    const status = popup.querySelector('[data-usd-source-status]');
+    const choice = popup.querySelector('[data-usd-site-choice]');
+    if (!status || !choice) return;
+    try {
+        const response = await window.fetchAPI('/usd/status');
+        if (!popup.isConnected) return;
+        if (!response.ok || !response.data) {
+            status.textContent = 'دریافت وضعیت از سرور ناموفق بود';
+            return;
+        }
+        const data = response.data;
+        const price = Number(data.live_usd_price);
+        const time = Number(data.usd_updated_at);
+        const when = time > 0 ? new Date(time * 1000).toLocaleString('fa-IR') :
+            (data.usd_date || 'زمان دریافت نامشخص');
+        const state = data.usd_status === 'online' ? 'آخرین نرخ دریافت‌شده' : 'نرخ ذخیره‌شده؛ آخرین وضعیت آنلاین ناموفق یا نامشخص';
+        if (!Number.isFinite(price) || price <= 0) {
+            status.textContent = 'قیمت معتبر دریافت نشده است';
+            return;
+        }
+        status.textContent = `${state}: ${price.toLocaleString('en-US')} تومان | ${when}`;
+        choice.disabled = false;
+        choice.onclick = () => {
+            const input = popup.querySelector('.swal2-input');
+            if (input) { input.value = String(price); input.dispatchEvent(new Event('input', { bubbles: true })); }
+        };
+    } catch (error) {
+        if (popup.isConnected) status.textContent = 'دریافت وضعیت از سرور ناموفق بود';
+    }
+};
+
 // نرخ دستی فقط در عمر همین صفحه نگهداری می‌شود و هر پاسخ آنلاین جداگانه تأیید می‌خواهد.
 const useManualUsd = (onManual) => {
     const [manual, setManual] = React.useState(null);
@@ -135,8 +176,15 @@ const useManualUsd = (onManual) => {
     React.useEffect(() => () => { active.current = false; revision.current++; }, []);
     const edit = async () => {
         if (!window.Swal) return;
+        let statusTimer;
         const result = await window.Swal.fire({
-            title: 'ورود دستی نرخ دلار', input: 'text', inputLabel: 'قیمت به تومان',
+            title: 'انتخاب نرخ دلار', input: 'text', inputLabel: 'قیمت دستی به تومان',
+            html: USD_SOURCE_DIALOG_HTML,
+            didOpen: popup => {
+                loadUsdDialogStatus(popup);
+                statusTimer = setInterval(() => loadUsdDialogStatus(popup), 3000);
+            },
+            willClose: () => clearInterval(statusTimer),
             customClass: USD_DIALOG_THEME,
             inputValue: manualRef.current || '', showCancelButton: true,
             confirmButtonText: 'ثبت', cancelButtonText: 'انصراف',

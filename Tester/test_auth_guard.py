@@ -38,7 +38,7 @@ class AuthGuardTest(unittest.TestCase):
 
     def test_protected_endpoints_reject_anonymous(self):
         for path in ("/api/parts", "/api/users", "/api/log", "/api/projects", "/api/contacts",
-                     "/api/settings/config", "/api/inventory/stats", "/api/backup/list"):
+                     "/api/settings/config", "/api/inventory/stats", "/api/usd/status", "/api/backup/list"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 401, f"{path} بدون توکن باز است")

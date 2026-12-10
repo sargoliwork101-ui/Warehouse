@@ -81,3 +81,12 @@
 .swal2-popup .swal2-confirm.usd-dialog-confirm { background-color: #6366f1; color: white; }
 .swal2-popup .swal2-cancel.usd-dialog-cancel { background-color: #334155; color: #e2e8f0; }
 .swal2-popup .usd-dialog-validation { background: #451a1a; color: #fecaca; }
+
+/* فهرست وضعیت منابع در پنجره انتخاب نرخ دلار */
+.usd-source-list { display: flex; flex-direction: column; gap: 0.5rem; text-align: right; }
+.usd-source-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem; border: 1px solid #334155; border-radius: 0.75rem; background: #0f172a; color: #cbd5e1; font-size: 0.8rem; }
+.usd-source-row b { color: #f8fafc; }
+.usd-source-row span { flex: 1; }
+.usd-source-choice { color: #fff; background: #4f46e5; border-radius: 0.5rem; padding: 0.35rem 0.65rem; }
+.usd-source-choice:disabled { opacity: 0.45; cursor: not-allowed; }
+.usd-source-list small { color: #94a3b8; line-height: 1.6; }

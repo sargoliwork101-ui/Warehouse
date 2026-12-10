@@ -79,6 +79,14 @@ class UiPagesTest(unittest.TestCase):
         self.assertTrue(report['themed'])
         self.assertTrue(report['manualApplied'])
 
+    def test_select_saved_tgju_price_in_real_dialog(self):
+        report = self._report("ui_usd_selection_dialog.js")
+        self.assertTrue(report['hasOtherNames'])
+        self.assertTrue(report['enabled'])
+        self.assertIn('100,000', report['status'])
+        self.assertEqual(report['inputValue'], '100000')
+        self.assertTrue(report['manualApplied'])
+
     def test_every_page_renders_without_errors(self):
         report = self._report("ui_pages_check.js")
         self.assertNotIn("fatal", report, f"خطای مهلک: {report.get('fatal')}")
