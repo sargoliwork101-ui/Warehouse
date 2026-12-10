@@ -1,7 +1,7 @@
 /**
  * ====================================================================================================
  * فایل: projects page-logic.js
- * نسخه: 0.48 (کامل و بدون حذفیات)
+ * نسخه: 0.47 (کامل و بدون حذفیات)
  * * توضیحات:
  * این فایل "مغز" صفحه پروژه‌ها است. تمامی محاسبات، ارتباط با سرور و مدیریت وضعیت (State) در اینجا
  * انجام می‌شود.
@@ -351,7 +351,7 @@ window.useProjectsLogic = (user, serverStatus) => {
 
     // --- تابع کسر موجودی (Deduct) ---
     
-    const handleDeduct = async (force = false) => {
+    const handleDeduct = async () => {
         setIsDeducting(true);
         try {
             const { ok, data } = await fetchAPI('/projects/deduct', {
@@ -359,7 +359,7 @@ window.useProjectsLogic = (user, serverStatus) => {
                 body: {
                     project_id: activeProject.id,
                     count: productionCount,
-                    force: force,
+                    expected_bom: bomItems.map(item => ({ part_id: item.part_id, quantity: Number(item.required_qty) })),
                     username: user?.username || 'Admin'
                 }
             });

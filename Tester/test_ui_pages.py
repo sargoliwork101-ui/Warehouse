@@ -156,6 +156,29 @@ class UiPagesTest(unittest.TestCase):
         self.assertTrue(report['emptyMessage'])
         self.assertEqual(report['calls'], 0)
 
+    def test_timed_notices_can_be_read_and_closed(self):
+        report = self._report("ui_notice_timing.js")
+        for key in ('visibleAfterTwoSeconds', 'closedEarly', 'automaticallyClosed', 'foundPhone', 'copyVisible', 'copyClosed'):
+            self.assertTrue(report[key], f"{key}: {report}")
+
+    def test_project_shortage_popup_does_not_offer_force(self):
+        from flask_test_server import TestServer
+        server = TestServer()
+        server.db.raw.execute('INSERT INTO project_bom (project_id, part_id, quantity) VALUES (1, 1, 60)')
+        server.db.commit()
+        server.start()
+        try:
+            result = subprocess.run(["node", os.path.join(HERE, "ui_project_shortage.js"), server.url],
+                                    capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stderr[-400:])
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+            for key in ('foundCard', 'foundCount', 'showShortage', 'hasMissing', 'closed', 'mismatched', 'foundBomQty'):
+                self.assertTrue(report[key], f"{key}: {report}")
+            self.assertFalse(report['hasForce'])
+            self.assertEqual(server.db.raw.execute('SELECT quantity FROM parts WHERE id=1').fetchone()[0], 100)
+        finally:
+            server.stop()
+
     def test_every_page_renders_without_errors(self):
         report = self._report("ui_pages_check.js")
         self.assertNotIn("fatal", report, f"خطای مهلک: {report.get('fatal')}")

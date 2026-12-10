@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.29
+// نسخه: 0.47
 // فایل: main shell.js
 // تهیه کننده: ------
 //
@@ -51,9 +51,6 @@ const AppBackground = () => (
 // این کامپوننت از انیمیشن‌های ورود/خروج و آیکون‌های Lucide استفاده می‌کند.
 // ----------------------------------------------------------------------------------------------------
 const NexusToast = ({ isOpen, onClose, title, message, type }) => {
-  // رندر مجدد آیکون‌ها هنگام باز شدن اعلان
-  useEffect(() => { if (isOpen && window.lucide) window.lucide.createIcons(); }, [isOpen]);
-  
   if (!isOpen) return null;
   
   // تعیین استایل بر اساس نوع پیام (خطا یا موفقیت)
@@ -61,13 +58,14 @@ const NexusToast = ({ isOpen, onClose, title, message, type }) => {
   const colorClass = isErr ? 'text-red-400' : 'text-blue-400';
   const borderClass = isErr ? 'border-red-500/30' : 'border-blue-500/30';
   const bgClass = isErr ? 'bg-red-500/20' : 'bg-blue-500/20'; 
-  const icon = isErr ? 'alert-triangle' : 'check-circle-2';
 
   // ساختار داخلی باکس اعلان
   const toastBox = (
     <div className={`flex flex-col items-center gap-3 p-6 rounded-[2.5rem] bg-[#0f172a]/95 backdrop-blur-xl border ${borderClass} shadow-[0_25px_60px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in duration-300 max-w-sm pointer-events-auto text-center relative overflow-hidden`} dir="rtl" onClick={e => e.stopPropagation()}>
       <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${bgClass} ${colorClass} mb-2 shadow-inner`}>
-        <i data-lucide={icon} className="w-8 h-8"></i>
+        <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {isErr ? <><path d="M10.3 3.9 2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></> : <><circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 5-5"/></>}
+        </svg>
       </div>
       <div className="flex flex-col gap-1">
         <span className={`text-lg font-black tracking-tight ${colorClass}`}>{title}</span>
@@ -78,8 +76,8 @@ const NexusToast = ({ isOpen, onClose, title, message, type }) => {
       {isErr ? (
         <button onClick={onClose} className="mt-4 w-full py-3 rounded-2xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-bold transition-all shadow-lg text-sm active:scale-95">متوجه شدم</button>
       ) : (
-        <button onClick={onClose} className="absolute top-4 right-4 p-1.5 text-gray-500 hover:text-white transition-colors">
-          <i data-lucide="x" className="w-4 h-4"></i>
+        <button onClick={onClose} aria-label="بستن اعلان" title="بستن اعلان" className="absolute top-4 right-4 p-1.5 text-gray-500 hover:text-white transition-colors">
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       )}
     </div>

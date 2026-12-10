@@ -260,10 +260,11 @@ class ProjectFlowTest(FlowBase):
         self.assertEqual(self.post("/api/projects/deduct", {"project_id": self.project_id, "count": 3}).status_code, 200)
         self.assertEqual(self.stock(self.part_id), 70)
 
-    def test_deduct_force_empties_stock_but_not_negative(self):
+    def test_deduct_legacy_force_does_not_deduct_shortage(self):
         self.save_bom(required=10)
-        self.post("/api/projects/deduct", {"project_id": self.project_id, "count": 50, "force": True})
-        self.assertEqual(self.stock(self.part_id), 0)
+        result = self.post("/api/projects/deduct", {"project_id": self.project_id, "count": 50, "force": True})
+        self.assertEqual(result.get_json()['status'], 'shortage')
+        self.assertEqual(self.stock(self.part_id), 100)
 
     def test_deduct_writes_complete_log_row(self):
         """لاگ کسر پروژه باید مثل برداشت دستی، کد قطعه/پکیج/لوکیشن را هم ثبت کند."""

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.29
+// نسخه: 0.47
 // فایل: projects page-bom.js
 // تهیه کننده: ------
 //
@@ -340,7 +340,7 @@ window.renderProjectsBOM = (logic) => {
                         <button 
                             key={`deduct-btn-${isDeducting}`}
                             disabled={isDeducting || bomItems.length === 0}
-                            onClick={() => handleDeduct(false)}
+                            onClick={() => handleDeduct()}
                             className="w-full py-5 rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white font-black shadow-xl transition-all active:scale-95 flex items-center justify-center gap-3 disabled:opacity-30"
                         >
                             {isDeducting ? (
@@ -400,12 +400,6 @@ window.renderProjectsBOM = (logic) => {
                                 className="flex-1 py-4 rounded-2xl bg-white/5 text-gray-300 font-bold hover:bg-white/10 transition-all border border-white/5"
                             >
                                 انصراف
-                            </button>
-                            <button 
-                                onClick={() => handleDeduct(true)} 
-                                className="flex-1 py-4 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-700 text-white font-black shadow-lg transition-all active:scale-95"
-                            >
-                                برداشت اجباری موجودی فعلی
                             </button>
                         </div>
                     </div>

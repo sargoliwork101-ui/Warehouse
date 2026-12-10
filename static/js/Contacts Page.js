@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.46
+// نسخه: 0.47
 // فایل: Contacts Page.js
 // تهیه کننده: ------
 //
@@ -29,7 +29,7 @@ const ContactsPage = ({ serverStatus }) => {
         newContact, setNewContact,
         errors, setErrors,
         searchTerm, setSearchTerm,
-        copyFeedback,
+        copyFeedback, dismissCopyFeedback,
         filteredContacts,
         handleSave,
         handleDelete,
@@ -46,8 +46,9 @@ const ContactsPage = ({ serverStatus }) => {
         <div className="flex-1 p-6 overflow-hidden flex flex-col h-full relative">
             {/* فیدبک کپی شدن */}
             {copyFeedback && (
-                <div className="fixed z-[9999] pointer-events-none bg-nexus-primary text-white text-[10px] font-bold px-2 py-1 rounded shadow-lg border border-white/20 animate-zoom-in flex items-center gap-1" style={{ top: copyFeedback.y + 15, left: copyFeedback.x + 15 }}>
+                <div className="fixed z-[9999] bg-nexus-primary text-white text-[10px] font-bold px-2 py-1 rounded shadow-lg border border-white/20 animate-zoom-in flex items-center gap-1" style={{ top: copyFeedback.y + 15, left: copyFeedback.x + 15 }}>
                     <i data-lucide="check" className="w-3 h-3"></i> کپی شد!
+                    <button type="button" onClick={dismissCopyFeedback} aria-label="بستن پیام کپی" title="بستن پیام کپی" className="px-1 text-white hover:text-gray-200">×</button>
                 </div>
             )}
 

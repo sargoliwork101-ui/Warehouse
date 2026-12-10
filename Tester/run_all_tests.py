@@ -14,16 +14,25 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 
+def summarize_result(result):
+    failures = len(result.failures)
+    errors = len(result.errors)
+    skipped = len(result.skipped)
+    expected = len(result.expectedFailures)
+    unexpected = len(result.unexpectedSuccesses)
+    return {'passed': result.testsRun - failures - errors - skipped - expected - unexpected,
+            'failures': failures, 'errors': errors, 'skipped': skipped,
+            'expected': expected, 'unexpected': unexpected}
+
+
 def main():
     suite = unittest.TestLoader().discover(HERE, pattern="test_*.py", top_level_dir=HERE)
     result = unittest.TextTestRunner(verbosity=2, buffer=False).run(suite)
 
-    failures = len(result.failures)
-    errors = len(result.errors)
-    passed = result.testsRun - failures - errors - len(result.skipped)
-
+    summary = summarize_result(result)
     print("\n" + "=" * 70)
-    print(f"خلاصه: {passed} سبز | {failures} قرمز | {errors} خطای اجرا | {len(result.skipped)} رد‌شده")
+    print(f"خلاصه: {summary['passed']} موفق | {summary['failures']} شکست | {summary['errors']} خطای اجرا | "
+          f"{summary['skipped']} رد‌شده | {summary['expected']} شکست مورد انتظار | {summary['unexpected']} موفقیت غیرمنتظره")
     if result.failures:
         print("\nایرادهای پیدا‌شده (قرمز):")
         for test, trace in result.failures:

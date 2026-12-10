@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.29
+# نسخه: 0.47
 # فایل: routes_projects.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -179,46 +179,93 @@ def register_projects_routes(app, server_state):
                 cursor.close(); conn.close()
         except Exception as e: return jsonify({"error": str(e)}), 500
 
-    # 6. کسر از انبار (لاجیک هوشمند کسری و برداشت اجباری)
+    # 6. کسر کامل پروژه پس از بررسی کسری تمام قطعات
 
     @app.route('/api/projects/deduct', methods=['POST'])
     def deduct_project_bom():
         try:
             d = request.json
             p_id = d.get('project_id')
-            count = int(d.get('count', 1))
-            force = d.get('force', False)
+            count = d.get('count', 1)
+            if type(p_id) is not int or p_id <= 0 or type(count) is not int or not 0 < count <= 2147483647:
+                return jsonify({"error": "شناسه پروژه و تعداد تولید باید عدد صحیح و مثبت باشند"}), 400
             user = current_username('System')
-            p_date = get_current_jalali_date()
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
-                # بررسی وجود پروژه
-                cursor.execute("SELECT name FROM projects WHERE id=%s", (p_id,))
+                conn.start_transaction()
+                cursor.execute("SELECT name FROM projects WHERE id=%s FOR UPDATE", (p_id,))
                 p_row = cursor.fetchone()
-                project_name = p_row.get('name', 'Unknown') if p_row else 'Unknown'
-
-                cursor.execute("SELECT pb.quantity as bom_qty, p.* FROM project_bom pb JOIN parts p ON pb.part_id = p.id WHERE pb.project_id=%s", (p_id,))
-                items = cursor.fetchall()
+                if not p_row:
+                    conn.rollback()
+                    return jsonify({"error": "پروژه یافت نشد"}), 404
+                project_name = p_row['name']
+                cursor.execute("SELECT part_id, quantity FROM project_bom WHERE project_id=%s FOR UPDATE", (p_id,))
+                bom = cursor.fetchall()
+                if not bom:
+                    conn.rollback()
+                    return jsonify({"error": "لیست قطعات پروژه خالی است"}), 400
+                totals = {}
+                for entry in bom:
+                    amount = entry['quantity']
+                    if type(amount) is not int or amount <= 0:
+                        conn.rollback()
+                        return jsonify({"error": "تعداد قطعه در پروژه نامعتبر است"}), 400
+                    part_id = entry['part_id']
+                    totals[part_id] = totals.get(part_id, 0) + amount * count
+                    if totals[part_id] > 2147483647:
+                        conn.rollback()
+                        return jsonify({"error": "تعداد موردنیاز بیش از حد مجاز است"}), 400
+                expected = d.get('expected_bom')
+                if expected is not None:
+                    if not isinstance(expected, list):
+                        conn.rollback()
+                        return jsonify({"error": "فهرست قطعات ارسالی نامعتبر است"}), 400
+                    displayed = {}
+                    for entry in expected:
+                        if not isinstance(entry, dict):
+                            conn.rollback()
+                            return jsonify({"error": "فهرست قطعات ارسالی نامعتبر است"}), 400
+                        part_id, qty = entry.get('part_id'), entry.get('quantity')
+                        if type(part_id) is not int or part_id <= 0 or type(qty) is not int or qty <= 0:
+                            conn.rollback()
+                            return jsonify({"error": "تعداد قطعات ارسالی نامعتبر است"}), 400
+                        displayed[part_id] = displayed.get(part_id, 0) + qty * count
+                    if displayed != totals:
+                        conn.rollback()
+                        return jsonify({"error": "لیست قطعات نمایش‌داده‌شده با پروژه ذخیره‌شده یکسان نیست؛ پروژه را ذخیره یا دوباره باز کنید."}), 409
+                locked = {}
+                for part_id in sorted(totals):
+                    cursor.execute("SELECT * FROM parts WHERE id = %s FOR UPDATE", (part_id,))
+                    part = cursor.fetchone()
+                    if not part:
+                        conn.rollback()
+                        return jsonify({"error": "یک قطعه پروژه در انبار یافت نشد"}), 404
+                    locked[part_id] = part
                 shortages = []
-                for it in items:
-                    req = it['bom_qty'] * count
-                    if it['quantity'] < req:
-                        shortages.append({"val": it['val'], "part_code": it['part_code'], "required": req, "in_stock": it['quantity'], "missing": req - it['quantity'], "location": it['storage_location']})
+                for part_id, it in locked.items():
+                    req = totals[part_id]
+                    available = it['quantity'] or 0
+                    if available < req:
+                        shortages.append({"id": part_id, "val": it['val'], "part_code": it['part_code'], "required": req,
+                                          "in_stock": available, "missing": req - available, "location": it['storage_location']})
+                if shortages:
+                    conn.rollback()
+                    return jsonify({"success": False, "status": "shortage", "shortages": shortages})
 
-                if shortages and not force: return jsonify({"success": False, "status": "shortage", "shortages": shortages})
-
-                for it in items:
-                    req = it['bom_qty'] * count
-                    deduct = it['quantity'] if (force and it['quantity'] < req) else req
+                for part_id, it in locked.items():
+                    deduct = totals[part_id]
                     if deduct > 0:
-                        cursor.execute("UPDATE parts SET quantity = quantity - %s WHERE id = %s", (deduct, it['id']))
+                        cursor.execute("UPDATE parts SET quantity = quantity - %s WHERE id = %s", (deduct, part_id))
                         # تبدیل قیمت به float برای ثبت در لاگ
                         price = float(it['toman_price']) if it['toman_price'] else 0
                         log_sql = """INSERT INTO purchase_log (part_id, val, quantity_added, unit_price, operation_type, username, reason, timestamp) VALUES (%s, %s, %s, %s, 'EXIT (Project)', %s, %s, NOW())"""
                         cursor.execute(log_sql, (it['id'], it['val'], -deduct, price, user, f"پروژه: {project_name}"))
                 conn.commit()
                 return jsonify({"success": True})
+            except Exception:
+                conn.rollback()
+                raise
             finally:
                 cursor.close(); conn.close()
         except Exception as e: return jsonify({"error": str(e)}), 500

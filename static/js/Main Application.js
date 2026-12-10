@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.20
+// نسخه: 0.47
 // فایل: Main Application.js
 // تهیه کننده: ------
 //
@@ -63,10 +63,16 @@ const App = () => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setNotifyState({ isOpen: true, title, message, type }); 
     if (type === 'success' || type === 'info') {
-        toastTimerRef.current = setTimeout(() => { setNotifyState(prev => ({ ...prev, isOpen: false })); }, 1500);
+        toastTimerRef.current = setTimeout(() => { setNotifyState(prev => ({ ...prev, isOpen: false })); }, 8000);
     }
   }, []);
 
+  const closeNotify = useCallback(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = null;
+    setNotifyState(prev => ({ ...prev, isOpen: false }));
+  }, []);
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
   const notifyValue = useMemo(() => ({ show: showNotify }), [showNotify]);
   
   // تابع پرسش دیالوگ (Promise-based) که منتظر پاسخ کاربر می‌ماند
@@ -147,7 +153,7 @@ const App = () => {
   if (!user) return (
     <NotificationContext.Provider value={notifyValue}>
       <LoginPage onLogin={setUser} />
-      <NexusToast isOpen={notifyState.isOpen} onClose={() => setNotifyState(p => ({ ...p, isOpen: false }))} title={notifyState.title} message={notifyState.message} type={notifyState.type} />
+      <NexusToast isOpen={notifyState.isOpen} onClose={closeNotify} title={notifyState.title} message={notifyState.message} type={notifyState.type} />
     </NotificationContext.Provider>
   );
 
@@ -164,7 +170,7 @@ const App = () => {
         <AppBackground />
         
         {/* کامپوننت‌های سراسری: تست، دیالوگ، خروج */}
-        <NexusToast isOpen={notifyState.isOpen} onClose={() => setNotifyState(p => ({ ...p, isOpen: false }))} title={notifyState.title} message={notifyState.message} type={notifyState.type} />
+        <NexusToast isOpen={notifyState.isOpen} onClose={closeNotify} title={notifyState.title} message={notifyState.message} type={notifyState.type} />
         <ConfirmDialog isOpen={dialogConfig.isOpen} title={dialogConfig.title} message={dialogConfig.message} type={dialogConfig.type} onConfirm={() => closeDialog(true)} onCancel={() => closeDialog(false)} />
         <ExitDialog isOpen={showExitConfirm} onClose={() => setShowExitConfirm(false)} onConfirm={performExit} onBackupAndExit={performBackupAndExit} title="خروج از سیستم" message="آیا می‌خواهید قبل از خروج، نسخه پشتیبان تهیه شود؟" loading={exitLoading} />
         

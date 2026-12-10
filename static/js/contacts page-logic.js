@@ -1,7 +1,7 @@
 /**
  * ====================================================================================================
  * فایل: contacts page-logic.js
- * نسخه: 0.46 (Logic Layer - مغز متفکر صفحه مخاطبین)
+ * نسخه: 0.47 (Logic Layer - مغز متفکر صفحه مخاطبین)
  * توضیحات:
  * تمام توابع ذخیره‌سازی، ویرایش، حذف و اعتبارسنجی فرم مخاطبین در این فایل قرار دارد.
  * این فایل کاملاً مستقل است و به فایل‌های دیگر (جز هسته اصلی) وابسته نیست.
@@ -10,7 +10,7 @@
 
 window.useContactsLogic = (serverStatus) => {
     // استخراج هوک‌های مورد نیاز از React
-    const { useState, useEffect, useCallback, useMemo } = React;
+    const { useState, useEffect, useCallback, useMemo, useRef } = React;
 
     // دسترسی به ابزارهای سراسری
     const fetchAPI = window.fetchAPI;
@@ -39,6 +39,13 @@ window.useContactsLogic = (serverStatus) => {
     const [errors, setErrors] = useState({});
     const [searchTerm, setSearchTerm] = useState("");
     const [copyFeedback, setCopyFeedback] = useState(null);
+    const copyTimer = useRef(null);
+    const dismissCopyFeedback = useCallback(() => {
+        if (copyTimer.current) clearTimeout(copyTimer.current);
+        copyTimer.current = null;
+        setCopyFeedback(null);
+    }, []);
+    useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: لود داده‌ها]
@@ -75,8 +82,9 @@ window.useContactsLogic = (serverStatus) => {
         if (!text) return;
         e.stopPropagation(); 
         navigator.clipboard.writeText(text);
+        if (copyTimer.current) clearTimeout(copyTimer.current);
         setCopyFeedback({ x: e.clientX, y: e.clientY });
-        setTimeout(() => setCopyFeedback(null), 1500);
+        copyTimer.current = setTimeout(() => setCopyFeedback(null), 8000);
     };
 
     // ------------------------------------------------------------------------------------------------
@@ -174,7 +182,7 @@ window.useContactsLogic = (serverStatus) => {
         newContact, setNewContact,
         errors, setErrors,
         searchTerm, setSearchTerm,
-        copyFeedback,
+        copyFeedback, dismissCopyFeedback,
         filteredContacts,
         loadContacts,
         handleSave,
