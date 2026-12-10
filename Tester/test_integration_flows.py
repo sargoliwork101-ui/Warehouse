@@ -381,6 +381,13 @@ class AdminFlowTest(FlowBase):
         self.assertEqual(body["total_value_toman"], 10_000)
         self.assertEqual(body["total_value_usd_live"], 0.1)
 
+    def test_inventory_stats_reports_usd_status(self):
+        """/api/inventory/stats باید وضعیت نرخ دلار را هم برگرداند (برای تیک/دایره/ضربدر در UI)."""
+        self.add_part(qty=1, price="1000", usd_rate="100000")
+        body = self.get("/api/inventory/stats").get_json()
+        self.assertIn("usd_status", body, "وضعیت نرخ دلار در پاسخ نیست")
+        self.assertIn(body["usd_status"], ("online", "offline_db", "offline", "init"))
+
 
 if __name__ == "__main__":
     unittest.main()

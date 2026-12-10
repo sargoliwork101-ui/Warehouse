@@ -73,27 +73,42 @@ const InventoryPage = () => {
         stats, config, loading, activeTab,
         setActiveTab, loadStats, handlePrintShortages,
         totalItems, totalQty, totalCategories, healthScore, maxCategoryVal, topCategory, avgPrice,
+        usdPrice, usdDate, usdStatus,
         helpers
     } = window.useInventoryLogic();
 
     const { formatDecimal, formatInteger, getPartCodeInv, toShamsi } = helpers;
+    const UsdRateBadge = window.UsdRateBadge;
 
     // ------------------------------------------------------------------------------------------------
-    // [تگ: حالت بارگذاری]
+    // [تگ: حالت بارگذاری اولیه]
+    // هدر صفحه همیشه بالا می‌آید: اگر نرخ ذخیره‌شده‌ای در مرورگر باشد همان عدد نمایش داده می‌شود
+    // و کنارش نشان «در حال دریافت» (دایرهٔ گردان سبز) می‌چرخد تا کاربر بداند قیمت در چه وضعیتی است.
     // ------------------------------------------------------------------------------------------------
-    if (loading) {
+    if (!stats) {
         return (
-            <div className="flex-1 flex flex-col items-center justify-center h-full gap-4">
-                <div className="w-16 h-16 relative">
-                    <div className="absolute inset-0 border-4 border-nexus-primary/30 rounded-full"></div>
-                    <div className="absolute inset-0 border-4 border-nexus-primary border-t-transparent rounded-full animate-spin"></div>
+            <div className="flex-1 p-6 overflow-y-auto custom-scroll h-full">
+                <header className="mb-8">
+                    <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
+                        <i data-lucide="bar-chart-2" className="w-8 h-8 text-nexus-primary"></i>
+                        داشبورد تحلیل سرمایه
+                    </h2>
+                    <p className="text-gray-400 text-xs mt-1 font-medium">
+                        نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}
+                        <span className="text-emerald-400 font-mono ltr">{usdPrice ? formatDecimal(usdPrice) : '---'} T</span>
+                        <UsdRateBadge status={usdStatus} loading={loading} />
+                    </p>
+                </header>
+                <div className="flex flex-col items-center justify-center gap-4 py-16">
+                    <div className="w-16 h-16 relative">
+                        <div className="absolute inset-0 border-4 border-nexus-primary/30 rounded-full"></div>
+                        <div className="absolute inset-0 border-4 border-nexus-primary border-t-transparent rounded-full animate-spin"></div>
+                    </div>
+                    <p className="text-gray-400 font-bold animate-pulse text-sm">در حال آنالیز داده‌های انبار...</p>
                 </div>
-                <p className="text-gray-400 font-bold animate-pulse text-sm">در حال آنالیز داده‌های انبار...</p>
             </div>
         );
     }
-
-    if (!stats) return null;
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: رندر رابط کاربری]
@@ -108,7 +123,8 @@ const InventoryPage = () => {
                         داشبورد تحلیل سرمایه
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
-                        نرخ دلار ({stats.usd_date ? toShamsi(stats.usd_date) : 'نامشخص'}): <span className="text-emerald-400 font-mono ltr">{stats.live_usd_price ? formatDecimal(stats.live_usd_price) : '---'} T</span>
+                        نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}): <span className="text-emerald-400 font-mono ltr">{usdPrice ? formatDecimal(usdPrice) : '---'} T</span>
+                        <UsdRateBadge status={usdStatus} loading={loading} />
                     </p>
                 </div>
                 

@@ -85,10 +85,13 @@ const PAGES = [
     // متن ناحیهٔ محتوا (نه هدر و منو) تا تفاوت صفحه‌ها دیده شود
     const content = d.querySelector('main div.p-10') || d.querySelector('main');
     const text = (content?.textContent || '').replace(/\s+/g, ' ').trim();
+    // وضعیت نشان نرخ دلار (تیک/دایره/ضربدر) — فقط در صفحهٔ موجودی معنا دارد
+    const usdBadge = d.querySelector('[data-usd-status]');
     results.push({
       key,
       label,
       clicked,
+      usdStatus: usdBadge ? usdBadge.getAttribute('data-usd-status') : null,
       rendered: text.length > 30,
       textLength: text.length,
       snippet: text.slice(0, 40),

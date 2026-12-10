@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import threading
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,7 +59,14 @@ class TestServer:
         self._real_db_getter = database.get_db_connection
         self._real_price = services.fetch_daily_usd_price
         database.get_db_connection = lambda: self.db
-        services.fetch_daily_usd_price = lambda: 100_000
+
+        def fake_usd_price():
+            """شبیه‌سازی نرخ آنلاین امروز: عدد + وضعیت online مثل رفتار واقعی"""
+            services.USD_CACHE.update({"price": 100_000, "date_str": time.strftime("%Y-%m-%d"),
+                                       "status": "online", "db_loaded": True})
+            return 100_000
+
+        services.fetch_daily_usd_price = fake_usd_price
         mysql.connector.Error = FakeMySQLError
 
         app = Flask(__name__, static_folder=os.path.join(ROOT, "static"), static_url_path="/static")

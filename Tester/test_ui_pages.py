@@ -70,6 +70,12 @@ class UiPagesTest(unittest.TestCase):
                 broken.append(f"{key}: خطای کنسول {page['errors'][:2]}")
         self.assertEqual(broken, [], "صفحه‌های خراب: " + " | ".join(broken))
 
+        inventory = pages["inventory"]
+        self.assertIn(inventory.get("usdStatus"), ("online", "offline"),
+                      "نشان وضعیت نرخ دلار در صفحهٔ موجودی نمایش داده نشد")
+        self.assertEqual(inventory.get("usdStatus"), "online",
+                         "با نرخ آنلاین، نشان باید تیک سبز (online) باشد")
+
         bom = report.get("bom", {})
         self.assertTrue(bom.get("opened"), "کارت پروژه پیدا نشد؛ نمای BOM آزمایش نشد")
         self.assertTrue(bom.get("rendered"), "بعد از کلیک روی پروژه، نمای BOM باز نشد")

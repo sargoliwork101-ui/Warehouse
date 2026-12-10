@@ -43,6 +43,9 @@ window.useInventoryLogic = () => {
     const [stats, setStats] = useState(null);
     const [config, setConfig] = useState(null);
     const [loading, setLoading] = useState(true);
+    // آخرین نرخ ذخیره‌شده در مرورگر: صفحه بلافاصله با همین عدد بالا می‌آید و بعد تازه می‌شود
+    const [lastUsd, setLastUsd] = useState(() =>
+        (window.readLastUsdInfo ? window.readLastUsdInfo() : null));
     const [activeTab, setActiveTab] = useState('overview');
     
     // استفاده از هوک نوتیفیکیشن (فرض بر وجود آن در محیط)
@@ -58,7 +61,14 @@ window.useInventoryLogic = () => {
                 fetchAPI('/inventory/stats'),
                 fetchAPI('/settings/config')
             ]);
-            if (statsRes.ok) setStats(statsRes.data);
+            if (statsRes.ok) {
+                setStats(statsRes.data);
+                // ذخیرهٔ آخرین نرخ برای بالا آمدن سریع صفحه در دفعهٔ بعد
+                if (statsRes.data && statsRes.data.live_usd_price > 0) {
+                    if (window.saveLastUsdInfo) window.saveLastUsdInfo(statsRes.data.live_usd_price, statsRes.data.usd_date);
+                    setLastUsd({ price: statsRes.data.live_usd_price, date: statsRes.data.usd_date || '' });
+                }
+            }
             if (configRes.ok) setConfig(configRes.data);
             else notify.show('خطا', 'عدم دریافت اطلاعات آماری', 'error');
         } catch (e) {
@@ -185,12 +195,25 @@ window.useInventoryLogic = () => {
         };
     };
 
+    // قیمت نمایشی: اگر پاسخ سرور آمده باشد از آن، وگرنه از حافظهٔ مرورگر
+    const usdPrice = (stats && stats.live_usd_price) || (lastUsd && lastUsd.price) || 0;
+    const usdDate = (stats && stats.usd_date) || (lastUsd && lastUsd.date) || '';
+    const usdStatus = (window.resolveUsdStatus
+        ? window.resolveUsdStatus(stats && stats.usd_status, loading)
+        : (loading ? 'fetching' : 'offline'));
+
     return {
         // داده‌ها و وضعیت‌ها
         stats,
         config,
         loading,
         activeTab,
+        lastUsd,
+
+        // وضعیت نرخ دلار (برای نشان تیک/دایره/ضربدر کنار قیمت)
+        usdPrice,
+        usdDate,
+        usdStatus,
         
         // توابع تغییر وضعیت
         setActiveTab,
