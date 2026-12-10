@@ -32,7 +32,7 @@ from fake_mysql import FakeConnection, FakeMySQLError, create_schema  # noqa: E4
 class TestServer:
     """سرور آزمایشی: دیتابیس جعلی + کاربر admin + یک قطعهٔ نمونه"""
 
-    def __init__(self, extra_parts: bool = True):
+    def __init__(self, extra_parts: bool = True, usd_price: int = 100_000):
         self.db = FakeConnection()
         create_schema(self.db)
         self.db.raw.execute(
@@ -61,10 +61,15 @@ class TestServer:
         database.get_db_connection = lambda: self.db
 
         def fake_usd_price():
-            """شبیه‌سازی نرخ آنلاین امروز: عدد + وضعیت online مثل رفتار واقعی"""
-            services.USD_CACHE.update({"price": 100_000, "date_str": time.strftime("%Y-%m-%d"),
-                                       "status": "online", "db_loaded": True})
-            return 100_000
+            """شبیه‌سازی نرخ دلار: با عدد ⇒ online، با صفر ⇒ offline (روز اول بدون نرخ)"""
+            if usd_price:
+                services.USD_CACHE.update({"price": usd_price, "date_str": time.strftime("%Y-%m-%d"),
+                                           "status": "online", "db_loaded": True,
+                                           "updated_at": time.time()})
+                return usd_price
+            services.USD_CACHE.update({"price": 0, "date_str": "", "status": "offline",
+                                       "db_loaded": True, "updated_at": 0})
+            return 0
 
         services.fetch_daily_usd_price = fake_usd_price
         mysql.connector.Error = FakeMySQLError

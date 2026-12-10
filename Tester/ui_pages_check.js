@@ -92,6 +92,8 @@ const PAGES = [
       label,
       clicked,
       usdStatus: usdBadge ? usdBadge.getAttribute('data-usd-status') : null,
+      // خط نرخ دلار همین صفحه (عدد + ساعت آخرین به‌روزرسانی) برای بررسی محتوای آن
+      usdLine: (text.match(/نرخ دلار.{0,120}/) || [''])[0],
       rendered: text.length > 30,
       textLength: text.length,
       snippet: text.slice(0, 40),

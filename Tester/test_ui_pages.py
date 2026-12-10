@@ -76,6 +76,16 @@ class UiPagesTest(unittest.TestCase):
         self.assertEqual(inventory.get("usdStatus"), "online",
                          "با نرخ آنلاین، نشان باید تیک سبز (online) باشد")
 
+        # صفحهٔ پروژه‌ها هم باید همان نشان وضعیت را نشان دهد (نرخ دلار مشترک است)
+        self.assertEqual(pages["projects"].get("usdStatus"), "online",
+                         "نشان وضعیت نرخ دلار در صفحهٔ پروژه‌ها نمایش داده نشد")
+
+        # ساعت آخرین به‌روزرسانی و عدد نرخ باید کنار هم دیده شوند
+        self.assertIn("آخرین به‌روزرسانی", inventory.get("usdLine", ""),
+                      "ساعت آخرین به‌روزرسانی نرخ دلار نمایش داده نشد")
+        self.assertIn("100,000", inventory.get("usdLine", ""),
+                      "عدد نرخ دلار در خط نرخ دیده نشد")
+
         bom = report.get("bom", {})
         self.assertTrue(bom.get("opened"), "کارت پروژه پیدا نشد؛ نمای BOM آزمایش نشد")
         self.assertTrue(bom.get("rendered"), "بعد از کلیک روی پروژه، نمای BOM باز نشد")
@@ -84,3 +94,32 @@ class UiPagesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+@unittest.skipIf(not git_jsdom_available(), "jsdom نصب نیست (npm i jsdom)")
+class DayOneUsdStateTest(unittest.TestCase):
+    """روز اول: سرور هیچ نرخی ندارد ⇒ نمایش عدد ۱۰۰ به‌صورت نمایشی + ضربدر قرمز"""
+
+    @classmethod
+    def setUpClass(cls):
+        from flask_test_server import TestServer
+
+        cls.server = TestServer(usd_price=0).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.stop()
+
+    def test_placeholder_price_with_offline_badge(self):
+        result = subprocess.run(
+            ["node", os.path.join(HERE, "ui_usd_state.js"), self.server.url],
+            capture_output=True, text=True, timeout=300,
+        )
+        self.assertEqual(result.returncode, 0, f"اسکریپت وضعیت دلار خطا داد: {result.stderr[-400:]}")
+        report = json.loads(result.stdout.strip().splitlines()[-1])
+        self.assertNotIn("fatal", report, f"خطای مهلک: {report.get('fatal')}")
+        self.assertEqual(report["inventory"]["badge"], "offline",
+                         "بدون نرخ، نشان باید ضربدر قرمز (offline) باشد")
+        self.assertTrue(report["inventory"]["showsPlaceholder"],
+                        f"بدون نرخ، عدد نمایشی ۱۰۰ دیده نشد: {report['inventory']['rateLine']}")
+        self.assertEqual(report["projects"]["badge"], "offline",
+                         "صفحهٔ پروژه‌ها هم بدون نرخ باید ضربدر قرمز نشان دهد")

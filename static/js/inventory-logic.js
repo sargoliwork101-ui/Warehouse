@@ -65,8 +65,11 @@ window.useInventoryLogic = () => {
                 setStats(statsRes.data);
                 // ذخیرهٔ آخرین نرخ برای بالا آمدن سریع صفحه در دفعهٔ بعد
                 if (statsRes.data && statsRes.data.live_usd_price > 0) {
-                    if (window.saveLastUsdInfo) window.saveLastUsdInfo(statsRes.data.live_usd_price, statsRes.data.usd_date);
-                    setLastUsd({ price: statsRes.data.live_usd_price, date: statsRes.data.usd_date || '' });
+                    if (window.saveLastUsdInfo) {
+                        window.saveLastUsdInfo(statsRes.data.live_usd_price, statsRes.data.usd_date, statsRes.data.usd_updated_at);
+                    }
+                    setLastUsd({ price: statsRes.data.live_usd_price, date: statsRes.data.usd_date || '',
+                                 updatedAt: statsRes.data.usd_updated_at || 0 });
                 }
             }
             if (configRes.ok) setConfig(configRes.data);
@@ -198,6 +201,7 @@ window.useInventoryLogic = () => {
     // قیمت نمایشی: اگر پاسخ سرور آمده باشد از آن، وگرنه از حافظهٔ مرورگر
     const usdPrice = (stats && stats.live_usd_price) || (lastUsd && lastUsd.price) || 0;
     const usdDate = (stats && stats.usd_date) || (lastUsd && lastUsd.date) || '';
+    const usdUpdatedAt = (stats && Number(stats.usd_updated_at)) || (lastUsd && lastUsd.updatedAt) || 0;
     const usdStatus = (window.resolveUsdStatus
         ? window.resolveUsdStatus(stats && stats.usd_status, loading)
         : (loading ? 'fetching' : 'offline'));
@@ -214,6 +218,7 @@ window.useInventoryLogic = () => {
         usdPrice,
         usdDate,
         usdStatus,
+        usdUpdatedAt,
         
         // توابع تغییر وضعیت
         setActiveTab,

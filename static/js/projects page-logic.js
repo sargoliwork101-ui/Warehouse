@@ -29,7 +29,13 @@ window.useProjectsLogic = (user, serverStatus) => {
     const [projects, setProjects] = useState([]); 
     const [searchTerm, setSearchTerm] = useState(""); 
     const [loading, setLoading] = useState(true); 
-    const [liveUsdRate, setLiveUsdRate] = useState(window.USD_RATE || 60000); 
+    const [liveUsdRate, setLiveUsdRate] = useState(window.USD_RATE || 60000);
+    // وضعیت نرخ دلار برای نشان کنار قیمت (تیک سبز / دایرهٔ گردان / ضربدر قرمز)
+    const [usdStatus, setUsdStatus] = useState('init');
+    const [usdUpdatedAt, setUsdUpdatedAt] = useState(0);
+    const [usdLoading, setUsdLoading] = useState(true);
+    // آخرین نرخ ذخیره‌شده در مرورگر: صفحه بلافاصله با همان عدد بالا می‌آید
+    const [lastUsd] = useState(() => (window.readLastUsdInfo ? window.readLastUsdInfo() : null));
     
     // --- وضعیت‌های مربوط به فرم و مودال ---
     const [isModalOpen, setIsModalOpen] = useState(false); 
@@ -60,12 +66,27 @@ window.useProjectsLogic = (user, serverStatus) => {
 
     // 1. دریافت نرخ دلار زنده
     const fetchLiveRate = useCallback(async () => {
+        setUsdLoading(true);
         try {
             const { ok, data } = await fetchAPI('/inventory/stats');
-            if (ok && data.live_usd_price) {
-                setLiveUsdRate(data.live_usd_price);
+            if (ok) {
+                if (data.live_usd_price) {
+                    setLiveUsdRate(data.live_usd_price);
+                    setUsdUpdatedAt(data.usd_updated_at || 0);
+                    if (window.saveLastUsdInfo) {
+                        window.saveLastUsdInfo(data.live_usd_price, data.usd_date, data.usd_updated_at);
+                    }
+                }
+                setUsdStatus(window.resolveUsdStatus ? window.resolveUsdStatus(data.usd_status, false) : 'offline');
+            } else {
+                setUsdStatus('offline');
             }
-        } catch (e) { console.error("H&Y System: Rate fetch failed"); }
+        } catch (e) {
+            setUsdStatus('offline');
+            console.error("H&Y System: Rate fetch failed");
+        } finally {
+            setUsdLoading(false);
+        }
     }, [fetchAPI]);
 
     // 2. به‌روزرسانی آیکون‌های Lucide
@@ -402,6 +423,12 @@ window.useProjectsLogic = (user, serverStatus) => {
         searchTerm, setSearchTerm,
         loading, setLoading,
         liveUsdRate, setLiveUsdRate,
+        usdStatus, usdUpdatedAt, usdLoading,
+        usdDisplay: {
+            price: liveUsdRate && liveUsdRate > 0 ? liveUsdRate : ((lastUsd && lastUsd.price) || 0),
+            status: usdLoading ? 'fetching' : usdStatus,
+            updatedAt: usdUpdatedAt || (lastUsd && lastUsd.updatedAt) || 0
+        },
         isModalOpen, setIsModalOpen,
         projectForm, setProjectForm,
         activeProject, setActiveProject,

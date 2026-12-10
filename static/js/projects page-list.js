@@ -10,8 +10,11 @@
 // ====================================================================================================
 
 window.renderProjectsList = (logic) => {
+    const UsdRateLine = window.UsdRateLine;
+
     const {
         view, setView,
+        usdDisplay,
         searchTerm, setSearchTerm,
         liveUsdRate,
         isModalOpen, setIsModalOpen,
@@ -58,7 +61,11 @@ window.renderProjectsList = (logic) => {
                             <i data-lucide="briefcase" className="w-8 h-8 text-nexus-primary"></i>
                             پروژه ها و لیست BOM
                         </h2>
-                        <p className="text-gray-400 text-sm mt-1">مدیریت تولید و آنالیز هزینه در سیستم H&Y</p>
+                        <p className="text-gray-400 text-sm mt-1">
+                            مدیریت تولید و آنالیز هزینه در سیستم H&Y — نرخ دلار:{' '}
+                            <UsdRateLine price={usdDisplay.price} status={usdDisplay.status}
+                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} />
+                        </p>
                     </div>
                     <div className="flex items-center gap-3">
                         <div className="relative w-64">

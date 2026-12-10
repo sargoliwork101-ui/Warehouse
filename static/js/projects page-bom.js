@@ -10,8 +10,11 @@
 // ====================================================================================================
 
 window.renderProjectsBOM = (logic) => {
+    const UsdRateLine = window.UsdRateLine;
+
     const {
         view, setView,
+        usdDisplay,
         searchTerm, setSearchTerm,
         liveUsdRate,
         isModalOpen, setIsModalOpen,
@@ -58,6 +61,11 @@ window.renderProjectsBOM = (logic) => {
                     <div>
                         <h2 className="text-2xl font-black text-white">{activeProject?.name}</h2>
                         <p className="text-xs text-nexus-accent font-bold mt-1 tracking-widest uppercase italic">BOM Editor Mode | H&Y System</p>
+                        <p className="text-[11px] text-gray-400 mt-1 font-medium">
+                            نرخ دلار:{' '}
+                            <UsdRateLine price={usdDisplay.price} status={usdDisplay.status}
+                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} />
+                        </p>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">

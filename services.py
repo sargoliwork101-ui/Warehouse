@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.31 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.32 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -27,7 +27,9 @@ USD_CACHE = {
     # زمان (epoch) که از آن به بعد تلاش تازهٔ شبکه مجاز است؛ بعد از هر شکست پر می‌شود
     "next_try": 0.0,
     # آیا قیمت ذخیره‌شده یک‌بار از دیتابیس خوانده شده است (جلوگیری از کوئری تکراری)
-    "db_loaded": False
+    "db_loaded": False,
+    # زمان آخرین به‌روزرسانی موفق (epoch) برای نمایش «آخرین به‌روزرسانی» در رابط کاربری
+    "updated_at": 0
 }
 
 # بعد از هر شکست در دریافت آنلاین، این تعداد ثانیه سراغ شبکه نمی‌رویم.
@@ -64,6 +66,7 @@ def _use_saved_usd_price():
             USD_CACHE["price"] = saved_info.get("price", 0)
             USD_CACHE["date_str"] = saved_info.get("date_str", "")
             USD_CACHE["status"] = "offline_db"
+            USD_CACHE["updated_at"] = saved_info.get("updated_at", 0)
         cursor.close()
         conn.close()
     except Exception as e:
@@ -135,6 +138,7 @@ def fetch_daily_usd_price():
                     USD_CACHE["status"] = "online"
                     USD_CACHE["next_try"] = 0.0
                     USD_CACHE["db_loaded"] = True
+                    USD_CACHE["updated_at"] = time.time()
                     
                     # ذخیره آخرین قیمت موفق در تنظیمات دیتابیس (اصلاح شده برای MySQL)
                     try:

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.31
+// نسخه: 0.32
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -13,6 +13,26 @@
 
 // کلید ذخیرهٔ آخرین نرخ موفق در مرورگر، تا صفحه بلافاصله با همان عدد بالا بیاید
 const USD_LAST_KEY = 'hy_last_usd_info';
+
+// عدد پیش‌فرض روز اول: وقتی هیچ نرخی دریافت نشده، جای خالی نمایش داده نشود.
+// این عدد فقط «نمایشی» است؛ محاسبات سرور همچنان با نرخ واقعی (صفر) انجام می‌شود
+// و ضربدر قرمز کنارش نشان می‌دهد که این نرخ واقعی نیست.
+const USD_PLACEHOLDER_PRICE = 100;
+
+// ----------------------------------------------------------------------------------------------------
+// [تگ: قالب ساعت «آخرین به‌روزرسانی»]
+// @param epoch زمان به ثانیه (یا ۰ اگر نامشخص)
+// @return ساعت به شکل HH:MM یا رشتهٔ خالی
+// ----------------------------------------------------------------------------------------------------
+const formatUsdUpdatedAt = (epoch) => {
+    const seconds = Number(epoch) || 0;
+    if (seconds <= 0) return '';
+    const d = new Date(seconds * 1000);
+    if (isNaN(d.getTime())) return '';
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+};
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: خواندن آخرین نرخ ذخیره‌شده در مرورگر]
@@ -31,10 +51,11 @@ const readLastUsdInfo = () => {
 // ----------------------------------------------------------------------------------------------------
 // [تگ: ذخیرهٔ آخرین نرخ موفق در مرورگر]
 // ----------------------------------------------------------------------------------------------------
-const saveLastUsdInfo = (price, date) => {
+const saveLastUsdInfo = (price, date, updatedAt) => {
     try {
         if (!price || price <= 0) return;
-        window.localStorage.setItem(USD_LAST_KEY, JSON.stringify({ price, date: date || '' }));
+        window.localStorage.setItem(USD_LAST_KEY,
+            JSON.stringify({ price, date: date || '', updatedAt: updatedAt || 0 }));
     } catch (e) {
         // ذخیره‌نشدن حافظهٔ مرورگر نباید چیزی را خراب کند
     }
@@ -99,9 +120,41 @@ const UsdRateBadge = ({ status, loading }) => {
 };
 
 // ----------------------------------------------------------------------------------------------------
+// [تگ: خط نرخ دلار با نشان وضعیت و ساعت آخرین به‌روزرسانی]
+// این کامپوننت هم در صفحهٔ موجودی و هم در صفحهٔ پروژه‌ها استفاده می‌شود تا نمایش یکسان باشد.
+// @param price عدد نرخ (اگر ۰ باشد، عدد پیش‌فرض ۱۰۰ نمایش داده می‌شود)
+// @param status وضعیت سرور (online | fetching | offline_db | offline | init)
+// @param loading آیا درخواست در جریان است؟
+// @param updatedAt زمان آخرین به‌روزرسانی موفق (epoch)
+// ----------------------------------------------------------------------------------------------------
+const UsdRateLine = ({ price, status, loading, updatedAt, className }) => {
+    const hasPrice = Number(price) > 0;
+    const shownPrice = hasPrice ? Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(USD_PLACEHOLDER_PRICE);
+    const updatedLabel = formatUsdUpdatedAt(updatedAt);
+
+    return (
+        <span className={className || 'inline-flex items-center flex-wrap gap-1 align-middle'}>
+            <span className="text-emerald-400 font-mono ltr"
+                  title={hasPrice ? 'نرخ جاری سیستم' : 'قیمت پیش‌فرض نمایشی؛ نرخ واقعی دریافت نشده است'}>
+                {shownPrice} T
+            </span>
+            <UsdRateBadge status={status} loading={loading} />
+            {updatedLabel && (
+                <span className="text-[10px] text-gray-500 font-bold mr-1" title="زمان آخرین به‌روزرسانی موفق نرخ">
+                    آخرین به‌روزرسانی: {updatedLabel}
+                </span>
+            )}
+        </span>
+    );
+};
+
+// ----------------------------------------------------------------------------------------------------
 // [تگ: اتصال به فضای جهانی]
 // ----------------------------------------------------------------------------------------------------
 window.UsdRateBadge = UsdRateBadge;
+window.UsdRateLine = UsdRateLine;
+window.formatUsdUpdatedAt = formatUsdUpdatedAt;
+window.USD_PLACEHOLDER_PRICE = USD_PLACEHOLDER_PRICE;
 window.resolveUsdStatus = resolveUsdStatus;
 window.readLastUsdInfo = readLastUsdInfo;
 window.saveLastUsdInfo = saveLastUsdInfo;

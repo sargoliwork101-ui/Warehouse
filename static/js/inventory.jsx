@@ -73,12 +73,12 @@ const InventoryPage = () => {
         stats, config, loading, activeTab,
         setActiveTab, loadStats, handlePrintShortages,
         totalItems, totalQty, totalCategories, healthScore, maxCategoryVal, topCategory, avgPrice,
-        usdPrice, usdDate, usdStatus,
+        usdPrice, usdDate, usdStatus, usdUpdatedAt,
         helpers
     } = window.useInventoryLogic();
 
     const { formatDecimal, formatInteger, getPartCodeInv, toShamsi } = helpers;
-    const UsdRateBadge = window.UsdRateBadge;
+    const UsdRateLine = window.UsdRateLine;
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: حالت بارگذاری اولیه]
@@ -95,8 +95,7 @@ const InventoryPage = () => {
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
                         نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}
-                        <span className="text-emerald-400 font-mono ltr">{usdPrice ? formatDecimal(usdPrice) : '---'} T</span>
-                        <UsdRateBadge status={usdStatus} loading={loading} />
+                        <UsdRateLine price={usdPrice} status={usdStatus} loading={loading} updatedAt={usdUpdatedAt} />
                     </p>
                 </header>
                 <div className="flex flex-col items-center justify-center gap-4 py-16">
@@ -123,8 +122,8 @@ const InventoryPage = () => {
                         داشبورد تحلیل سرمایه
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
-                        نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}): <span className="text-emerald-400 font-mono ltr">{usdPrice ? formatDecimal(usdPrice) : '---'} T</span>
-                        <UsdRateBadge status={usdStatus} loading={loading} />
+                        نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}
+                        <UsdRateLine price={usdPrice} status={usdStatus} loading={loading} updatedAt={usdUpdatedAt} />
                     </p>
                 </div>
                 
