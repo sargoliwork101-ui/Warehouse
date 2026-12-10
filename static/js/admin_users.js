@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.20
+// نسخه: 0.57
 // فایل: admin_users.js
 // تهیه کننده: ------
 //
@@ -100,7 +100,7 @@ const UsersPage = ({ serverStatus }) => {
     // ------------------------------------------------------------------------------------------------
     const handleDeleteUser = async (id) => { 
         if(await dialog.ask("حذف کاربر", "آیا از حذف این کاربر اطمینان دارید؟", "danger")) {
-            try { const { ok } = await fetchAPI(`/users/delete/${id}`, { method: 'DELETE' }); if(ok) { loadUsers(); notify.show('حذف شد', 'کاربر حذف گردید.', 'success'); } } catch(e){} 
+            try { const { ok, data } = await fetchAPI(`/users/delete/${id}`, { method: 'DELETE' }); if(ok) { loadUsers(); notify.show('حذف شد', 'کاربر حذف گردید.', 'success'); } else notify.show('خطا', data.error || 'خطا در حذف کاربر', 'error'); } catch(e) { notify.show('خطای سرور', 'ارتباط با سرور برقرار نشد.', 'error'); }
         }
     };
 

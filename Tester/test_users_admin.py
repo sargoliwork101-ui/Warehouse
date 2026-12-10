@@ -111,6 +111,65 @@ class UsersTest(unittest.TestCase):
     def test_missing_username_rejected(self):
         self.assertEqual(self.post("/api/users/save", {"password": "x", "role": "operator"}).status_code, 400)
 
+    def test_last_admin_demotion_rejected_without_partial_changes(self):
+        user = self.client.get("/api/users", headers=self.headers).get_json()[0]
+        response = self.post("/api/users/save", {"id": user["id"], "username": "renamed", "password": "new", "role": "operator"})
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("آخرین مدیر", response.get_json()["error"])
+        row = self.db.raw.execute("SELECT username, role, password FROM users WHERE id=?", (user["id"],)).fetchone()
+        self.assertEqual((row[0], row[1]), ("admin", "admin"))
+        self.assertEqual(row[2], hash_password("admin"))
+
+    def test_non_main_last_admin_cannot_be_deleted(self):
+        self.db.raw.execute("UPDATE users SET username='manager' WHERE username='admin'")
+        self.db.commit()
+        user_id = self.db.raw.execute("SELECT id FROM users WHERE username='manager'").fetchone()[0]
+        response = self.client.delete(f"/api/users/delete/{user_id}", headers=self.headers)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("آخرین مدیر", response.get_json()["error"])
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users").fetchone()[0], 1)
+
+    def test_multiple_admins_allow_demotion_and_delete_but_preserve_main_admin(self):
+        self.post("/api/users/save", {"username": "manager", "password": "x", "role": "admin"})
+        users = self.client.get("/api/users", headers=self.headers).get_json()
+        main = next(u for u in users if u['username'] == 'admin')
+        manager = next(u for u in users if u['username'] == 'manager')
+        response = self.post("/api/users/save", {"id": manager['id'], "username": "manager", "role": "operator"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/users/delete/{manager['id']}", headers=self.headers).status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/users/delete/{main['id']}", headers=self.headers).status_code, 403)
+
+    def test_last_admin_can_update_profile_without_changing_role(self):
+        user = self.client.get("/api/users", headers=self.headers).get_json()[0]
+        response = self.post("/api/users/save", {"id": user['id'], "username": "admin", "role": "admin", "full_name": "مدیر جدید"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.db.raw.execute("SELECT full_name FROM users WHERE id=?", (user['id'],)).fetchone()[0], "مدیر جدید")
+
+    def test_user_changes_request_ordered_database_locks(self):
+        original = self.db.cursor
+        queries = []
+        def tracking_cursor(*args, **kwargs):
+            cursor = original(*args, **kwargs)
+            execute = cursor.execute
+            def track(sql, params=None):
+                queries.append(sql)
+                return execute(sql, params)
+            cursor.execute = track
+            return cursor
+        self.db.cursor = tracking_cursor
+        user = self.client.get("/api/users", headers=self.headers).get_json()[0]
+        self.post("/api/users/save", {"id": user['id'], "username": "admin", "role": "admin"})
+        self.client.delete(f"/api/users/delete/{user['id']}", headers=self.headers)
+        locks = [q for q in queries if 'FOR UPDATE' in q and 'users' in q]
+        self.assertEqual(len(locks), 2)
+        self.assertTrue(all('ORDER BY id' in q for q in locks))
+
+    def test_delete_second_admin_is_allowed(self):
+        self.post("/api/users/save", {"username": "manager", "password": "x", "role": "admin"})
+        user_id = self.db.raw.execute("SELECT id FROM users WHERE username='manager'").fetchone()[0]
+        self.assertEqual(self.client.delete(f"/api/users/delete/{user_id}", headers=self.headers).status_code, 200)
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0], 1)
+
     # ------------------------------------------------------------------ تنظیمات سیستم
     def test_prefix_change_rewrites_part_codes(self):
         config = json.loads(json.dumps(DEFAULT_COMPONENT_CONFIG))

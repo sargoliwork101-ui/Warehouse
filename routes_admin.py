@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.29
+# نسخه: 0.57
 # فایل: routes_admin.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -18,6 +18,14 @@ from flask import jsonify, request
 import config
 import database
 from auth_utils import hash_password, parse_permissions_recursive
+
+
+def _lock_users_for_admin_change(conn, cursor):
+    # همه تغییرات کاربران را به ترتیب ثابت قفل می‌کنیم تا دو درخواست هم‌زمان
+    # نتوانند هرکدام با دیدن مدیر دیگر، آخرین مدیر را حذف یا تنزل دهند.
+    conn.start_transaction()
+    cursor.execute("SELECT id, username, role FROM users ORDER BY id FOR UPDATE")
+    return cursor.fetchall()
 
 
 def register_admin_routes(app, server_state):
@@ -56,6 +64,11 @@ def register_admin_routes(app, server_state):
             cursor = conn.cursor()
             try:
                 if user_id:
+                    users = _lock_users_for_admin_change(conn, cursor)
+                    target = next((u for u in users if str(u[0]) == str(user_id)), None)
+                    if target and target[2] == 'admin' and role != 'admin' and sum(u[2] == 'admin' for u in users) <= 1:
+                        conn.rollback()
+                        return jsonify({"error": "نقش آخرین مدیر قابل تغییر نیست؛ ابتدا مدیر دیگری تعیین کنید."}), 403
                     if password and password.strip():
                         cursor.execute("UPDATE users SET username=%s, password=%s, role=%s, full_name=%s, mobile=%s, permissions=%s WHERE id=%s", 
                                     (username, hash_password(password), role, full_name, mobile, perms_json, user_id))
@@ -85,9 +98,14 @@ def register_admin_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute("SELECT username FROM users WHERE id=%s", (id,))
-            target = cursor.fetchone()
-            if target and target['username'] == 'admin': return jsonify({"error": "کاربر ادمین اصلی قابل حذف نیست"}), 403
+            users = _lock_users_for_admin_change(conn, cursor)
+            target = next((u for u in users if u['id'] == id), None)
+            if target and target['username'] == 'admin':
+                conn.rollback()
+                return jsonify({"error": "کاربر ادمین اصلی قابل حذف نیست"}), 403
+            if target and target['role'] == 'admin' and sum(u['role'] == 'admin' for u in users) <= 1:
+                conn.rollback()
+                return jsonify({"error": "آخرین مدیر قابل حذف نیست؛ ابتدا مدیر دیگری تعیین کنید."}), 403
             cursor.execute("DELETE FROM users WHERE id=%s", (id,))
             conn.commit()
             return jsonify({"success": True})
