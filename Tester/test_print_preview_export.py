@@ -127,6 +127,66 @@ class PrintPreviewExportTest(FlowBase):
             self.assertIn('0.396900',text)
             self.assertIn('115,490',text)
 
+    def test_sheet_has_explicit_excel_dimensions_and_valid_view(self):
+        from xml.etree import ElementTree as ET
+        rows=[['لیست خرید'],['پروژه','تست'],['نرخ دلار مبنای محاسبه (تومان)', 290980],['ردیف']*13,
+              [1, 'SCR000000001', 'BTA41-700B', 'TO-247AD (TO-3P) | 700V | TRIAC | HIGH COPY', 'فروشنده', 'A1', 1000, 0, 1000, 1100, None, .3969, 115490]]
+        result=self.post('/api/projects/purchase-xlsx', {'rows':rows})
+        ns={'x':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+        with zipfile.ZipFile(io.BytesIO(result.data)) as archive:
+            sheet=ET.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+            workbook=ET.fromstring(archive.read('xl/workbook.xml'))
+            self.assertIsNotNone(workbook.find('x:bookViews/x:workbookView',ns))
+            self.assertEqual(sheet.find('x:sheetFormatPr',ns).get('defaultRowHeight'),'22')
+            self.assertEqual(sheet.find('x:dimension',ns).get('ref'),'A1:M5')
+            self.assertIsNotNone(sheet.find('x:sheetViews/x:sheetView/x:selection',ns))
+            cols=sheet.find('x:cols',ns)
+            self.assertGreaterEqual(float(cols[3].get('width')), 44)
+            self.assertGreaterEqual(float(cols[1].get('width')), 18)
+            self.assertTrue(all(c.get('customWidth')=='1' for c in cols))
+            height=float(sheet.find("x:sheetData/x:row[@r='5']",ns).get('ht'))
+            self.assertGreaterEqual(height, 30)
+            self.assertLessEqual(height, 45)
+
+    def test_long_text_grows_row_and_preserves_spaces(self):
+        from xml.etree import ElementTree as ET
+        rows = [['لیست خرید'],['پروژه','تست'],['نرخ دلار مبنای محاسبه (تومان)',290980],['ردیف'] * 13,
+                [1, '  CODE-001  ', 'نام', 'long description ' * 9, 'فروشنده', 'A1',5,2,3,4,None,.3969,115490]]
+        result=self.post('/api/projects/purchase-xlsx', {'rows':rows})
+        ns={'x':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+        with zipfile.ZipFile(io.BytesIO(result.data)) as archive:
+            sheet=ET.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+            self.assertGreater(float(sheet.find("x:sheetData/x:row[@r='5']",ns).get('ht')), 45)
+            text=sheet.find(".//x:c[@r='B5']/x:is/x:t",ns)
+            self.assertEqual(text.text, '  CODE-001  ')
+            self.assertEqual(text.get('{http://www.w3.org/XML/1998/namespace}space'), 'preserve')
+            self.assertIsNone(sheet.find(".//x:c[@r='K5']/x:v",ns))
+
+    @unittest.skipUnless(os.environ.get('EXCELJS_MODULE'), 'optional independent spreadsheet parser')
+    def test_independent_parser_reads_actual_dimensions_and_values(self):
+        import tempfile
+        rows=[['لیست خرید'],['پروژه','تست'],['نرخ دلار مبنای محاسبه (تومان)',290980],['ردیف']*13,
+              [1,'SCR000000001','BTA41-700B','TO-247AD (TO-3P) | 700V | TRIAC | HIGH COPY','فروشنده','A1',1000,0,1000,1100,0,.3969,115490],
+              [2,'SCR000000002','BTA41-600B','spec','فروشنده','A1',1000,0,1000,1100,None,.3969,115490]]
+        response=self.post('/api/projects/purchase-xlsx', {'rows':rows})
+        with tempfile.TemporaryDirectory() as folder:
+            filename=Path(folder)/'purchase.xlsx'; filename.write_bytes(response.data)
+            result=subprocess.run(['node',str(ROOT/'Tester/ui_exceljs_check.js'),str(filename)],cwd=ROOT,capture_output=True,text=True,timeout=30)
+            self.assertEqual(result.returncode,0,result.stderr)
+
+    @unittest.skipUnless(os.environ.get('OOXML_XSD_DIR'), 'optional OOXML schema validation')
+    def test_generated_xlsx_conforms_to_ooxml_schema(self):
+        from lxml import etree
+        rows=[['لیست خرید'],['پروژه','تست'],['نرخ دلار مبنای محاسبه (تومان)',290980],['ردیف']*13,
+              [1,'CODE','نام','مشخصات','فروشنده','A1',5,2,3,4,0,.3969,115490]]
+        response=self.post('/api/projects/purchase-xlsx', {'rows':rows})
+        schema=etree.XMLSchema(etree.parse(str(Path(os.environ['OOXML_XSD_DIR'])/'sml.xsd')))
+        with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+            for name in ('xl/workbook.xml','xl/worksheets/sheet1.xml','xl/styles.xml'):
+                with self.subTest(part=name):
+                    doc=etree.fromstring(archive.read(name))
+                    self.assertTrue(schema.validate(doc), str(schema.error_log))
+
     def test_excel_needs_login(self):
         res = self.client.post('/api/projects/purchase-xlsx', json={'rows': [['data']]})
         self.assertEqual(res.status_code, 401)
