@@ -23,3 +23,15 @@ class FastInventoryTest(FlowBase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()['live_usd_price'], 110000)
         fetch.assert_called_once()
+
+    def test_stats_exposes_safe_usd_failure_category(self):
+        previous = services.USD_CACHE.copy()
+        try:
+            services.USD_CACHE.update({'status': 'offline', 'error_code': 'timeout'})
+            with mock.patch.object(services, 'fetch_daily_usd_price', return_value=0):
+                response = self.get('/api/inventory/stats')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()['usd_error_code'], 'timeout')
+        finally:
+            services.USD_CACHE.clear()
+            services.USD_CACHE.update(previous)

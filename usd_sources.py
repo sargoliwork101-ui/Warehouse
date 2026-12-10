@@ -38,7 +38,8 @@ USD_CACHE = {
     # آیا قیمت ذخیره‌شده یک‌بار از دیتابیس خوانده شده است (جلوگیری از کوئری تکراری)
     "db_loaded": False,
     # زمان آخرین به‌روزرسانی موفق (epoch) برای نمایش «آخرین به‌روزرسانی» در رابط کاربری
-    "updated_at": 0
+    "updated_at": 0,
+    "error_code": ""
 }
 
 # بعد از هر شکست در دریافت آنلاین، این تعداد ثانیه سراغ شبکه نمی‌رویم.
@@ -87,9 +88,10 @@ def _use_saved_usd_price():
 # [تگ: ثبت شکست دریافت آنلاین]
 # بعد از شکست، تا USD_RETRY_SECONDS ثانیه دیگر تلاش نمی‌کنیم تا برنامه معطل نشود.
 # ------------------------------------------------------------------------------
-def _mark_usd_failure(reason: str = ""):
+def _mark_usd_failure(reason: str = "", error_code: str = "connection"):
     USD_CACHE["next_try"] = time.time() + USD_RETRY_SECONDS
     USD_CACHE["status"] = "offline"
+    USD_CACHE["error_code"] = error_code
     if reason:
         print(f"[WARNING] USD Scraper Error: {reason}")
 
@@ -105,7 +107,7 @@ def fetch_daily_usd_price():
     today_str = datetime.now().strftime("%Y-%m-%d")
 
     # اگر قیمت امروز قبلاً دریافت شده و معتبر است، از حافظه موقت (کش) استفاده کن
-    if USD_CACHE["date_str"] == today_str and USD_CACHE["price"] > 0:
+    if USD_CACHE["date_str"] == today_str and USD_CACHE["price"] > 0 and USD_CACHE.get("status") == "online":
         return USD_CACHE["price"]
 
     # اگر همین چند لحظه پیش شکست خورده‌ایم، سراغ شبکه نرو
@@ -129,6 +131,7 @@ def fetch_daily_usd_price():
                     USD_CACHE["date_str"] = today_str
                     USD_CACHE["status"] = "online"
                     USD_CACHE["next_try"] = 0.0
+                    USD_CACHE["error_code"] = ""
                     USD_CACHE["db_loaded"] = True
                     USD_CACHE["updated_at"] = time.time()
 
@@ -145,9 +148,13 @@ def fetch_daily_usd_price():
                     except Exception as save_error:
                         print(f"[WARNING] USD save error: {save_error}")
                     return price
-            _mark_usd_failure("پاسخ سایت نامعتبر بود")
+            _mark_usd_failure("پاسخ سایت نامعتبر بود", "parse" if response.status_code == 200 else "http")
+        except requests.exceptions.Timeout:
+            _mark_usd_failure("زمان پاسخ سایت تمام شد", "timeout")
         except Exception as e:
-            _mark_usd_failure(str(e))
+            _mark_usd_failure(str(e), "connection")
+    else:
+        _mark_usd_failure("کتابخانه دریافت نرخ در دسترس نیست", "dependencies")
 
     # در صورت شکست در دریافت آنلاین، آخرین قیمت ذخیره‌شده برگردانده می‌شود
     return _use_saved_usd_price()

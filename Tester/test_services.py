@@ -122,3 +122,42 @@ class WatchdogTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class UsdRetryAndDiagnosticTest(unittest.TestCase):
+    def setUp(self):
+        self.old = usd_sources.USD_CACHE.copy()
+        self.db_getter = usd_sources.get_db_connection
+        self.db = FakeConnection()
+        create_schema(self.db)
+        usd_sources.get_db_connection = lambda: self.db
+        usd_sources.USD_CACHE.update({'price': 90000, 'date_str': time.strftime('%Y-%m-%d'),
+                                      'status': 'offline_db', 'next_try': 0, 'db_loaded': True, 'error_code': ''})
+
+    def tearDown(self):
+        usd_sources.USD_CACHE.clear()
+        usd_sources.USD_CACHE.update(self.old)
+        usd_sources.get_db_connection = self.db_getter
+        self.db.close()
+
+    def test_saved_today_retries_when_backoff_expires(self):
+        with mock.patch.object(usd_sources.requests, 'get', return_value=FakeResponse()) as get:
+            self.assertEqual(usd_sources.fetch_daily_usd_price(), 100000)
+            self.assertEqual(get.call_count, 1)
+
+    def test_saved_today_waits_during_backoff(self):
+        usd_sources.USD_CACHE['next_try'] = time.time() + 300
+        with mock.patch.object(usd_sources.requests, 'get') as get:
+            self.assertEqual(usd_sources.fetch_daily_usd_price(), 90000)
+            get.assert_not_called()
+
+    def test_unavailable_dependencies_are_reported_and_delayed(self):
+        with mock.patch.object(usd_sources, 'SCRAPING_AVAILABLE', False):
+            usd_sources.fetch_daily_usd_price()
+        self.assertEqual(usd_sources.USD_CACHE['error_code'], 'dependencies')
+        self.assertGreater(usd_sources.USD_CACHE['next_try'], time.time())
+
+    def test_failure_never_exposes_exception_text(self):
+        with mock.patch.object(usd_sources.requests, 'get', side_effect=OSError('sensitive')):
+            usd_sources.fetch_daily_usd_price()
+        self.assertEqual(usd_sources.USD_CACHE['error_code'], 'connection')
+        self.assertNotIn('sensitive', str(usd_sources.USD_CACHE))

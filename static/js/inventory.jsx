@@ -73,7 +73,7 @@ const InventoryPage = () => {
         stats, config, loading, usdLoading, manualUsd, activeTab,
         setActiveTab, loadStats, handlePrintShortages,
         totalItems, totalQty, totalCategories, healthScore, maxCategoryVal, topCategory, avgPrice,
-        usdPrice, usdDate, usdStatus, usdUpdatedAt,
+        usdPrice, usdDate, usdStatus, usdUpdatedAt, usdErrorCode,
         helpers
     } = window.useInventoryLogic();
 
@@ -95,7 +95,7 @@ const InventoryPage = () => {
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
                         نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}
-                        <UsdRateLine price={usdPrice} status={usdStatus} loading={usdLoading} updatedAt={usdUpdatedAt} onEdit={manualUsd.edit} manual={manualUsd.manual} />
+                        <UsdRateLine price={usdPrice} status={usdStatus} loading={usdLoading} updatedAt={usdUpdatedAt} errorCode={usdErrorCode} onEdit={manualUsd.edit} manual={manualUsd.manual} />
                     </p>
                 </header>
                 <div className="flex flex-col items-center justify-center gap-4 py-16">
@@ -123,7 +123,7 @@ const InventoryPage = () => {
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
                         نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}
-                        <UsdRateLine price={usdPrice} status={usdStatus} loading={usdLoading} updatedAt={usdUpdatedAt} onEdit={manualUsd.edit} manual={manualUsd.manual} />
+                        <UsdRateLine price={usdPrice} status={usdStatus} loading={usdLoading} updatedAt={usdUpdatedAt} errorCode={usdErrorCode} onEdit={manualUsd.edit} manual={manualUsd.manual} />
                     </p>
                 </div>
                 

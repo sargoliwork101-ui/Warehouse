@@ -64,7 +64,7 @@ window.renderProjectsList = (logic) => {
                         <p className="text-gray-400 text-sm mt-1">
                             مدیریت تولید و آنالیز هزینه در سیستم H&Y — نرخ دلار:{' '}
                             <UsdRateLine price={usdDisplay.price} status={usdDisplay.status}
-                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} onEdit={manualUsd.edit} manual={manualUsd.manual} />
+                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} errorCode={usdDisplay.errorCode} onEdit={manualUsd.edit} manual={manualUsd.manual} />
                         </p>
                     </div>
                     <div className="flex items-center gap-3">

@@ -16,3 +16,13 @@ class UsdSourceTest(unittest.TestCase):
         self.assertTrue(hasattr(usd_sources, 'USD_CACHE'))
         self.assertTrue(callable(getattr(usd_sources, 'fetch_daily_usd_price', None)))
         self.assertTrue(callable(getattr(usd_sources, '_use_saved_usd_price', None)))
+
+    def test_ui_schedules_retry_and_reports_status(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        line = (root / 'static/js/usd status.js').read_text(encoding='utf-8')
+        inventory = (root / 'static/js/inventory-logic.js').read_text(encoding='utf-8')
+        projects = (root / 'static/js/projects page-logic.js').read_text(encoding='utf-8')
+        self.assertIn('usd-error-code', line)
+        self.assertIn('setInterval', inventory)
+        self.assertIn('setInterval', projects)

@@ -33,6 +33,7 @@ window.useProjectsLogic = (user, serverStatus) => {
     const manualUsd = window.useManualUsd(price => setLiveUsdRate(price));
     // وضعیت نرخ دلار برای نشان کنار قیمت (تیک سبز / دایرهٔ گردان / ضربدر قرمز)
     const [usdStatus, setUsdStatus] = useState('init');
+    const [usdErrorCode, setUsdErrorCode] = useState('');
     const [usdUpdatedAt, setUsdUpdatedAt] = useState(0);
     const [usdLoading, setUsdLoading] = useState(true);
     // آخرین نرخ ذخیره‌شده در مرورگر: صفحه بلافاصله با همان عدد بالا می‌آید
@@ -80,6 +81,7 @@ window.useProjectsLogic = (user, serverStatus) => {
                         window.saveLastUsdInfo(data.live_usd_price, data.usd_date, data.usd_updated_at);
                     }
                 }
+                setUsdErrorCode(data.usd_error_code || '');
                 setUsdStatus(window.resolveUsdStatus ? window.resolveUsdStatus(data.usd_status, false) : 'offline');
             } else {
                 setUsdStatus('offline');
@@ -130,6 +132,8 @@ window.useProjectsLogic = (user, serverStatus) => {
         loadProjects(); 
         loadInventory();
         fetchLiveRate();
+        const timer = setInterval(fetchLiveRate, 600000);
+        return () => clearInterval(timer);
     }, [loadProjects, loadInventory, fetchLiveRate]);
 
     // ================================================================================================
@@ -430,6 +434,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         usdDisplay: {
             price: liveUsdRate && liveUsdRate > 0 ? liveUsdRate : ((lastUsd && lastUsd.price) || 0),
             status: usdLoading ? 'fetching' : usdStatus,
+            errorCode: usdErrorCode,
             updatedAt: usdUpdatedAt || (lastUsd && lastUsd.updatedAt) || 0
         },
         isModalOpen, setIsModalOpen,

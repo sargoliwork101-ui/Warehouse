@@ -64,7 +64,7 @@ window.renderProjectsBOM = (logic) => {
                         <p className="text-[11px] text-gray-400 mt-1 font-medium">
                             نرخ دلار:{' '}
                             <UsdRateLine price={usdDisplay.price} status={usdDisplay.status}
-                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} onEdit={manualUsd.edit} manual={manualUsd.manual} />
+                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} errorCode={usdDisplay.errorCode} onEdit={manualUsd.edit} manual={manualUsd.manual} />
                         </p>
                     </div>
                 </div>

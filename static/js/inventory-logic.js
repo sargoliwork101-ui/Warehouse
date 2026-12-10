@@ -115,7 +115,11 @@ window.useInventoryLogic = () => {
         }
     }, []);
 
-    useEffect(() => { loadStats(); }, [loadStats]);
+    useEffect(() => {
+        loadStats();
+        const timer = setInterval(loadStats, 600000);
+        return () => { clearInterval(timer); loadSequence.current++; };
+    }, [loadStats]);
 
     // رندر مجدد آیکون‌ها هنگام تغییر تب یا دریافت داده جدید
     useEffect(() => {
@@ -255,6 +259,7 @@ window.useInventoryLogic = () => {
         usdDate,
         usdStatus,
         usdUpdatedAt,
+        usdErrorCode: (stats && stats.usd_error_code) || '',
         
         // توابع تغییر وضعیت
         setActiveTab,

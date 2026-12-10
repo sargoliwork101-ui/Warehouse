@@ -434,6 +434,7 @@ def register_parts_routes(app, server_state):
             # online = نرخ تازه گرفته شد | offline_db/offline = قیمت ذخیره‌شده | init = چیزی نداریم
             usd_status = services.USD_CACHE.get("status", "init")
             usd_updated_at = services.USD_CACHE.get("updated_at", 0)
+            usd_error_code = services.USD_CACHE.get("error_code", "")
 
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
@@ -457,7 +458,7 @@ def register_parts_routes(app, server_state):
                     categories[cat]["count"] += q; categories[cat]["value"] += current_part_value_toman
                 total_value_usd_live = total_value_toman_calculated / calculation_usd_price
                 shortages.sort(key=lambda x: x['qty'])
-                return jsonify({"total_items": total_items, "total_quantity": total_quantity, "total_value_toman": int(total_value_toman_calculated), "total_value_usd_live": round(total_value_usd_live, 2), "live_usd_price": daily_usd_price, "usd_date": usd_date, "usd_status": usd_status, "usd_updated_at": usd_updated_at, "shortages": shortages, "categories": categories})
+                return jsonify({"total_items": total_items, "total_quantity": total_quantity, "total_value_toman": int(total_value_toman_calculated), "total_value_usd_live": round(total_value_usd_live, 2), "live_usd_price": daily_usd_price, "usd_date": usd_date, "usd_status": usd_status, "usd_updated_at": usd_updated_at, "usd_error_code": usd_error_code, "shortages": shortages, "categories": categories})
             finally:
                 cursor.close()
                 conn.close()
