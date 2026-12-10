@@ -88,7 +88,7 @@ def _mark_usd_failure(reason: str = "", error_code: str = "connection"):
     USD_CACHE["next_try"] = time.time() + USD_RETRY_SECONDS
     USD_CACHE["status"] = "offline"
     USD_CACHE["error_code"] = error_code
-    if reason:
+    if reason and error_code != "timeout":
         print(f"[WARNING] USD Scraper Error: {reason}")
 
 

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.42
+// نسخه: 0.43
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -277,13 +277,6 @@ const UsdRateLine = ({ price, status, loading, updatedAt, className, onEdit, man
     const hasPrice = Number(price) > 0;
     const shownPrice = hasPrice ? Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(USD_PLACEHOLDER_PRICE);
     const updatedLabel = formatUsdUpdatedAt(updatedAt);
-    const state = resolveUsdStatus(status, loading);
-    const reasons = { timeout: 'مهلت پاسخ سایت تمام شد', connection: 'اتصال به سایت ناموفق بود',
-                      http: 'سایت پاسخ ناموفق داد', parse: 'قیمت در پاسخ سایت پیدا نشد',
-                      dependencies: 'کتابخانه دریافت نرخ در سرور نصب نیست' };
-    const detail = state === 'fetching' ? 'در حال بررسی وضعیت TGJU' :
-        (state === 'online' ? 'TGJU: نرخ امروز در دسترس است' :
-            `TGJU: ${reasons[errorCode] || 'نرخ آنلاین در دسترس نیست'}`);
 
     return (
         <span className={className || 'inline-flex items-center flex-wrap gap-1 align-middle'}>
@@ -294,7 +287,6 @@ const UsdRateLine = ({ price, status, loading, updatedAt, className, onEdit, man
             {manual && <span className="text-amber-400">دستی</span>}
             {!manual && (!hasPrice || (Number(price) === USD_PLACEHOLDER_PRICE && status !== 'online')) && <span className="text-red-400">نرخ واقعی دریافت نشده</span>}
             {!manual && <UsdRateBadge status={status} loading={loading} />}
-            {!manual && <span data-usd-error-code={errorCode || ''} className="text-[10px] text-gray-400">{detail}</span>}
             {updatedLabel && !manual && (
                 <span className="text-[10px] text-gray-500 font-bold mr-1" title="زمان آخرین به‌روزرسانی موفق نرخ">
                     آخرین به‌روزرسانی: {updatedLabel}

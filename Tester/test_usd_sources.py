@@ -23,6 +23,25 @@ class UsdSourceTest(unittest.TestCase):
         line = (root / 'static/js/usd status.js').read_text(encoding='utf-8')
         inventory = (root / 'static/js/inventory-logic.js').read_text(encoding='utf-8')
         projects = (root / 'static/js/projects page-logic.js').read_text(encoding='utf-8')
-        self.assertIn('usd-error-code', line)
+        self.assertNotIn('data-usd-error-code', line)
+        self.assertNotIn('قیمت در پاسخ سایت پیدا نشد', line)
+        self.assertIn('<UsdRateBadge', line)
         self.assertIn('setInterval', inventory)
         self.assertIn('setInterval', projects)
+
+    def test_timeout_is_not_printed_but_failure_is_recorded(self):
+        import io
+        from contextlib import redirect_stdout
+        import usd_sources
+        original = usd_sources.USD_CACHE.copy()
+        try:
+            output = io.StringIO()
+            with redirect_stdout(output):
+                usd_sources._mark_usd_failure('زمان پاسخ سایت تمام شد', 'timeout')
+            self.assertNotIn('USD Scraper Error', output.getvalue())
+            self.assertEqual(usd_sources.USD_CACHE['error_code'], 'timeout')
+            self.assertEqual(usd_sources.USD_CACHE['status'], 'offline')
+            self.assertGreater(usd_sources.USD_CACHE['next_try'], 0)
+        finally:
+            usd_sources.USD_CACHE.clear()
+            usd_sources.USD_CACHE.update(original)
