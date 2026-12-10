@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.47
+// نسخه: 0.48
 // فایل: projects page-bom.js
 // تهیه کننده: ------
 //
@@ -25,7 +25,7 @@ window.renderProjectsBOM = (logic) => {
         searchInventory, setSearchInventory,
         isSaving,
         productionCount, setProductionCount,
-        shortageData, setShortageData,
+        shortageData, setShortageData, shortageInfo, finalQuantities, updateFinalQuantity, handlePrintShortages,
         isDeducting,
         conversionRate, setConversionRate,
         partProfit, setPartProfit,
@@ -354,53 +354,47 @@ window.renderProjectsBOM = (logic) => {
                 </div>
             </div>
 
-            {/* مودال هشدار کسری موجودی */}
-            {shortageData && (
-                <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-                    <div className="glass-panel border border-rose-500/30 p-8 rounded-[3rem] max-w-2xl w-full shadow-2xl bg-[#0f172a] text-right animate-scale-in" onClick={e => e.stopPropagation()}>
-                        <div className="flex justify-between items-center mb-8">
-                            <h3 className="text-2xl font-black text-white flex items-center gap-3">
-                                <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-500 flex items-center justify-center"><i data-lucide="alert-triangle" className="w-7 h-7"></i></div>
-                                موجودی انبار کافی نیست!
-                            </h3>
-                            <button onClick={() => setShortageData(null)} className="p-2 text-gray-500 hover:text-white transition-colors"><i data-lucide="x" className="w-6 h-6"></i></button>
-                        </div>
-                        
-                        <div className="bg-rose-500/5 border border-rose-500/10 rounded-3xl p-6 mb-6">
-                            <p className="text-sm text-rose-200 mb-4 font-bold">قطعات دارای کسری برای تولید {productionCount} واحد در انبار H&Y:</p>
-                            <div className="max-h-[300px] overflow-y-auto custom-scroll pr-2">
-                                <table className="w-full text-right text-xs">
-                                    <thead className="text-gray-500 border-b border-white/5">
-                                        <tr>
-                                            <th className="py-3">نام قطعه</th>
-                                            <th className="py-3 text-center">نیاز کل</th>
-                                            <th className="py-3 text-center">موجود</th>
-                                            <th className="py-3 text-center">کسری</th>
-                                            <th className="py-3 text-left">محل انبار</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-white/5">
-                                        {shortageData.map((s, idx) => (
-                                            <tr key={`shortage-item-${idx}`} className="text-white">
-                                                <td className="py-3 font-bold">{s.val} <span className="text-[10px] text-gray-500 font-mono block">{s.part_code}</span></td>
-                                                <td className="py-3 text-center font-mono">{s.required}</td>
-                                                <td className="py-3 text-center font-mono text-rose-400">{s.in_stock}</td>
-                                                <td className="py-3 text-center font-black text-rose-500 bg-rose-500/10 rounded-lg">{s.missing}</td>
-                                                <td className="py-3 text-left font-mono text-nexus-accent">{s.location || 'نامشخص'}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+            {/* فهرست خرید از موجودی بررسی‌شده، بدون کسر خودکار */}
+            {shortageData && shortageInfo && (
+                <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md" dir="rtl">
+                    <div className="glass-panel border border-rose-500/30 rounded-[2rem] w-full shadow-2xl bg-[#0f172a] text-right animate-scale-in flex flex-col" style={{ maxWidth: '1450px', maxHeight: '92vh' }} onClick={e => e.stopPropagation()}>
+                        <div className="flex justify-between items-center gap-4 p-5 border-b border-white/10">
+                            <div>
+                                <h3 className="text-xl font-black text-white flex items-center gap-3"><span className="text-rose-400">●</span> موجودی انبار کافی نیست!</h3>
+                                <p className="text-sm text-gray-300 mt-2">پروژه: {shortageInfo.projectName} | تعداد تولید: {shortageInfo.count} | قطعات کسری: {shortageData.length}</p>
+                                <p className="text-xs text-gray-400 mt-1">زمان بررسی: {shortageInfo.checkedAt > 0 ? new Date(shortageInfo.checkedAt * 1000).toLocaleString('fa-IR') : 'نامشخص'} — موجودی ممکن است بعداً تغییر کند.</p>
                             </div>
+                            <button type="button" aria-label="بستن پنجره کسری" onClick={() => setShortageData(null)} className="p-2 text-gray-400 hover:text-white text-2xl">×</button>
                         </div>
-
-                        <div className="flex gap-4">
-                            <button 
-                                onClick={() => setShortageData(null)} 
-                                className="flex-1 py-4 rounded-2xl bg-white/5 text-gray-300 font-bold hover:bg-white/10 transition-all border border-white/5"
-                            >
-                                انصراف
-                            </button>
+                        <div className="overflow-auto custom-scroll mx-5 mt-4 rounded-xl border border-white/10" style={{ minHeight: '100px', maxHeight: '65vh' }}>
+                            <table className="w-full text-right text-xs" style={{ minWidth: '1050px' }}>
+                                <thead className="text-gray-200 bg-[#1e293b]" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+                                    <tr>
+                                        <th className="p-3">نام و کد قطعه</th><th className="p-3">مشخصات فنی</th><th className="p-3">فروشنده</th>
+                                        <th className="p-3 text-center">نیاز کل</th><th className="p-3 text-center">موجود</th><th className="p-3 text-center">تعداد خرید</th>
+                                        <th className="p-3 text-center">با ۱۰٪ بیشتر</th><th className="p-3 text-center">تعداد نهایی</th><th className="p-3">محل انبار</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/10">
+                                    {shortageData.map(s => (
+                                        <tr key={s.id} className="text-white hover:bg-white/5" data-purchase-row={s.id}>
+                                            <td className="p-3 font-bold">{s.val}<span className="text-gray-400 font-mono block mt-1">{s.part_code || '—'}</span></td>
+                                            <td className="p-3 text-gray-300">{[s.package, s.watt, s.tolerance, s.tech].filter(Boolean).join(' | ') || '—'}</td>
+                                            <td className="p-3 text-gray-300">{s.vendor_name || '—'}</td>
+                                            <td className="p-3 text-center font-mono">{s.required}</td><td className="p-3 text-center font-mono">{s.in_stock}</td>
+                                            <td className="p-3 text-center font-black text-rose-400">{s.missing}</td>
+                                            <td className="p-3 text-center font-bold text-amber-300" data-purchase-suggested>{Math.ceil(Number(s.missing) * 11 / 10)}</td>
+                                            <td className="p-3 text-center"><input type="text" inputMode="numeric" aria-label={`تعداد نهایی ${s.val}`} className="w-20 bg-black/40 border border-white/20 rounded-lg p-2 text-center text-white" value={finalQuantities[s.id] ?? ''} onChange={e => updateFinalQuantity(s.id, e.target.value)} /></td>
+                                            <td className="p-3 text-cyan-300">{s.location || '—'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="p-5 flex flex-wrap items-center gap-3">
+                            <span className="text-xs text-gray-400 flex-1">تعداد نهایی اختیاری و موقت است؛ فقط در این برگه خرید استفاده می‌شود.</span>
+                            <button type="button" onClick={handlePrintShortages} className="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold">چاپ لیست خرید</button>
+                            <button type="button" onClick={() => setShortageData(null)} className="px-6 py-3 rounded-xl bg-white/5 border border-white/10 text-gray-200 font-bold hover:bg-white/10">انصراف</button>
                         </div>
                     </div>
                 </div>

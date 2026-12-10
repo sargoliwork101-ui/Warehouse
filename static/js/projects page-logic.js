@@ -1,7 +1,7 @@
 /**
  * ====================================================================================================
  * فایل: projects page-logic.js
- * نسخه: 0.47 (کامل و بدون حذفیات)
+ * نسخه: 0.48 (کامل و بدون حذفیات)
  * * توضیحات:
  * این فایل "مغز" صفحه پروژه‌ها است. تمامی محاسبات، ارتباط با سرور و مدیریت وضعیت (State) در اینجا
  * انجام می‌شود.
@@ -54,7 +54,9 @@ window.useProjectsLogic = (user, serverStatus) => {
 
     // --- پارامترهای محاسباتی پروژه ---
     const [productionCount, setProductionCount] = useState(1); 
-    const [shortageData, setShortageData] = useState(null); 
+    const [shortageData, setShortageData] = useState(null);
+    const [shortageInfo, setShortageInfo] = useState(null);
+    const [finalQuantities, setFinalQuantities] = useState({});
     const [isDeducting, setIsDeducting] = useState(false); 
 
     const [conversionRate, setConversionRate] = useState(0); 
@@ -352,6 +354,8 @@ window.useProjectsLogic = (user, serverStatus) => {
     // --- تابع کسر موجودی (Deduct) ---
     
     const handleDeduct = async () => {
+        const requestedCount = productionCount;
+        const requestedProject = activeProject.name;
         setIsDeducting(true);
         try {
             const { ok, data } = await fetchAPI('/projects/deduct', {
@@ -370,6 +374,8 @@ window.useProjectsLogic = (user, serverStatus) => {
                 loadInventory();
                 handleOpenBOM(activeProject);
             } else if (data && data.status === 'shortage') {
+                setShortageInfo({ projectName: requestedProject, count: requestedCount, checkedAt: Number(data.checked_at) || 0 });
+                setFinalQuantities({});
                 setShortageData(data.shortages);
             } else {
                 notify.show('خطا', (data && data.error) || 'خطا در انجام عملیات برداشت', 'error');
@@ -379,6 +385,17 @@ window.useProjectsLogic = (user, serverStatus) => {
         } finally {
             setIsDeducting(false);
         }
+    };
+
+    const updateFinalQuantity = (id, value) => {
+        const normalized = window.normalizePurchaseQuantity(value);
+        if (normalized === null) return notify.show('تعداد نامعتبر', 'تعداد نهایی باید عدد صحیح و نامنفی باشد.', 'info');
+        setFinalQuantities(previous => ({ ...previous, [id]: normalized }));
+    };
+    const handlePrintShortages = () => {
+        if (!shortageData || !shortageInfo) return;
+        try { window.openShortagePrint({ items: shortageData, ...shortageInfo, finalQuantities }); }
+        catch (error) { notify.show('خطا', 'پنجره چاپ باز نشد؛ اجازه باز شدن پنجره چاپ را بررسی کنید.', 'error'); }
     };
 
     // ================================================================================================
@@ -447,7 +464,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         searchInventory, setSearchInventory,
         isSaving, setIsSaving,
         productionCount, setProductionCount,
-        shortageData, setShortageData,
+        shortageData, setShortageData, shortageInfo, finalQuantities, updateFinalQuantity, handlePrintShortages,
         isDeducting, setIsDeducting,
         conversionRate, setConversionRate,
         partProfit, setPartProfit,

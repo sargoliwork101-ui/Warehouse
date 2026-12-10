@@ -172,9 +172,17 @@ class UiPagesTest(unittest.TestCase):
                                     capture_output=True, text=True, timeout=90)
             self.assertEqual(result.returncode, 0, result.stderr[-400:])
             report = json.loads(result.stdout.strip().splitlines()[-1])
-            for key in ('foundCard', 'foundCount', 'showShortage', 'hasMissing', 'closed', 'mismatched', 'foundBomQty'):
+            for key in ('foundCard', 'foundCount', 'showShortage', 'hasMissing', 'closed', 'mismatched', 'foundBomQty', 'resetFinal'):
                 self.assertTrue(report[key], f"{key}: {report}")
             self.assertFalse(report['hasForce'])
+            self.assertEqual(report['suggested'], '22')
+            self.assertEqual(report['acceptedFinal'], '27')
+            self.assertEqual(report['invalidFinal'], '27')
+            self.assertIn('لیست خرید قطعات کسری پروژه', report['printedHtml'])
+            self.assertIn('RES000000001', report['printedHtml'])
+            self.assertIn('>27</td>', report['printedHtml'])
+            self.assertIn('>22</td>', report['printedHtml'])
+            self.assertIn('زمان بررسی موجودی', report['printedHtml'])
             self.assertEqual(server.db.raw.execute('SELECT quantity FROM parts WHERE id=1').fetchone()[0], 100)
         finally:
             server.stop()

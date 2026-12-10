@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.29
+// نسخه: 0.48
 // فایل: projects page-print.js
 // تهیه کننده: ------
 //
@@ -130,4 +130,44 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
             `;
 
     return htmlContent;
+};
+
+// برگه مستقل خرید از آخرین پاسخ کسری سرور؛ هیچ نرخ یا موجودی جدیدی تولید نمی‌کند.
+window.buildShortagePrintHtml = ({ items, projectName, count, checkedAt, finalQuantities = {} }) => {
+    const escape = value => String(value == null || value === '' ? '—' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const checked = Number(checkedAt) > 0 ? new Date(Number(checkedAt) * 1000).toLocaleString('fa-IR') : 'نامشخص';
+    const rows = items.map((item, index) => {
+        const specs = [item.package, item.watt, item.tolerance, item.tech].filter(Boolean).join(' | ');
+        const suggested = Math.ceil(Number(item.missing) * 11 / 10);
+        const raw = finalQuantities[item.id];
+        const final = raw != null && /^\d+$/.test(String(raw)) && Number(raw) <= 2147483647 ? String(raw) : '';
+        return `<tr><td>${index + 1}</td><td>${escape(item.part_code)}</td><td>${escape(item.val)}</td><td>${escape(specs)}</td>
+          <td>${escape(item.vendor_name)}</td><td>${escape(item.location)}</td><td>${escape(item.required)}</td><td>${escape(item.in_stock)}</td>
+          <td>${escape(item.missing)}</td><td>${escape(suggested)}</td><td>${escape(final)}</td></tr>`;
+    }).join('');
+    return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>لیست خرید کسری پروژه</title>
+      <style>@page { size: A4 landscape; margin: 10mm; } body { font-family: Tahoma, sans-serif; color:#111; font-size:10px; }
+      h1 { font-size:18px; text-align:center; } .meta { display:flex; justify-content:space-between; gap:12px; margin:12px 0; }
+      table { width:100%; border-collapse:collapse; table-layout:auto; } th,td { border:1px solid #444; padding:5px; text-align:center; overflow-wrap:anywhere; }
+      th { background:#eee; } tr { break-inside:avoid; } thead { display:table-header-group; } .note { margin-top:12px; }</style></head>
+      <body><h1>لیست خرید قطعات کسری پروژه</h1><div class="meta"><span>پروژه: ${escape(projectName)}</span><span>تعداد تولید: ${escape(count)}</span><span>زمان بررسی موجودی: ${escape(checked)}</span></div>
+      <table><thead><tr><th>ردیف</th><th>کد قطعه</th><th>نام</th><th>مشخصات فنی</th><th>فروشنده</th><th>محل انبار</th><th>نیاز کل</th><th>موجودی</th><th>تعداد خرید</th><th>با ۱۰٪ بیشتر</th><th>تعداد نهایی</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">موجودی مربوط به زمان بررسی است و ممکن است تغییر کرده باشد. تعداد نهایی خالی یعنی هنوز تعیین نشده است.</p>
+      <script>window.onload=function(){window.print();};</script></body></html>`;
+};
+
+// ورود نهایی فقط در حافظه پنجره خرید است؛ null یعنی ورودی نامعتبر.
+window.normalizePurchaseQuantity = value => {
+    const normalized = String(value).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+        .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+    return !normalized || (/^\d+$/.test(normalized) && Number.isSafeInteger(Number(normalized)) && Number(normalized) <= 2147483647) ? normalized : null;
+};
+window.openShortagePrint = data => {
+    const html = window.buildShortagePrintHtml(data);
+    const popup = window.open('', '_blank');
+    if (!popup) throw new Error('print window blocked');
+    popup.document.write(html);
+    popup.document.close();
 };

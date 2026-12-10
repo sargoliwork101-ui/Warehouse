@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.47
+# نسخه: 0.48
 # فایل: routes_projects.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -10,6 +10,7 @@
 # ==============================================================================
 
 
+import time
 from flask import jsonify, request
 
 import database
@@ -248,10 +249,13 @@ def register_projects_routes(app, server_state):
                     available = it['quantity'] or 0
                     if available < req:
                         shortages.append({"id": part_id, "val": it['val'], "part_code": it['part_code'], "required": req,
-                                          "in_stock": available, "missing": req - available, "location": it['storage_location']})
+                                          "in_stock": available, "missing": req - available, "location": it['storage_location'],
+                                          "package": it['package'], "watt": it['watt'], "tolerance": it['tolerance'],
+                                          "tech": it['tech'], "vendor_name": it['vendor_name']})
                 if shortages:
+                    checked_at = time.time()
                     conn.rollback()
-                    return jsonify({"success": False, "status": "shortage", "shortages": shortages})
+                    return jsonify({"success": False, "status": "shortage", "shortages": shortages, "checked_at": checked_at})
 
                 for part_id, it in locked.items():
                     deduct = totals[part_id]
