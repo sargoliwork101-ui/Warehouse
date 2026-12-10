@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.49
+// نسخه: 0.50
 // فایل: withdraw page-print.js
 // تهیه کننده: ------
 //
@@ -16,14 +16,17 @@ window.buildWithdrawPrintHtml = (currentCart, reason, today, globalConfig, user)
             <head>
                 <title>لیست برداشت انبار - ${reason || 'پروژه نامشخص'}</title>
                 <style>
-                    body { font-family: 'Tahoma', sans-serif; padding: 20px; color: #000; line-height: 1.6; }
+                    @font-face { font-family: 'Vazirmatn'; src: url('/static/fonts/Vazirmatn-Regular.ttf') format('truetype'); font-weight: normal; }
+                    @font-face { font-family: 'Vazirmatn'; src: url('/static/fonts/Vazirmatn-Bold.ttf') format('truetype'); font-weight: bold; }
+
+                    body { font-family: 'Vazirmatn', sans-serif; padding: 20px; color: #000; line-height: 1.6; }
                     .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
                     .meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 20px; border: 1px solid #ccc; padding: 10px; border-radius: 5px; }
                     table { width: 100%; border-collapse: collapse; font-size: 11px; }
                     th, td { border: 1px solid #333; padding: 8px; text-align: center; }
                     th { background-color: #f2f2f2; }
                     .check-box { width: 20px; height: 20px; border: 1px solid #000; display: inline-block; vertical-align: middle; }
-                    .ltr { direction: ltr; display: inline-block; font-family: monospace; font-weight: bold; }
+                    .ltr { direction: ltr; display: inline-block; font-family: 'Vazirmatn', sans-serif; font-weight: bold; }
                     @media print { .no-print { display: none; } body { padding: 0; } }
                 </style>
             </head>
@@ -71,7 +74,7 @@ window.buildWithdrawPrintHtml = (currentCart, reason, today, globalConfig, user)
                     <div>امضا تحویل گیرنده: ............................</div>
                     <div>تایید واحد انبار: ............................</div>
                 </div>
-                <script>window.onload=function(){ setTimeout(()=> { window.print(); }, 500); }</script>
+                <script>window.onload=function(){ (document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){window.print();}); }</script>
             </body>
             </html>
         `;

@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.49
+# نسخه: 0.50
 # فایل: routes_projects.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -248,7 +248,12 @@ def register_projects_routes(app, server_state):
                     req = totals[part_id]
                     available = it['quantity'] or 0
                     if available < req:
-                        shortages.append({"id": part_id, "val": it['val'], "part_code": it['part_code'], "required": req,
+                        # آخرین ورود مثبت؛ قیمت‌های تاریخی هرگز تغییر داده نمی‌شوند.
+                        cursor.execute("SELECT unit_price, usd_rate FROM purchase_log WHERE part_id=%s AND quantity_added > 0 AND operation_type LIKE 'ENTRY%%' ORDER BY log_id DESC LIMIT 1", (part_id,))
+                        purchase = cursor.fetchone() or {}
+                        shortages.append({"last_purchase_price": float(purchase['unit_price']) if purchase.get('unit_price') is not None else None,
+                                          "last_purchase_usd_rate": float(purchase['usd_rate']) if purchase.get('usd_rate') is not None else None,
+                                          "id": part_id, "val": it['val'], "part_code": it['part_code'], "required": req,
                                           "in_stock": available, "missing": req - available, "location": it['storage_location'],
                                           "package": it['package'], "watt": it['watt'], "tolerance": it['tolerance'],
                                           "tech": it['tech'], "vendor_name": it['vendor_name']})

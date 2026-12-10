@@ -1,7 +1,7 @@
 /**
  * ====================================================================================================
  * فایل: projects page-logic.js
- * نسخه: 0.49 (کامل و بدون حذفیات)
+ * نسخه: 0.50 (کامل و بدون حذفیات)
  * * توضیحات:
  * این فایل "مغز" صفحه پروژه‌ها است. تمامی محاسبات، ارتباط با سرور و مدیریت وضعیت (State) در اینجا
  * انجام می‌شود.
@@ -394,7 +394,7 @@ window.useProjectsLogic = (user, serverStatus) => {
     };
     const handlePrintShortages = () => {
         if (!shortageData || !shortageInfo) return;
-        try { window.openShortagePrint({ items: shortageData, ...shortageInfo, finalQuantities }); }
+        try { window.openShortagePrint({ items: shortageData, ...shortageInfo, finalQuantities, liveUsdRate }); }
         catch (error) { notify.show('خطا', 'پنجره چاپ باز نشد؛ اجازه باز شدن پنجره چاپ را بررسی کنید.', 'error'); }
     };
 

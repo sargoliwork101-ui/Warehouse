@@ -140,13 +140,16 @@ window.useInventoryLogic = () => {
             <head>
                 <title>لیست سفارش خرید - ${today}</title>
                 <style>
-                    body { font-family: 'Tahoma', 'Segoe UI', sans-serif; padding: 20px; color: #000; }
+                    @font-face { font-family: 'Vazirmatn'; src: url('/static/fonts/Vazirmatn-Regular.ttf') format('truetype'); font-weight: normal; }
+                    @font-face { font-family: 'Vazirmatn'; src: url('/static/fonts/Vazirmatn-Bold.ttf') format('truetype'); font-weight: bold; }
+
+                    body { font-family: 'Vazirmatn', sans-serif; padding: 20px; color: #000; }
                     h2 { text-align: center; margin-bottom: 5px; border-bottom: 2px solid #333; padding-bottom: 10px; }
                     .meta { text-align: center; font-size: 12px; margin-bottom: 20px; color: #555; }
                     table { width: 100%; border-collapse: collapse; font-size: 10px; }
                     th, td { border: 1px solid #444; padding: 6px; text-align: center; vertical-align: middle; }
                     th { background-color: #eee; font-weight: bold; }
-                    .ltr { direction: ltr; display: inline-block; font-family: 'Consolas', monospace; font-weight: bold; }
+                    .ltr { direction: ltr; display: inline-block; font-family: 'Vazirmatn', sans-serif; font-weight: bold; }
                     .text-right { text-align: right; }
                     .empty-col { background-color: #fff; }
                     @media print { 
@@ -198,7 +201,7 @@ window.useInventoryLogic = () => {
             `;
         });
 
-        htmlContent += `</tbody></table><script>window.onload=function(){setTimeout(()=>window.print(),500);}</script></body></html>`;
+        htmlContent += `</tbody></table><script>window.onload=function(){(document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){window.print();});}</script></body></html>`;
         printWindow.document.write(htmlContent);
         printWindow.document.close();
     };

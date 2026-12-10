@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.49
+// نسخه: 0.50
 // فایل: projects page-print.js
 // تهیه کننده: ------
 //
@@ -17,7 +17,10 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
                 <head>
                     <title>H&Y BOM - ${activeProject?.name}</title>
                     <style>
-                        body { font-family: 'Tahoma', sans-serif; padding: 30px; color: #000; font-size: 12px; }
+                    @font-face { font-family: 'Vazirmatn'; src: url('/static/fonts/Vazirmatn-Regular.ttf') format('truetype'); font-weight: normal; }
+                    @font-face { font-family: 'Vazirmatn'; src: url('/static/fonts/Vazirmatn-Bold.ttf') format('truetype'); font-weight: bold; }
+
+                        body { font-family: 'Vazirmatn', sans-serif; padding: 30px; color: #000; font-size: 12px; }
                         .header { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 20px; }
                         .header h1 { margin: 0; font-size: 24px; }
                         .project-info { display: flex; justify-content: space-between; margin-bottom: 15px; background: #eee; padding: 12px; border: 1px solid #333; font-weight: bold; }
@@ -68,7 +71,7 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
                                     <tr>
                                         <td><div class="check-box"></div></td>
                                         <td>${idx + 1}</td>
-                                        <td style="font-family: monospace;">${item.part_code}</td>
+                                        <td style="font-family: 'Vazirmatn', sans-serif;">${item.part_code}</td>
                                         <td style="text-align: right;">
                                             <strong>${item.val}</strong>
                                             <span class="specs">${specs}</span>
@@ -77,7 +80,7 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
                                         <td>${item.required_qty}</td>
                                         <td style="font-weight: bold;">${totalNeeded}</td>
                                         <td style="font-size: 10px; font-weight: bold;">${item.storage_location || '-'}</td>
-                                        <td style="font-family: monospace;">${unitUSD.toFixed(6)}</td>
+                                        <td style="font-family: 'Vazirmatn', sans-serif;">${unitUSD.toFixed(6)}</td>
                                     </tr>
                                 `;
                             }).join('')}
@@ -124,7 +127,7 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
                             </div>
                         </div>
                     </div>
-                    <script>window.onload = function() { window.print(); };</script>
+                    <script>window.onload = function() { (document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){ window.print(); }); };</script>
                 </body>
                 </html>
             `;
@@ -133,7 +136,7 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
 };
 
 // برگه مستقل خرید از آخرین پاسخ کسری سرور؛ هیچ نرخ یا موجودی جدیدی تولید نمی‌کند.
-window.buildShortagePrintHtml = ({ items, projectName, count, checkedAt, finalQuantities = {} }) => {
+window.buildShortagePrintHtml = ({ items, projectName, count, checkedAt, finalQuantities = {}, liveUsdRate }) => {
     const escape = value => String(value == null || value === '' ? '—' : value)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -141,21 +144,32 @@ window.buildShortagePrintHtml = ({ items, projectName, count, checkedAt, finalQu
     const rows = items.map((item, index) => {
         const specs = [item.package, item.watt, item.tolerance, item.tech].filter(Boolean).join(' | ');
         const suggested = Math.ceil(Number(item.missing) * 11 / 10);
+        const price = Number(item.last_purchase_price), oldRate = Number(item.last_purchase_usd_rate), rate = Number(liveUsdRate);
+        const validPurchase = Number.isFinite(price) && price > 0 && Number.isFinite(oldRate) && oldRate > 0;
+        const dollars = validPurchase ? price / oldRate : null;
+        const usdText = dollars !== null && Number.isFinite(dollars) ? dollars.toFixed(6) : 'نامشخص';
+        const tomanText = dollars !== null && Number.isFinite(rate) && rate > 0 && Number.isFinite(dollars * rate)
+            ? Math.round(dollars * rate).toLocaleString('en-US') : 'نامشخص';
         const raw = finalQuantities[item.id];
         const final = raw != null && /^\d+$/.test(String(raw)) && Number(raw) <= 2147483647 ? String(raw) : '';
         return `<tr><td>${index + 1}</td><td>${escape(item.part_code)}</td><td>${escape(item.val)}</td><td>${escape(specs)}</td>
           <td>${escape(item.vendor_name)}</td><td>${escape(item.location)}</td><td>${escape(item.required)}</td><td>${escape(item.in_stock)}</td>
-          <td>${escape(item.missing)}</td><td>${escape(suggested)}</td><td>${final === '' ? '' : escape(final)}</td></tr>`;
+          <td>${escape(item.missing)}</td><td>${escape(suggested)}</td><td>${final === '' ? '' : escape(final)}</td><td>${escape(usdText)}</td><td>${escape(tomanText)}</td></tr>`;
     }).join('');
     return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>لیست خرید کسری پروژه</title>
-      <style>@page { size: A4 landscape; margin: 10mm; } body { font-family: Tahoma, sans-serif; color:#111; font-size:10px; }
+      <style>
+                    @font-face { font-family: 'Vazirmatn'; src: url('/static/fonts/Vazirmatn-Regular.ttf') format('truetype'); font-weight: normal; }
+                    @font-face { font-family: 'Vazirmatn'; src: url('/static/fonts/Vazirmatn-Bold.ttf') format('truetype'); font-weight: bold; }
+                    @page { size: A4 landscape; margin: 10mm; } body { font-family: 'Vazirmatn', sans-serif; color:#111; font-size:10px; }
       h1 { font-size:18px; text-align:center; } .meta { display:flex; justify-content:space-between; gap:12px; margin:12px 0; }
       table { width:100%; border-collapse:collapse; table-layout:auto; } th,td { border:1px solid #444; padding:5px; text-align:center; overflow-wrap:anywhere; }
-      th { background:#eee; } tr { break-inside:avoid; } thead { display:table-header-group; } .note { margin-top:12px; }</style></head>
+      th { background:#eee; } tr { break-inside:avoid; } thead { display:table-header-group; } .note { margin-top:12px; } .signatures { display:flex; justify-content:space-between; gap:12px; margin-top:35px; break-inside:avoid; }</style></head>
       <body><h1>لیست خرید قطعات کسری پروژه</h1><div class="meta"><span>پروژه: ${escape(projectName)}</span><span>تعداد تولید: ${escape(count)}</span><span>زمان بررسی موجودی: ${escape(checked)}</span></div>
-      <table><thead><tr><th>ردیف</th><th>کد قطعه</th><th>نام</th><th>مشخصات فنی</th><th>فروشنده</th><th>محل انبار</th><th>نیاز کل</th><th>موجودی</th><th>تعداد خرید</th><th>با ۱۰٪ بیشتر</th><th>تعداد نهایی</th></tr></thead><tbody>${rows}</tbody></table>
+      <table><thead><tr><th>ردیف</th><th>کد قطعه</th><th>نام</th><th>مشخصات فنی</th><th>فروشنده</th><th>محل انبار</th><th>نیاز کل</th><th>موجودی</th><th>تعداد خرید</th><th>با ۱۰٪ بیشتر</th><th>تعداد نهایی</th><th>قیمت واحد آخرین خرید (دلار)</th><th>معادل واحد با نرخ دلار فعلی (تومان)</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">نرخ دلار مبنای محاسبه: ${Number.isFinite(Number(liveUsdRate)) && Number(liveUsdRate) > 0 ? escape(Number(liveUsdRate).toLocaleString('en-US')) + ' تومان' : 'نامشخص'}؛ قیمت‌ها برای یک عدد قطعه هستند و معادل تومانی قیمت قطعی خرید نیست.</p>
       <p class="note">موجودی مربوط به زمان بررسی است و ممکن است تغییر کرده باشد. تعداد نهایی خالی یعنی هنوز تعیین نشده است.</p>
-      <script>window.onload=function(){window.print();};</script></body></html>`;
+      <div class="signatures"><div>امضا یا مهر مسئول خرید: ........................</div><div>امضا یا مهر تأیید انبار: ........................</div><div>امضا یا مهر تأیید مدیر: ........................</div></div>
+      <script>window.onload=function(){(document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){window.print();});};</script></body></html>`;
 };
 
 // ورود نهایی فقط در حافظه پنجره خرید است؛ null یعنی ورودی نامعتبر.
