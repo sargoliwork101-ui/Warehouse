@@ -6,7 +6,7 @@
         const tables = Array.from(document.querySelectorAll('table')).filter(t => t.tHead && t.tHead.rows.length);
         const style = document.createElement('style');
         style.textContent = `
-          @page{size:A4 landscape;margin:30mm 10mm 24mm}
+          @page{size:A4 landscape;margin:10mm}
           @media screen{
            body{background:#e2e8f0!important;margin:0!important;padding:0!important;color:#111}
            .preview-toolbar{box-sizing:border-box;width:100%;font:13px Vazirmatn,sans-serif;direction:rtl;background:#f8fafc;border-bottom:1px solid #94a3b8;padding:8px 16px;position:sticky;top:0;z-index:10}
@@ -26,10 +26,17 @@
            .preview-toolbar,.column-resize,.column-visibility{display:none!important}
            body,.preview-paper{padding:0!important;margin:0!important;width:auto!important;box-shadow:none!important;background:white!important;font-family:Vazirmatn,sans-serif!important}
            .preview-original-header,.preview-original-signatures{display:none!important}
-           .print-repeat-header{display:block;position:fixed;top:-25mm;left:0;right:0;height:22mm;text-align:center;font-family:Vazirmatn,sans-serif;font-size:10px}
-           .print-repeat-header h1,.print-repeat-header h2{font-size:16px;margin:2px 0}
-           .print-repeat-header .meta,.print-repeat-header .project-info{font-size:10px;margin:2px 0;padding:0;border:0}
-           .print-repeat-footer{display:flex;position:fixed;bottom:-19mm;left:0;right:0;justify-content:space-between;gap:8px;font-family:Vazirmatn,sans-serif;font-size:9px}
+           .print-repeat-header{display:none!important}
+           .report-print-frame{table-layout:auto!important;width:100%;border:0!important;border-collapse:collapse;margin:0!important}
+           .report-print-frame>thead{display:table-header-group}.report-print-frame>tfoot{display:table-footer-group}
+           .report-print-frame>thead>tr>th,.report-print-frame>tfoot>tr>td,.report-print-frame>tbody>tr>td{border:0!important;padding:0!important}
+           .report-print-frame>thead>tr>th{height:24mm;vertical-align:top;text-align:center}
+           .report-print-frame>tfoot>tr>td{height:18mm}
+           .report-print-frame>tbody>tr{break-inside:auto;page-break-inside:auto}.report-print-frame>tbody>tr>td{vertical-align:top}
+           .report-page-header{font:10px Vazirmatn,sans-serif;text-align:center}
+           .report-page-header h1,.report-page-header h2{font-size:16px;margin:2px 0}
+           .report-page-header .meta,.report-page-header .project-info{font-size:10px;margin:2px 0;padding:0;border:0}
+           .print-repeat-footer{display:flex;position:fixed;bottom:0;left:0;right:0;justify-content:space-between;gap:8px;font-family:Vazirmatn,sans-serif;font-size:9px}
            thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
            table{max-width:100%;width:100%;table-layout:fixed}th,td{padding:3px!important;font-size:9px;overflow-wrap:anywhere}
           }`;
@@ -104,8 +111,28 @@
             finalView=!finalView; this.setAttribute('aria-pressed',String(finalView)); this.textContent=finalView ? 'بازگشت به تنظیم ستون‌ها' : 'نمای نهایی چاپ'; applyView(finalView); warn();
         });
         toolbar.querySelector('.preview-reset').addEventListener('click', () => { tables.forEach(t => { t.querySelectorAll('col').forEach(c=>c.style.width=c.dataset.defaultWidth); }); warn(); });
-        window.addEventListener('beforeprint', () => applyView(true));
-        window.addEventListener('afterprint', () => { applyView(finalView); warn(); });
+        let printFrame = null;
+        window.addEventListener('beforeprint', () => {
+            applyView(true);
+            if (printFrame) return;
+            // سربرگ جدول در هر صفحه تکرار می‌شود و جای امضا بدون مختصات منفی محفوظ می‌ماند.
+            printFrame = document.createElement('table'); printFrame.className = 'report-print-frame';
+            const frameHead = printFrame.createTHead();
+            const headCell = document.createElement('th'); headCell.className = 'report-page-header';
+            headCell.innerHTML = header.innerHTML; frameHead.insertRow().appendChild(headCell);
+            const frameFoot = printFrame.createTFoot(); frameFoot.insertRow().insertCell();
+            const content = printFrame.createTBody().insertRow().insertCell();
+            Array.from(paper.childNodes).forEach(node => { if (node !== header && node !== footer) content.appendChild(node); });
+            paper.insertBefore(printFrame, header);
+        });
+        window.addEventListener('afterprint', () => {
+            if (printFrame) {
+                const content = printFrame.tBodies[0].rows[0].cells[0];
+                while (content.firstChild) paper.insertBefore(content.firstChild, printFrame);
+                printFrame.remove(); printFrame = null;
+            }
+            applyView(finalView); warn();
+        });
         toolbar.querySelector('.preview-print').addEventListener('click', () => { (document.fonts ? document.fonts.ready : Promise.resolve()).then(()=>window.print()); });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
