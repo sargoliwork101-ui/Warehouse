@@ -139,7 +139,13 @@ class BackupRoutesTest(unittest.TestCase):
             json.dump(broken, fh)
         response = self.client.post("/api/backup/create", json={"username": "admin"}, headers=self.headers)
         self.assertEqual(response.status_code, 400)
-        self.assertIn("mysqldump", response.get_json().get("error", ""))
+        message = response.get_json().get("error", "")
+        self.assertIn("ابزار ساخت نسخه پشتیبان پیدا نشد", message)
+        self.assertIn("تنظیمات سرور", message)
+        self.assertIn("mysqldump.exe", message)
+        self.assertIn("کامپیوتر سرور", message)
+        self.assertIn(broken["mysqldump_path"], message)
+        self.assertEqual(os.listdir(self.backup_dir), [])
 
     # ------------------------------------------------------------------ لیست/دانلود/حذف
     def test_list_and_delete_backup(self):

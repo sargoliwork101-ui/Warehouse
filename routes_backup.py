@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.29
+# نسخه: 0.60
 # فایل: routes_backup.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -49,7 +49,11 @@ def register_backup_routes(app, server_state):
 
             # بررسی وجود برنامهٔ mysqldump قبل از شروع (خطای واضح به‌جای فایل خالی)
             if not os.path.exists(mysqldump_path):
-                return jsonify({"success": False, "error": f"برنامه mysqldump پیدا نشد: {mysqldump_path}"}), 400
+                message = ("ابزار ساخت نسخه پشتیبان پیدا نشد. مسیر فایل mysqldump.exe را در صفحه تنظیمات سرور، "
+                           "بخش مسیر فایل mysqldump.exe بررسی کنید و مسیر کامل فایل را وارد کنید. "
+                           "اگر فایل را روی کامپیوتر سرور پیدا نمی‌کنید، ابزار مربوط به MySQL باید نصب یا محل آن مشخص شود. "
+                           f"مسیر بررسی‌شده: {mysqldump_path}")
+                return jsonify({"success": False, "error": message}), 400
 
             dump_cmd = [
                 mysqldump_path,
