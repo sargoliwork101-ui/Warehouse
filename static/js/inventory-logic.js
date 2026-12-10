@@ -201,7 +201,7 @@ window.useInventoryLogic = () => {
             `;
         });
 
-        htmlContent += `</tbody></table><script>window.onload=function(){(document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){window.print();});}</script></body></html>`;
+        htmlContent += `</tbody></table><script src="/static/js/print-preview.js"></script></body></html>`;
         printWindow.document.write(htmlContent);
         printWindow.document.close();
     };

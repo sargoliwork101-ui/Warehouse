@@ -1,7 +1,7 @@
 /**
  * ====================================================================================================
  * فایل: projects page-logic.js
- * نسخه: 0.50 (کامل و بدون حذفیات)
+ * نسخه: 0.51 (کامل و بدون حذفیات)
  * * توضیحات:
  * این فایل "مغز" صفحه پروژه‌ها است. تمامی محاسبات، ارتباط با سرور و مدیریت وضعیت (State) در اینجا
  * انجام می‌شود.
@@ -397,10 +397,12 @@ window.useProjectsLogic = (user, serverStatus) => {
         try { window.openShortagePrint({ items: shortageData, ...shortageInfo, finalQuantities, liveUsdRate }); }
         catch (error) { notify.show('خطا', 'پنجره چاپ باز نشد؛ اجازه باز شدن پنجره چاپ را بررسی کنید.', 'error'); }
     };
-
-    // ================================================================================================
+    const handleExportShortages = async () => {
+        if (!shortageData || !shortageInfo) return;
+        try { await window.downloadPurchaseXlsx({items: shortageData, info: shortageInfo, finalQuantities, liveUsdRate, apiUrl: API_URL, token: getAuthToken()}); }
+        catch (error) { notify.show('خطا', 'ساخت فایل اکسل انجام نشد؛ دوباره تلاش کنید.', 'error'); }
+    };
     // [SECTION 8] محاسبات
-    // ================================================================================================
     const totals = useMemo(() => {
         const bomUnitUSD = bomItems.reduce((sum, item) => {
             const unitPriceUSD = parseFloat(item.toman_price || 0) / parseFloat(item.usd_rate || 1);
@@ -464,7 +466,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         searchInventory, setSearchInventory,
         isSaving, setIsSaving,
         productionCount, setProductionCount,
-        shortageData, setShortageData, shortageInfo, finalQuantities, updateFinalQuantity, handlePrintShortages,
+        shortageData, setShortageData, shortageInfo, finalQuantities, updateFinalQuantity, handlePrintShortages, handleExportShortages,
         isDeducting, setIsDeducting,
         conversionRate, setConversionRate,
         partProfit, setPartProfit,

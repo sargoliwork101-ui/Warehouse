@@ -53,6 +53,7 @@ EXPECTED = [
     ("/api/log/delete/<int:log_id>", ('DELETE',), "delete_log_entry"),
     ("/api/log/update", ('POST',), "update_log_entry"),
     ("/api/admin/server-settings", ('GET', 'POST'), "server_settings"),
+    ("/api/projects/purchase-xlsx", ('POST',), "purchase_xlsx"),
     ("/api/projects", ('GET',), "get_projects"),
     ("/api/projects/save", ('POST',), "save_project"),
     ("/api/projects/delete/<int:id>", ('DELETE',), "delete_project"),
@@ -95,7 +96,7 @@ class EndpointInventoryTest(unittest.TestCase):
         self.assertEqual(duplicates, [], f"نام تابع تکراری: {duplicates}")
 
     def test_route_count_is_stable(self):
-        self.assertEqual(len(current_routes()), 41)
+        self.assertEqual(len(current_routes()), 42)
 
     def test_routes_py_is_only_wiring(self):
         """routes.py باید فقط سیم‌کشی باشد؛ هیچ اندپوینتی داخلش تعریف نشود."""

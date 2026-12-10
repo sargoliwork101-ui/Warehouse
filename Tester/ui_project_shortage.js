@@ -18,6 +18,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       window.__withdrawCalls = [];
       window.__firstWithdraw = true;
       window.__printHtml = '';
+      window.__xlsxRows = null; window.__xlsxStatus = null; window.__downloadName = '';
+      window.URL.createObjectURL = () => 'blob:test'; window.URL.revokeObjectURL = () => {};
+      window.HTMLAnchorElement.prototype.click = function() { window.__downloadName = this.download; };
       window.open = () => ({document: {write(html) { window.__printHtml = html; }, close() {}}});
       window.fetch = (input, init) => {
         const target = typeof input === 'string' ? input : input.url;
@@ -30,6 +33,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         if (resolved.hostname === '127.0.0.1' || resolved.hostname === 'localhost') {
           resolved.protocol = base.protocol;
           resolved.host = base.host;
+        }
+        if (resolved.pathname === '/api/projects/purchase-xlsx') {
+          window.__xlsxRows = JSON.parse(options.body).rows;
+          return fetch(resolved.toString(), options).then(response => { window.__xlsxStatus = response.status; return response; });
         }
         if (resolved.pathname === '/api/withdraw' && options.method === 'POST') {
           const payload = JSON.parse(options.body);
@@ -92,6 +99,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   if (finalQty) setVal(finalQty, '-5');
   await wait(200);
   const invalidFinal = finalQty?.value;
+  find('دانلود اکسل')?.click();
+  await wait(500);
   find('چاپ لیست خرید')?.click();
   await wait(200);
   const printedHtml = w.__printHtml;
@@ -109,7 +118,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   find('کسر موجودی پارت از انبار')?.click();
   await wait(900);
   const mismatched = d.body.textContent.includes('لیست قطعات نمایش‌داده‌شده با پروژه ذخیره‌شده یکسان نیست');
-  console.log(JSON.stringify({foundCard: !!card, foundCount: !!count, showShortage, hasForce, hasMissing, closed, mismatched, foundBomQty: !!bomQty, resetFinal, countAppearance, afterPlus, afterMinus, suggested, acceptedFinal, invalidFinal, printedHtml}));
+  console.log(JSON.stringify({foundCard: !!card, foundCount: !!count, showShortage, hasForce, hasMissing, closed, mismatched, foundBomQty: !!bomQty, resetFinal, countAppearance, afterPlus, afterMinus, suggested, acceptedFinal, invalidFinal, printedHtml, xlsxRows:w.__xlsxRows, xlsxStatus:w.__xlsxStatus, downloadName:w.__downloadName}));
   dom.window.close();
   process.exit(0);
 })().catch(error => {

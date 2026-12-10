@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.50
+# نسخه: 0.51
 # فایل: routes_projects.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -11,13 +11,27 @@
 
 
 import time
-from flask import jsonify, request
+from flask import jsonify, request, send_file
+from purchase_excel import build_purchase_xlsx
 
 import database
 from routes_common import current_username, get_current_jalali_date
 
 
 def register_projects_routes(app, server_state):
+    @app.route('/api/projects/purchase-xlsx', methods=['POST'])
+    def purchase_xlsx():
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({'error': 'داده فایل نامعتبر است'}), 400
+        try:
+            result = build_purchase_xlsx(data.get('rows'))
+        except (ValueError, OverflowError):
+            return jsonify({'error': 'داده فایل نامعتبر است'}), 400
+        response = send_file(result, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', as_attachment=True, download_name='purchase-list.xlsx')
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
     @app.route('/api/projects', methods=['GET'])
     def get_projects():
         conn = database.get_db_connection()

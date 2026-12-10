@@ -29,6 +29,14 @@ def referenced_js_files() -> set:
     refs = set()
     for match in re.finditer(r'(?:src|href)="/static/js/([^"]+)"', active_html()):
         refs.add(urllib.parse.unquote(match.group(1)))
+    # پنجره‌های چاپ HTML مستقل تولید می‌کنند و اسکریپت خود را در همان پنجره لود می‌کنند.
+    for name in list(refs):
+        path = os.path.join(JS_DIR, name)
+        if not name.endswith(('.js', '.jsx')) or not os.path.isfile(path):
+            continue
+        with open(path, encoding='utf-8') as fh:
+            for match in re.finditer(r'<script\s+src="/static/js/([^"\s]+)"', fh.read()):
+                refs.add(urllib.parse.unquote(match.group(1)))
     return refs
 
 

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.50
+// نسخه: 0.51
 // فایل: withdraw page-print.js
 // تهیه کننده: ------
 //
@@ -74,7 +74,7 @@ window.buildWithdrawPrintHtml = (currentCart, reason, today, globalConfig, user)
                     <div>امضا تحویل گیرنده: ............................</div>
                     <div>تایید واحد انبار: ............................</div>
                 </div>
-                <script>window.onload=function(){ (document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){window.print();}); }</script>
+                <script src="/static/js/print-preview.js"></script>
             </body>
             </html>
         `;

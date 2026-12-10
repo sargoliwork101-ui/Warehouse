@@ -41,9 +41,12 @@ class PrintPurchasePricesTest(FlowBase):
             text = (ROOT/name).read_text(encoding='utf8')
             with self.subTest(name=name):
                 self.assertIn('/static/fonts/Vazirmatn-Regular.ttf', text)
-                self.assertIn('document.fonts.ready', text)
+                self.assertIn('/static/js/print-preview.js', text)
                 self.assertNotIn('font-family: monospace', text)
                 self.assertNotIn("font-family: 'Consolas'", text)
+
+    def test_preview_waits_for_fonts_before_printing(self):
+        self.assertIn('document.fonts.ready', (ROOT / 'static/js/print-preview.js').read_text(encoding='utf8'))
 
     def test_purchase_print_prices_and_signatures(self):
         p = subprocess.run(['node', str(ROOT/'Tester/ui_print_prices.js')], capture_output=True, text=True)

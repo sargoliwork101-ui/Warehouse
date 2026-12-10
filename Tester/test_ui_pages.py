@@ -186,6 +186,10 @@ class UiPagesTest(unittest.TestCase):
             self.assertIn('>27</td>', report['printedHtml'])
             self.assertIn('>22</td>', report['printedHtml'])
             self.assertIn('زمان بررسی موجودی', report['printedHtml'])
+            self.assertEqual(report['xlsxStatus'], 200)
+            self.assertEqual(report['downloadName'], 'purchase-list.xlsx')
+            self.assertEqual(report['xlsxRows'][4][10], 27)
+            self.assertEqual(report['xlsxRows'][4][9], 22)
             self.assertEqual(server.db.raw.execute('SELECT quantity FROM parts WHERE id=1').fetchone()[0], 100)
         finally:
             server.stop()

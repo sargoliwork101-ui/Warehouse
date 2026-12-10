@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.50
+// نسخه: 0.51
 // فایل: projects page-bom.js
 // تهیه کننده: ------
 //
@@ -25,7 +25,7 @@ window.renderProjectsBOM = (logic) => {
         searchInventory, setSearchInventory,
         isSaving,
         productionCount, setProductionCount,
-        shortageData, setShortageData, shortageInfo, finalQuantities, updateFinalQuantity, handlePrintShortages,
+        shortageData, setShortageData, shortageInfo, finalQuantities, updateFinalQuantity, handlePrintShortages, handleExportShortages,
         isDeducting,
         conversionRate, setConversionRate,
         partProfit, setPartProfit,
@@ -393,6 +393,7 @@ window.renderProjectsBOM = (logic) => {
                         </div>
                         <div className="p-5 flex flex-wrap items-center gap-3">
                             <span className="text-xs text-gray-400 flex-1">تعداد نهایی اختیاری و موقت است؛ فقط در این برگه خرید استفاده می‌شود.</span>
+                            <button type="button" onClick={handleExportShortages} className="px-6 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold">دانلود اکسل</button>
                             <button type="button" onClick={handlePrintShortages} className="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold">چاپ لیست خرید</button>
                             <button type="button" onClick={() => setShortageData(null)} className="px-6 py-3 rounded-xl bg-white/5 border border-white/10 text-gray-200 font-bold hover:bg-white/10">انصراف</button>
                         </div>

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.50
+// نسخه: 0.51
 // فایل: projects page-print.js
 // تهیه کننده: ------
 //
@@ -127,7 +127,7 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
                             </div>
                         </div>
                     </div>
-                    <script>window.onload = function() { (document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){ window.print(); }); };</script>
+                    <script src="/static/js/print-preview.js"></script>
                 </body>
                 </html>
             `;
@@ -169,7 +169,7 @@ window.buildShortagePrintHtml = ({ items, projectName, count, checkedAt, finalQu
       <p class="note">نرخ دلار مبنای محاسبه: ${Number.isFinite(Number(liveUsdRate)) && Number(liveUsdRate) > 0 ? escape(Number(liveUsdRate).toLocaleString('en-US')) + ' تومان' : 'نامشخص'}؛ قیمت‌ها برای یک عدد قطعه هستند و معادل تومانی قیمت قطعی خرید نیست.</p>
       <p class="note">موجودی مربوط به زمان بررسی است و ممکن است تغییر کرده باشد. تعداد نهایی خالی یعنی هنوز تعیین نشده است.</p>
       <div class="signatures"><div>امضا یا مهر مسئول خرید: ........................</div><div>امضا یا مهر تأیید انبار: ........................</div><div>امضا یا مهر تأیید مدیر: ........................</div></div>
-      <script>window.onload=function(){(document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){window.print();});};</script></body></html>`;
+      <script src="/static/js/print-preview.js"></script></body></html>`;
 };
 
 // ورود نهایی فقط در حافظه پنجره خرید است؛ null یعنی ورودی نامعتبر.
@@ -184,4 +184,33 @@ window.openShortagePrint = data => {
     if (!popup) throw new Error('print window blocked');
     popup.document.write(html);
     popup.document.close();
+};
+
+// استخراج همان ردیف‌های چاپ برای فایل اکسل؛ اطلاعات در حافظه باقی می‌ماند.
+window.downloadPurchaseXlsx = async ({items, info, finalQuantities, liveUsdRate, apiUrl, token}) => {
+            const html = window.buildShortagePrintHtml({ items, ...info, finalQuantities, liveUsdRate });
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const table = doc.querySelector('table');
+            const rows = [
+                ['لیست خرید قطعات کسری پروژه'],
+                ['پروژه', info.projectName || '', 'تعداد تولید', info.count, 'زمان بررسی', info.checkedAt > 0 ? new Date(info.checkedAt * 1000).toLocaleString('fa-IR') : 'نامشخص'],
+                ['نرخ دلار مبنای محاسبه (تومان)', Number(liveUsdRate) > 0 ? Number(liveUsdRate) : 'نامشخص'],
+                Array.from(table.tHead.rows[0].cells, cell => cell.textContent.trim())
+            ];
+            const numericColumns = new Set([0, 6, 7, 8, 9, 10, 11, 12]);
+            for (const row of table.tBodies[0].rows) {
+                rows.push(Array.from(row.cells, (cell, i) => {
+                    const text = cell.textContent.trim();
+                    if (text === '') return null;
+                    const number = Number(text.replace(/,/g, ''));
+                    return numericColumns.has(i) && Number.isFinite(number) ? number : text;
+                }));
+            }
+            const response = await fetch(`${apiUrl}/projects/purchase-xlsx`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, body: JSON.stringify({rows})
+            });
+            if (!response.ok) throw new Error('export failed');
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a'); link.href = url; link.download = 'purchase-list.xlsx';
+            document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
