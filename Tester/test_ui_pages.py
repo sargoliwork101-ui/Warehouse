@@ -64,7 +64,7 @@ class UiPagesTest(unittest.TestCase):
         self.assertIn('200,000.00', report['early'])
         self.assertIn('200,000.00', report['late'])
         self.assertEqual(report['offers'], 1)
-        self.assertIn('100,000.00', report['afterReturn'])
+        self.assertIn('200,000.00', report['afterReturn'])
 
     def test_projects_manual_rate_can_accept_online(self):
         report = self._report("ui_manual_usd.js", "accept", "projects")
@@ -93,6 +93,21 @@ class UiPagesTest(unittest.TestCase):
         self.assertTrue(report['enabled'])
         self.assertEqual(report['inputValue'], '110000')
         self.assertTrue(report['manualApplied'])
+        self.assertIn('110,000.00', report['projects'])
+        self.assertIn('الان‌چند', report['inventory'])
+        self.assertIn('الان‌چند', report['projects'])
+        self.assertIn('زمان دریافت', report['inventory'])
+        self.assertNotIn('دستی', report['inventory'])
+        self.assertIn('alanchand', report['stored'])
+        self.assertIn('?manual_usd=110000', report['statsRequests'])
+        self.assertIn('200,000.00', report['projectManual'])
+        self.assertIn('200,000.00', report['inventoryManual'])
+        self.assertIn('alanchand', report['storedAfterManual'])
+        self.assertIn('110000', report['storedAfterManual'])
+        self.assertNotIn('200000', report['storedAfterManual'])
+        self.assertIn('110,000.00', report['restored'])
+        self.assertIn('الان‌چند', report['restored'])
+        self.assertNotIn('200,000.00', report['restored'])
 
     def test_retry_button_targets_only_selected_source(self):
         report = self._report("ui_usd_retry.js")

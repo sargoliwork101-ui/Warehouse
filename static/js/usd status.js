@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.43
+// نسخه: 0.44
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -17,6 +17,27 @@ const USD_LAST_KEY = 'hy_last_usd_info';
 // عدد پیش‌فرض روز اول: وقتی هیچ نرخی دریافت نشده، جای خالی نمایش داده نشود.
 // تا دریافت نرخ واقعی یا ورود دستی، عدد ۱۰۰ در محاسبات هم به کار می‌رود.
 const USD_PLACEHOLDER_PRICE = 100;
+const USD_SELECTED_KEY = 'hy_selected_usd_source';
+const USD_SOURCE_NAMES = { tgju: 'TGJU', alanchand: 'الان‌چند', nerkhsanj: 'نرخ‌سنج' };
+const readUsdSelection = () => {
+    try {
+        const selected = JSON.parse(localStorage.getItem(USD_SELECTED_KEY) || 'null');
+        if (selected && USD_SOURCE_NAMES[selected.source] && Number.isFinite(Number(selected.price)) && Number(selected.price) > 0 && Number(selected.price) <= 1000000000)
+            return { kind: 'site', source: selected.source, price: Number(selected.price), fetchedAt: Number(selected.fetchedAt) || 0, sourceTime: String(selected.sourceTime || ''), status: 'offline' };
+    } catch (_) {}
+    return null;
+};
+let sharedUsdSelection = readUsdSelection();
+let offeredManualSelection = null;
+const setSharedUsdSelection = (selection) => {
+    sharedUsdSelection = selection;
+    try {
+        if (selection && selection.kind === 'site') localStorage.setItem(USD_SELECTED_KEY, JSON.stringify(selection));
+        else if (!selection) localStorage.removeItem(USD_SELECTED_KEY);
+        // نرخ دستی هرگز ذخیره نمی‌شود؛ انتخاب سایت قبلی برای راه‌اندازی بعدی باقی می‌ماند.
+    } catch (_) {}
+    window.dispatchEvent(new Event('usd-selection-change'));
+};
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: قالب ساعت «آخرین به‌روزرسانی»]
@@ -144,6 +165,17 @@ const loadUsdDialogStatus = async (popup) => {
         const response = await window.fetchAPI('/usd/quotes');
         if (!popup.isConnected) return;
         if (!response.ok || !response.data) throw new Error('unavailable');
+        const current = sharedUsdSelection;
+        if (current && current.kind === 'site') {
+            const quote = response.data[current.source];
+            const next = quote && quote.status === 'online' && Number(quote.fetched_at) === current.fetchedAt && Number(quote.price) === current.price ? 'online' : 'offline';
+            if (next !== current.status) setSharedUsdSelection({ ...current, status: next });
+        }
+        const chosen = popup._selectedUsdSource;
+        if (chosen) {
+            const quote = response.data[chosen.source];
+            chosen.status = quote && quote.status === 'online' && Number(quote.fetched_at) === chosen.fetchedAt && Number(quote.price) === chosen.price ? 'online' : 'offline';
+        }
         for (const name of ['tgju', 'alanchand', 'nerkhsanj']) {
             const row = popup.querySelector(`[data-usd-source="${name}"]`);
             const status = row.querySelector('[data-usd-source-status]');
@@ -181,10 +213,17 @@ const loadUsdDialogStatus = async (popup) => {
             choice.disabled = !hasPrice;
             choice.onclick = hasPrice ? () => {
                 const input = popup.querySelector('.swal2-input');
-                if (input) { input.value = String(price); input.dispatchEvent(new Event('input', { bubbles: true })); }
+                if (input) {
+                    input.value = String(price);
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    popup._selectedUsdSource = { kind: 'site', source: name, price, fetchedAt: Number(data.fetched_at) || 0,
+                        sourceTime: data.source_time || '', status: data.status === 'online' ? 'online' : 'offline' };
+                }
             } : null;
         }
     } catch (error) {
+        if (sharedUsdSelection && sharedUsdSelection.kind === 'site' && sharedUsdSelection.status !== 'offline')
+            setSharedUsdSelection({ ...sharedUsdSelection, status: 'offline' });
         if (popup.isConnected) {
             popup.querySelectorAll('[data-usd-source-status]').forEach(status => { status.textContent = 'دریافت وضعیت از سرور ناموفق بود'; });
             popup.querySelectorAll('[data-usd-site-choice], [data-usd-retry]').forEach(button => { button.disabled = true; });
@@ -192,30 +231,59 @@ const loadUsdDialogStatus = async (popup) => {
     }
 };
 
-// نرخ دستی فقط در عمر همین صفحه نگهداری می‌شود و هر پاسخ آنلاین جداگانه تأیید می‌خواهد.
+// نرخ دستی تا بستن یا تازه‌سازی برنامه در حافظه مشترک است؛ انتخاب سایت در مرورگر می‌ماند.
 const useManualUsd = (onManual) => {
-    const [manual, setManual] = React.useState(null);
-    const manualRef = React.useRef(null);
-    const offered = React.useRef(false);
+    const [selection, setSelection] = React.useState(() => sharedUsdSelection);
+    const manual = selection ? selection.price : null;
+    const manualRef = React.useRef(manual);
+    const callback = React.useRef(onManual);
+    callback.current = onManual;
     const editing = React.useRef(false);
     const active = React.useRef(true);
     const revision = React.useRef(0);
     React.useEffect(() => {
-        const start = () => { if (window.fetchAPI) window.fetchAPI('/usd/quotes').catch(() => {}); };
+        const sync = () => {
+            const current = sharedUsdSelection;
+            manualRef.current = current ? current.price : null;
+            revision.current++;
+            setSelection(current);
+            if (current) callback.current(current.price);
+        };
+        window.addEventListener('usd-selection-change', sync);
+        if (sharedUsdSelection) sync();
+        const start = async () => {
+            if (!window.fetchAPI) return;
+            try {
+                const result = await window.fetchAPI('/usd/quotes');
+                const current = sharedUsdSelection;
+                if (!current || current.kind !== 'site') return;
+                const quote = result.ok && result.data && result.data[current.source];
+                const status = quote && quote.status === 'online' && Number(quote.fetched_at) === current.fetchedAt && Number(quote.price) === current.price ? 'online' : 'offline';
+                if (current.status !== status) setSharedUsdSelection({ ...current, status });
+            } catch (_) {
+                const current = sharedUsdSelection;
+                if (current && current.kind === 'site' && current.status !== 'offline') setSharedUsdSelection({ ...current, status: 'offline' });
+            }
+        };
         start();
         const timer = setInterval(start, 600000);
-        return () => { clearInterval(timer); active.current = false; revision.current++; };
+        return () => { window.removeEventListener('usd-selection-change', sync); clearInterval(timer); active.current = false; revision.current++; };
     }, []);
     const edit = async () => {
         if (!window.Swal) return;
         let statusTimer;
         let result;
+        let dialogPopup;
         editing.current = true;
         try {
             result = await window.Swal.fire({
             title: 'انتخاب نرخ دلار', input: 'text', inputLabel: 'قیمت دستی به تومان',
             html: USD_SOURCE_DIALOG_HTML,
             didOpen: popup => {
+                dialogPopup = popup;
+                if (sharedUsdSelection && sharedUsdSelection.kind === 'site') popup._selectedUsdSource = { ...sharedUsdSelection };
+                const input = popup.querySelector('.swal2-input');
+                if (input) input.addEventListener('input', () => { popup._selectedUsdSource = null; });
                 loadUsdDialogStatus(popup);
                 statusTimer = setInterval(() => loadUsdDialogStatus(popup), 1000);
             },
@@ -239,14 +307,12 @@ const useManualUsd = (onManual) => {
         const number = Number(String(result.value).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
             .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,،\s]/g, ''));
         if (!Number.isFinite(number) || number <= 0 || number > 1000000000) return;
-        manualRef.current = number;
-        revision.current++;
-        setManual(number);
-        onManual(number);
+        const chosen = dialogPopup && dialogPopup._selectedUsdSource;
+        setSharedUsdSelection(chosen && chosen.price === number ? chosen : { kind: 'manual', price: number });
     };
     const offer = async (price, accept) => {
-        if (!manualRef.current || offered.current || editing.current || !window.Swal) return;
-        offered.current = true;
+        if (!manualRef.current || !sharedUsdSelection || sharedUsdSelection.kind !== 'manual' || offeredManualSelection === sharedUsdSelection || editing.current || !window.Swal) return;
+        offeredManualSelection = sharedUsdSelection;
         const currentRevision = revision.current;
         const result = await window.Swal.fire({
             title: 'قیمت آنلاین دلار',
@@ -255,13 +321,12 @@ const useManualUsd = (onManual) => {
             showCancelButton: true, confirmButtonText: 'بله', cancelButtonText: 'نه'
         });
         if (active.current && result.isConfirmed && revision.current === currentRevision) {
-            manualRef.current = null;
-            revision.current++;
-            setManual(null);
+            const last = readLastUsdInfo();
+            setSharedUsdSelection({ kind: 'site', source: 'tgju', price: Number(price), fetchedAt: last ? Number(last.updatedAt) || 0 : 0, sourceTime: '', status: 'online' });
             accept();
         }
     };
-    return { manual, manualRef, edit, offer };
+    return { manual, manualRef, selection, edit, offer };
 };
 window.useManualUsd = useManualUsd;
 
@@ -273,7 +338,7 @@ window.useManualUsd = useManualUsd;
 // @param loading آیا درخواست در جریان است؟
 // @param updatedAt زمان آخرین به‌روزرسانی موفق (epoch)
 // ----------------------------------------------------------------------------------------------------
-const UsdRateLine = ({ price, status, loading, updatedAt, className, onEdit, manual, errorCode }) => {
+const UsdRateLine = ({ price, status, loading, updatedAt, className, onEdit, manual, selection, errorCode }) => {
     const hasPrice = Number(price) > 0;
     const shownPrice = hasPrice ? Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(USD_PLACEHOLDER_PRICE);
     const updatedLabel = formatUsdUpdatedAt(updatedAt);
@@ -284,12 +349,14 @@ const UsdRateLine = ({ price, status, loading, updatedAt, className, onEdit, man
                   title="برای ورود دستی نرخ دلار کلیک کنید">
                 {shownPrice} T
             </button>
-            {manual && <span className="text-amber-400">دستی</span>}
+            {selection && selection.kind === 'manual' && <span className="text-amber-400">دستی</span>}
+            {selection && selection.kind === 'site' && <span className="text-[10px] text-gray-400">{selection.status === 'online' ? 'برگرفته از سایت' : 'ذخیره‌شده از سایت'} {USD_SOURCE_NAMES[selection.source]}{selection.fetchedAt > 0 ? ` — زمان دریافت: ${new Date(selection.fetchedAt * 1000).toLocaleString('fa-IR')}` : ''}</span>}
+            {!selection && hasPrice && (Number(price) !== USD_PLACEHOLDER_PRICE || Number(updatedAt) > 0) && <span className="text-[10px] text-gray-400">{status === 'online' ? 'برگرفته از سایت TGJU' : 'ذخیره‌شده از سایت TGJU'}</span>}
             {!manual && (!hasPrice || (Number(price) === USD_PLACEHOLDER_PRICE && status !== 'online')) && <span className="text-red-400">نرخ واقعی دریافت نشده</span>}
-            {!manual && <UsdRateBadge status={status} loading={loading} />}
-            {updatedLabel && !manual && (
+            {(!selection || selection.kind === 'site') && <UsdRateBadge status={selection ? selection.status : status} loading={selection ? false : loading} />}
+            {updatedLabel && !selection && (
                 <span className="text-[10px] text-gray-500 font-bold mr-1" title="زمان آخرین به‌روزرسانی موفق نرخ">
-                    آخرین به‌روزرسانی: {updatedLabel}
+                    آخرین به‌روزرسانی: {new Date(Number(updatedAt) * 1000).toLocaleString('fa-IR')}
                 </span>
             )}
         </span>

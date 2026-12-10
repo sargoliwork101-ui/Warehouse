@@ -237,7 +237,7 @@ window.useInventoryLogic = () => {
     };
 
     // قیمت نمایشی: اگر پاسخ سرور آمده باشد از آن، وگرنه از حافظهٔ مرورگر
-    const usdPrice = manualUsd.manual || (stats ? (stats.live_usd_price || 0) : ((lastUsd && lastUsd.price) || 0));
+    const usdPrice = (manualUsd.selection && manualUsd.selection.price) || (stats ? (stats.live_usd_price || 0) : ((lastUsd && lastUsd.price) || 0));
     const usdDate = (stats && stats.usd_date) || (lastUsd && lastUsd.date) || '';
     const usdUpdatedAt = (stats && Number(stats.usd_updated_at)) || (lastUsd && lastUsd.updatedAt) || 0;
     const usdStatus = (window.resolveUsdStatus

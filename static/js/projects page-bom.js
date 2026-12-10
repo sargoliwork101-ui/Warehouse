@@ -53,7 +53,7 @@ window.renderProjectsBOM = (logic) => {
     } = logic;
 
     return (
-        <div className={`flex-1 p-8 pb-20 overflow-y-auto custom-scroll text-right ${!manualUsd.manual && usdDisplay.status === 'offline' ? 'usd-warning-background' : ''}`} dir="rtl">
+        <div className={`flex-1 p-8 pb-20 overflow-y-auto custom-scroll text-right ${(!manualUsd.selection || manualUsd.selection.kind === 'site') && (manualUsd.selection ? manualUsd.selection.status : usdDisplay.status) === 'offline' ? 'usd-warning-background' : ''}`} dir="rtl">
             {/* نوار ابزار بالای صفحه جزئیات */}
             <div className="flex items-center justify-between mb-8 pb-6 border-b border-white/5">
                 <div className="flex items-center gap-4">
@@ -64,7 +64,7 @@ window.renderProjectsBOM = (logic) => {
                         <p className="text-[11px] text-gray-400 mt-1 font-medium">
                             نرخ دلار:{' '}
                             <UsdRateLine price={usdDisplay.price} status={usdDisplay.status}
-                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} errorCode={usdDisplay.errorCode} onEdit={manualUsd.edit} manual={manualUsd.manual} />
+                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} errorCode={usdDisplay.errorCode} onEdit={manualUsd.edit} manual={manualUsd.manual} selection={manualUsd.selection} />
                         </p>
                     </div>
                 </div>

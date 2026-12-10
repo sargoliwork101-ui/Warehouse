@@ -29,8 +29,9 @@ window.useProjectsLogic = (user, serverStatus) => {
     const [projects, setProjects] = useState([]); 
     const [searchTerm, setSearchTerm] = useState(""); 
     const [loading, setLoading] = useState(true); 
-    const [liveUsdRate, setLiveUsdRate] = useState(100);
+    const [baseLiveUsdRate, setLiveUsdRate] = useState(100);
     const manualUsd = window.useManualUsd(price => setLiveUsdRate(price));
+    const liveUsdRate = manualUsd.selection ? manualUsd.selection.price : baseLiveUsdRate;
     // وضعیت نرخ دلار برای نشان کنار قیمت (تیک سبز / دایرهٔ گردان / ضربدر قرمز)
     const [usdStatus, setUsdStatus] = useState('init');
     const [usdErrorCode, setUsdErrorCode] = useState('');
