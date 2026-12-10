@@ -35,7 +35,8 @@ class FakeResponse:
 @unittest.skipIf(not DEPS_OK, "requests/beautifulsoup نصب نیست")
 class UsdPriceTest(unittest.TestCase):
     def setUp(self):
-        services.USD_CACHE.update({"price": 0, "date_str": "", "status": "init"})
+        services.USD_CACHE.update({"price": 0, "date_str": "", "status": "init",
+                                   "next_try": 0.0, "db_loaded": False})
         self.db = FakeConnection()
         create_schema(self.db)
         services.get_db_connection = lambda: self.db
@@ -66,6 +67,28 @@ class UsdPriceTest(unittest.TestCase):
             price = services.fetch_daily_usd_price()
         self.assertEqual(price, 90_000, "بدون اینترنت باید آخرین قیمت ذخیره‌شده برگردد")
         self.assertEqual(services.USD_CACHE["status"], "offline_db")
+
+    def test_failed_fetch_is_cached_and_not_retried(self):
+        """بعد از یک شکست، درخواست‌های بعدی نباید دوباره تا ۳ ثانیه منتظر شبکه بمانند."""
+        with mock.patch.object(services.requests, "get", side_effect=OSError("offline")) as getter:
+            for _ in range(5):
+                services.fetch_daily_usd_price()
+        self.assertEqual(getter.call_count, 1,
+                         f"بعد از شکست باید فقط یک تلاش شبکه بشود، ولی {getter.call_count} بار شد")
+
+    def test_retry_happens_after_wait_window(self):
+        """بعد از گذشتن مهلت، باید دوباره تلاش کند (شکست برای همیشه کش نشود)."""
+        with mock.patch.object(services.requests, "get", side_effect=OSError("offline")) as getter:
+            services.fetch_daily_usd_price()
+            self.assertEqual(getter.call_count, 1)
+            services.USD_CACHE["next_try"] = 0  # مهلت تمام شد
+            services.fetch_daily_usd_price()
+        self.assertEqual(getter.call_count, 2, "بعد از پایان مهلت باید دوباره تلاش شود")
+
+    def test_success_clears_retry_window(self):
+        with mock.patch.object(services.requests, "get", return_value=FakeResponse()):
+            services.fetch_daily_usd_price()
+        self.assertEqual(services.USD_CACHE["next_try"], 0.0)
 
     def test_bad_page_returns_zero_without_crash(self):
         with mock.patch.object(services.requests, "get", return_value=FakeResponse("<html>no price</html>")):

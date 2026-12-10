@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.29 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.30 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -23,8 +23,16 @@ from database import get_db_connection
 USD_CACHE = {
     "price": 0,
     "date_str": "",
-    "status": "init"
+    "status": "init",
+    # زمان (epoch) که از آن به بعد تلاش تازهٔ شبکه مجاز است؛ بعد از هر شکست پر می‌شود
+    "next_try": 0.0,
+    # آیا قیمت ذخیره‌شده یک‌بار از دیتابیس خوانده شده است (جلوگیری از کوئری تکراری)
+    "db_loaded": False
 }
+
+# بعد از هر شکست در دریافت آنلاین، این تعداد ثانیه سراغ شبکه نمی‌رویم.
+# قبلاً هر درخواست دوباره تلاش می‌کرد و هر بار تا ۳ ثانیه (timeout) برنامه را معطل می‌کرد.
+USD_RETRY_SECONDS = 600
 
 # بررسی وجود کتابخانه‌های مورد نیاز برای اسکرپینگ قیمت از وب
 try:
@@ -33,6 +41,46 @@ try:
     SCRAPING_AVAILABLE = True
 except ImportError:
     SCRAPING_AVAILABLE = False
+
+
+# ------------------------------------------------------------------------------
+# [تگ: قیمت ذخیره‌شده در دیتابیس]
+# اگر دریافت آنلاین ممکن نبود، آخرین قیمت موفق از app_config خوانده می‌شود.
+# این خواندن فقط یک‌بار انجام می‌شود تا هر درخواست یک کوئری اضافه نزند.
+# ------------------------------------------------------------------------------
+def _use_saved_usd_price():
+    """برگرداندن آخرین قیمت ذخیره‌شده؛ فقط یک‌بار از دیتابیس خوانده می‌شود"""
+    if USD_CACHE.get("db_loaded"):
+        return USD_CACHE["price"]
+
+    USD_CACHE["db_loaded"] = True
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT `value` FROM app_config WHERE `key` = %s", ('last_usd_info',))
+        row = cursor.fetchone()
+        if row:
+            saved_info = json.loads(row['value'])
+            USD_CACHE["price"] = saved_info.get("price", 0)
+            USD_CACHE["date_str"] = saved_info.get("date_str", "")
+            USD_CACHE["status"] = "offline_db"
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print(f"[WARNING] USD saved price error: {e}")
+    return USD_CACHE["price"]
+
+
+# ------------------------------------------------------------------------------
+# [تگ: ثبت شکست دریافت آنلاین]
+# بعد از شکست، تا USD_RETRY_SECONDS ثانیه دیگر تلاش نمی‌کنیم تا برنامه معطل نشود.
+# ------------------------------------------------------------------------------
+def _mark_usd_failure(reason: str = ""):
+    USD_CACHE["next_try"] = time.time() + USD_RETRY_SECONDS
+    USD_CACHE["status"] = "offline"
+    if reason:
+        print(f"[WARNING] USD Scraper Error: {reason}")
+
 
 # ------------------------------------------------------------------------------
 # [تگ: دریافت قیمت دلار]
@@ -47,6 +95,11 @@ def fetch_daily_usd_price():
     # اگر قیمت امروز قبلاً دریافت شده و معتبر است، از حافظه موقت (کش) استفاده کن
     if USD_CACHE["date_str"] == today_str and USD_CACHE["price"] > 0:
         return USD_CACHE["price"]
+
+    # اگر همین چند لحظه پیش شکست خورده‌ایم، سراغ شبکه نرو
+    # (قبلاً هر درخواست دوباره تا ۳ ثانیه منتظر شبکه می‌ماند و برنامه کند می‌شد)
+    if time.time() < USD_CACHE.get("next_try", 0):
+        return _use_saved_usd_price()
         
     if SCRAPING_AVAILABLE:
         try:
@@ -80,6 +133,8 @@ def fetch_daily_usd_price():
                     USD_CACHE["price"] = price
                     USD_CACHE["date_str"] = today_str
                     USD_CACHE["status"] = "online"
+                    USD_CACHE["next_try"] = 0.0
+                    USD_CACHE["db_loaded"] = True
                     
                     # ذخیره آخرین قیمت موفق در تنظیمات دیتابیس (اصلاح شده برای MySQL)
                     try:
@@ -91,27 +146,16 @@ def fetch_daily_usd_price():
                         conn.commit()
                         cursor.close()
                         conn.close()
-                    except: pass
+                    except Exception as save_error:
+                        print(f"[WARNING] USD save error: {save_error}")
                     return price
-        except Exception as e: 
-            print(f"[WARNING] USD Scraper Error: {e}")
+            _mark_usd_failure("پاسخ سایت نامعتبر بود")
+        except Exception as e:
+            _mark_usd_failure(str(e))
             
-    # در صورت شکست در دریافت آنلاین، تلاش برای خواندن آخرین قیمت ذخیره شده در دیتابیس
-    if USD_CACHE["price"] == 0:
-        try:
-            conn = get_db_connection()
-            cursor = conn.cursor(dictionary=True)
-            cursor.execute("SELECT `value` FROM app_config WHERE `key` = %s", ('last_usd_info',))
-            row = cursor.fetchone()
-            if row:
-                saved_info = json.loads(row['value'])
-                USD_CACHE["price"] = saved_info.get("price", 0)
-                USD_CACHE["date_str"] = saved_info.get("date_str", "")
-                USD_CACHE["status"] = "offline_db"
-            cursor.close()
-            conn.close()
-        except: pass
-    return USD_CACHE["price"]
+    # در صورت شکست در دریافت آنلاین، آخرین قیمت ذخیره‌شده برگردانده می‌شود
+    return _use_saved_usd_price()
+
 
 # ------------------------------------------------------------------------------
 # [تگ: سرویس نظارتی واتچ‌داگ]
