@@ -142,6 +142,20 @@ class UiPagesTest(unittest.TestCase):
         finally:
             server.stop()
 
+    def test_withdraw_quantity_rejects_invalid_and_excess_input(self):
+        report = self._report("ui_withdraw_qty.js")
+        self.assertTrue(report['hasInput'])
+        values = report['values']
+        self.assertEqual(values['valid'], '10')
+        for key in ('negative', 'decimal', 'paste', 'letters', 'excess', 'zero'):
+            self.assertEqual(values[key], '10', f"{key}: {values}")
+        self.assertEqual(values['empty'], '')
+        self.assertEqual(values['persian'], '12')
+        self.assertEqual(values['max'], '100')
+        self.assertEqual(values['plusAtMax'], '100')
+        self.assertTrue(report['emptyMessage'])
+        self.assertEqual(report['calls'], 0)
+
     def test_every_page_renders_without_errors(self):
         report = self._report("ui_pages_check.js")
         self.assertNotIn("fatal", report, f"خطای مهلک: {report.get('fatal')}")

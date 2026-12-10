@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.45
+// نسخه: 0.46
 // فایل: Withdraw Page.js
 // تهیه کننده: ------
 //
@@ -183,16 +183,24 @@ const WithdrawPage = ({ user, serverStatus }) => {
     // ------------------------------------------------------------------------------------------------
     // [تگ: تغییر دستی تعداد]
     // تغییر تعداد با تایپ مستقیم عدد در اینپوت سبد.
-    // شامل منطق پاکسازی ورودی (فقط اعداد) و بررسی سقف موجودی.
+    // فقط عدد صحیح مثبت یا کادر خالیِ موقت و در محدوده موجودی پذیرفته می‌شود.
     // ------------------------------------------------------------------------------------------------
     const handleManualQtyChange = (id, value) => {
         if (submitting.current) return;
         const part = partsList.find(p => p.id === id);
         if (!part) return;
 
-        // تغییر جدید: حذف هر کاراکتری جز اعداد 0 تا 9 برای جلوگیری از خطا
-        const cleanValue = value.replace(/[^0-9]/g, '');
-        const newQty = cleanValue === '' ? 0 : parseInt(cleanValue);
+        const normalized = value.replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+            .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+        if (normalized !== '' && !/^[0-9]+$/.test(normalized)) {
+            notify.show('تعداد نامعتبر', 'فقط عدد صحیح مثبت وارد کنید.', 'info');
+            return;
+        }
+        const newQty = normalized === '' ? 0 : Number(normalized);
+        if (normalized !== '' && (!Number.isSafeInteger(newQty) || newQty <= 0)) {
+            notify.show('تعداد نامعتبر', 'فقط عدد صحیح مثبت وارد کنید.', 'info');
+            return;
+        }
 
         if (newQty > part.quantity) {
             notify.show('موجودی محدود', `تعداد وارد شده بیشتر از موجودی انبار (${part.quantity}) است.`, 'info');
