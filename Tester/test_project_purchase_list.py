@@ -36,6 +36,7 @@ class ProjectPurchaseListTest(FlowBase):
         self.assertTrue(report['available'])
         self.assertTrue(report['validation'])
         self.assertTrue(report['blocked'])
+        self.assertTrue(report['zero'])
         self.assertTrue(report['escaped'])
         self.assertTrue(report['math'])
         self.assertTrue(report['final'])

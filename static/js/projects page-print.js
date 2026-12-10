@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.48
+// نسخه: 0.49
 // فایل: projects page-print.js
 // تهیه کننده: ------
 //
@@ -145,7 +145,7 @@ window.buildShortagePrintHtml = ({ items, projectName, count, checkedAt, finalQu
         const final = raw != null && /^\d+$/.test(String(raw)) && Number(raw) <= 2147483647 ? String(raw) : '';
         return `<tr><td>${index + 1}</td><td>${escape(item.part_code)}</td><td>${escape(item.val)}</td><td>${escape(specs)}</td>
           <td>${escape(item.vendor_name)}</td><td>${escape(item.location)}</td><td>${escape(item.required)}</td><td>${escape(item.in_stock)}</td>
-          <td>${escape(item.missing)}</td><td>${escape(suggested)}</td><td>${escape(final)}</td></tr>`;
+          <td>${escape(item.missing)}</td><td>${escape(suggested)}</td><td>${final === '' ? '' : escape(final)}</td></tr>`;
     }).join('');
     return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>لیست خرید کسری پروژه</title>
       <style>@page { size: A4 landscape; margin: 10mm; } body { font-family: Tahoma, sans-serif; color:#111; font-size:10px; }

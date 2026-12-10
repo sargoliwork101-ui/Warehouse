@@ -175,6 +175,9 @@ class UiPagesTest(unittest.TestCase):
             for key in ('foundCard', 'foundCount', 'showShortage', 'hasMissing', 'closed', 'mismatched', 'foundBomQty', 'resetFinal'):
                 self.assertTrue(report[key], f"{key}: {report}")
             self.assertFalse(report['hasForce'])
+            self.assertEqual(report['countAppearance'], 'textfield')
+            self.assertEqual(report['afterPlus'], '2')
+            self.assertEqual(report['afterMinus'], '1')
             self.assertEqual(report['suggested'], '22')
             self.assertEqual(report['acceptedFinal'], '27')
             self.assertEqual(report['invalidFinal'], '27')
