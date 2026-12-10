@@ -413,6 +413,12 @@ def register_parts_routes(app, server_state):
     # آمار انبار: محاسبه ارزش سرمایه، قیمت زنده دلار و لیست کسری‌ها
     # ------------------------------------------------------------------------------
 
+    @app.route('/api/usd/quotes', methods=['GET'])
+    def get_usd_quotes():
+        # شروع غیرمسدودکننده و مستقل؛ به درخواست‌کننده فقط وضعیت لحظه‌ای برمی‌گردد.
+        services.PUBLIC_USD_QUOTES.start_if_due()
+        return jsonify(services.PUBLIC_USD_QUOTES.snapshot())
+
     @app.route('/api/usd/status', methods=['GET'])
     def get_usd_status():
         # فقط تصویری از آخرین وضعیت؛ بدون اتصال به اینترنت یا اجرای آمار انبار.

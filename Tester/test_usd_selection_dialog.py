@@ -8,11 +8,12 @@ class UsdSelectionDialogTest(unittest.TestCase):
     def test_dialog_shows_sources_and_a_cached_quote_can_be_selected(self):
         js = (ROOT / 'static/js/usd status.js').read_text(encoding='utf-8')
         self.assertIn('انتخاب نرخ دلار', js)
-        self.assertIn('دریافت وضعیت نرخ‌ها', js)
-        self.assertIn('/usd/status', js)
-        self.assertIn('بن‌بست', js)
+        self.assertIn('در حال بررسی', js)
+        self.assertIn('/usd/quotes', js)
+        self.assertIn('نرخ‌سنج', js)
         self.assertIn('الان‌چند', js)
-        self.assertIn('هنوز متصل نیست', js)
+        self.assertIn('در حال دریافت', js)
+        self.assertIn('ذخیره‌شده', js)
         self.assertIn('data-usd-site-choice', js)
 
     def test_themed_sources_list_is_styled(self):

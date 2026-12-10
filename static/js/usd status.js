@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.40
+// نسخه: 0.41
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -125,44 +125,45 @@ const USD_DIALOG_THEME = {
     validationMessage: 'usd-dialog-validation'
 };
 
-// فقط وضعیت و قیمت واقعاً موجود نمایش داده می‌شود؛ منبع متصل‌نشده قیمت ساختگی ندارد.
+// وضعیت منابع عمومی مستقل و زمان دریافت هرکدام؛ انتخاب با کاربر است.
 const USD_SOURCE_DIALOG_HTML = `<div class="usd-source-list" aria-label="وضعیت منابع نرخ دلار">
-    <div class="usd-source-row"><b>TGJU</b><span data-usd-source-status>دریافت وضعیت نرخ‌ها…</span>
+    <div class="usd-source-row" data-usd-source="tgju"><b>TGJU</b><span data-usd-source-status>در حال بررسی…</span>
         <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button></div>
-    <div class="usd-source-row"><b>بن‌بست</b><span>هنوز متصل نیست</span></div>
-    <div class="usd-source-row"><b>الان‌چند</b><span>هنوز متصل نیست</span></div>
-    <small>انتخاب قیمت سایت، عدد را در کادر وارد می‌کند؛ برای اعمال، ثبت را بزنید.</small>
+    <div class="usd-source-row" data-usd-source="alanchand"><b>الان‌چند</b><span data-usd-source-status>در حال بررسی…</span>
+        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button></div>
+    <div class="usd-source-row" data-usd-source="nerkhsanj"><b>نرخ‌سنج</b><span data-usd-source-status>در حال بررسی…</span>
+        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button></div>
+    <small>زمان دریافت توسط برنامه نمایش داده می‌شود؛ زمان خود سایت ممکن است قدیمی‌تر یا نامشخص باشد. برای اعمال، ثبت را بزنید.</small>
 </div>`;
 
 const loadUsdDialogStatus = async (popup) => {
-    const status = popup.querySelector('[data-usd-source-status]');
-    const choice = popup.querySelector('[data-usd-site-choice]');
-    if (!status || !choice) return;
     try {
-        const response = await window.fetchAPI('/usd/status');
+        const response = await window.fetchAPI('/usd/quotes');
         if (!popup.isConnected) return;
-        if (!response.ok || !response.data) {
-            status.textContent = 'دریافت وضعیت از سرور ناموفق بود';
-            return;
+        if (!response.ok || !response.data) throw new Error('unavailable');
+        for (const name of ['tgju', 'alanchand', 'nerkhsanj']) {
+            const row = popup.querySelector(`[data-usd-source="${name}"]`);
+            const status = row.querySelector('[data-usd-source-status]');
+            const choice = row.querySelector('[data-usd-site-choice]');
+            const data = response.data[name] || {};
+            const price = Number(data.price);
+            const hasPrice = Number.isFinite(price) && price > 0;
+            const state = data.status === 'fetching' ? 'در حال دریافت' :
+                (data.status === 'online' ? 'دریافت شد' : 'ارتباط یا دریافت ناموفق');
+            const when = Number(data.fetched_at) > 0 ? new Date(Number(data.fetched_at) * 1000).toLocaleString('fa-IR') : 'نامشخص';
+            const sourceTime = data.source_time || 'نامشخص';
+            status.textContent = hasPrice ? `${state}${data.status === 'online' ? '' : '، نرخ ذخیره‌شده در حافظه'}: ${price.toLocaleString('en-US')} تومان | زمان دریافت: ${when} | زمان سایت: ${sourceTime}` : `${state}؛ قیمت در دسترس نیست`;
+            choice.disabled = !hasPrice;
+            choice.onclick = hasPrice ? () => {
+                const input = popup.querySelector('.swal2-input');
+                if (input) { input.value = String(price); input.dispatchEvent(new Event('input', { bubbles: true })); }
+            } : null;
         }
-        const data = response.data;
-        const price = Number(data.live_usd_price);
-        const time = Number(data.usd_updated_at);
-        const when = time > 0 ? new Date(time * 1000).toLocaleString('fa-IR') :
-            (data.usd_date || 'زمان دریافت نامشخص');
-        const state = data.usd_status === 'online' ? 'آخرین نرخ دریافت‌شده' : 'نرخ ذخیره‌شده؛ آخرین وضعیت آنلاین ناموفق یا نامشخص';
-        if (!Number.isFinite(price) || price <= 0) {
-            status.textContent = 'قیمت معتبر دریافت نشده است';
-            return;
-        }
-        status.textContent = `${state}: ${price.toLocaleString('en-US')} تومان | ${when}`;
-        choice.disabled = false;
-        choice.onclick = () => {
-            const input = popup.querySelector('.swal2-input');
-            if (input) { input.value = String(price); input.dispatchEvent(new Event('input', { bubbles: true })); }
-        };
     } catch (error) {
-        if (popup.isConnected) status.textContent = 'دریافت وضعیت از سرور ناموفق بود';
+        if (popup.isConnected) {
+            popup.querySelectorAll('[data-usd-source-status]').forEach(status => { status.textContent = 'دریافت وضعیت از سرور ناموفق بود'; });
+            popup.querySelectorAll('[data-usd-site-choice]').forEach(choice => { choice.disabled = true; });
+        }
     }
 };
 
@@ -171,18 +172,27 @@ const useManualUsd = (onManual) => {
     const [manual, setManual] = React.useState(null);
     const manualRef = React.useRef(null);
     const offered = React.useRef(false);
+    const editing = React.useRef(false);
     const active = React.useRef(true);
     const revision = React.useRef(0);
-    React.useEffect(() => () => { active.current = false; revision.current++; }, []);
+    React.useEffect(() => {
+        const start = () => { if (window.fetchAPI) window.fetchAPI('/usd/quotes').catch(() => {}); };
+        start();
+        const timer = setInterval(start, 600000);
+        return () => { clearInterval(timer); active.current = false; revision.current++; };
+    }, []);
     const edit = async () => {
         if (!window.Swal) return;
         let statusTimer;
-        const result = await window.Swal.fire({
+        let result;
+        editing.current = true;
+        try {
+            result = await window.Swal.fire({
             title: 'انتخاب نرخ دلار', input: 'text', inputLabel: 'قیمت دستی به تومان',
             html: USD_SOURCE_DIALOG_HTML,
             didOpen: popup => {
                 loadUsdDialogStatus(popup);
-                statusTimer = setInterval(() => loadUsdDialogStatus(popup), 3000);
+                statusTimer = setInterval(() => loadUsdDialogStatus(popup), 1000);
             },
             willClose: () => clearInterval(statusTimer),
             customClass: USD_DIALOG_THEME,
@@ -195,7 +205,11 @@ const useManualUsd = (onManual) => {
                 if (!normalized || !Number.isFinite(number) || number <= 0 || number > 1000000000)
                     return 'یک عدد معتبر و مثبت وارد کنید';
             }
-        });
+            });
+        } finally {
+            editing.current = false;
+            clearInterval(statusTimer);
+        }
         if (!active.current || !result.isConfirmed) return;
         const number = Number(String(result.value).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
             .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,،\s]/g, ''));
@@ -206,7 +220,7 @@ const useManualUsd = (onManual) => {
         onManual(number);
     };
     const offer = async (price, accept) => {
-        if (!manualRef.current || offered.current || !window.Swal) return;
+        if (!manualRef.current || offered.current || editing.current || !window.Swal) return;
         offered.current = true;
         const currentRevision = revision.current;
         const result = await window.Swal.fire({

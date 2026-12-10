@@ -87,6 +87,13 @@ class UiPagesTest(unittest.TestCase):
         self.assertEqual(report['inputValue'], '100000')
         self.assertTrue(report['manualApplied'])
 
+    def test_select_other_source_as_manual_rate(self):
+        report = self._report("ui_usd_select_alanchand.js")
+        self.assertTrue(report['hasOtherNames'])
+        self.assertTrue(report['enabled'])
+        self.assertEqual(report['inputValue'], '110000')
+        self.assertTrue(report['manualApplied'])
+
     def test_every_page_renders_without_errors(self):
         report = self._report("ui_pages_check.js")
         self.assertNotIn("fatal", report, f"خطای مهلک: {report.get('fatal')}")

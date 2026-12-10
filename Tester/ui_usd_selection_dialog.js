@@ -60,7 +60,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const popup = d.querySelector('.swal2-popup');
   const status = popup?.querySelector('[data-usd-source-status]')?.textContent || '';
   const choice = popup?.querySelector('[data-usd-site-choice]');
-  const hasOtherNames = !!popup && popup.textContent.includes('بن‌بست') && popup.textContent.includes('الان‌چند');
+  const hasOtherNames = !!popup && popup.textContent.includes('نرخ‌سنج') && popup.textContent.includes('الان‌چند');
   const enabled = !!choice && !choice.disabled;
   if (choice) choice.click();
   const inputValue = popup?.querySelector('.swal2-input')?.value;

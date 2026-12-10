@@ -49,3 +49,17 @@ class FastInventoryTest(FlowBase):
         finally:
             services.USD_CACHE.clear()
             services.USD_CACHE.update(previous)
+
+    def test_multi_source_status_returns_independent_results(self):
+        fake = mock.Mock()
+        fake.snapshot.return_value = {
+            'tgju': {'status': 'online', 'price': 100000, 'fetched_at': 123, 'source_time': ''},
+            'alanchand': {'status': 'offline', 'price': None, 'fetched_at': 0, 'source_time': ''},
+            'nerkhsanj': {'status': 'fetching', 'price': None, 'fetched_at': 0, 'source_time': ''}}
+        with mock.patch.object(services, 'PUBLIC_USD_QUOTES', fake):
+            response = self.get('/api/usd/quotes')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()['tgju']['price'], 100000)
+        self.assertEqual(response.get_json()['alanchand']['status'], 'offline')
+        self.assertEqual(response.get_json()['nerkhsanj']['status'], 'fetching')
+        fake.start_if_due.assert_called_once()

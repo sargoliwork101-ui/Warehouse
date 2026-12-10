@@ -7,22 +7,18 @@ from database import get_db_connection
 
 
 def parse_tgju(html):
-    """Return a positive dollar rate in toman, or None if no usable rate exists."""
+    """Read only the explicitly identified TGJU live quote, converting rial to toman."""
     from bs4 import BeautifulSoup
 
-    match = re.search(r'price_dollar_rl.*?(\d{1,3}(?:,\d{3})+)', html, re.DOTALL | re.IGNORECASE)
-    if match:
-        raw = match.group(1)
-    else:
-        element = BeautifulSoup(html, 'html.parser').find('span', {'data-col': 'info.last_trade.prc'})
-        if not element:
-            return None
-        raw = element.get_text(strip=True)
-    try:
-        value = float(raw.replace(',', '')) / 10
-    except ValueError:
+    element = BeautifulSoup(html, 'html.parser').find('span', {'data-col': 'info.last_trade.prc'})
+    if not element:
         return None
-    return value if 0 < value <= 1_000_000_000 else None
+    raw = element.get_text(strip=True)
+    match = re.fullmatch(r'(?:price_dollar_rl:\s*)?([\d,٬]+(?:\.\d+)?)', raw, re.IGNORECASE)
+    if not match:
+        return None
+    value = _valid_quote(match.group(1))
+    return value / 10 if value is not None else None
 
 
 # ------------------------------------------------------------------------------
@@ -158,3 +154,142 @@ def fetch_daily_usd_price():
 
     # در صورت شکست در دریافت آنلاین، آخرین قیمت ذخیره‌شده برگردانده می‌شود
     return _use_saved_usd_price()
+
+# منابع عمومی مستقل؛ قیمت هر منبع تا انتخاب کاربر در محاسبات استفاده نمی‌شود.
+import math
+import threading
+
+
+def _valid_quote(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        value = float(str(value).translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')).replace(',', '').replace('٬', '').strip())
+    except (ValueError, TypeError):
+        return None
+    return value if math.isfinite(value) and 0 < value <= 1_000_000_000 else None
+
+
+def parse_alanchand(html):
+    """Read the Tehran cash USD sell column from the site's English IRR table."""
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(html, 'html.parser')
+    if not re.search(r'\bIRR\b', soup.get_text(' ', strip=True)):
+        return None
+    for table in soup.find_all('table'):
+        headers = [th.get_text(' ', strip=True).lower() for th in table.find_all('th')]
+        if len(headers) < 3 or headers[1:3] != ['sell', 'buy']:
+            continue
+        for row in table.find_all('tr'):
+            cells = row.find_all('td', recursive=False)
+            if len(cells) < 3:
+                continue
+            link = cells[0].find('a', href=re.compile(r'^/en/currencies-price/usd/?$'))
+            if not link:
+                continue
+            rial = _valid_quote(cells[1].get_text(' ', strip=True))
+            return rial / 10 if rial is not None else None
+    return None
+
+
+def parse_nerkhsanj(payload):
+    """Nerkhsanj publishes its rates in toman, with Jalali source date and time."""
+    if not isinstance(payload, dict) or not isinstance(payload.get('rates'), dict):
+        return None
+    rate = _valid_quote(payload['rates'].get('dollar'))
+    if rate is None:
+        return None
+    date, clock = str(payload.get('date') or ''), str(payload.get('time') or '')
+    if not re.fullmatch(r'\d{4}/\d{2}/\d{2}', date):
+        date = ''
+    if not re.fullmatch(r'\d{2}:\d{2}', clock):
+        clock = ''
+    return rate, ' '.join(part for part in (date, clock) if part)
+
+
+def fetch_public_quote(source):
+    """Get one public source without credentials; never return an unparsed quote."""
+    if not SCRAPING_AVAILABLE:
+        raise RuntimeError('dependencies')
+    endpoints = {
+        'tgju': 'https://www.tgju.org/profile/price_dollar_rl',
+        'alanchand': 'https://alanchand.com/en/currencies-price',
+        'nerkhsanj': 'https://nerkh.jahankhahan.shop/data/live.json',
+    }
+    url = endpoints[source]
+    response = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=(3, 5), allow_redirects=False)
+    if response.status_code != 200:
+        raise ValueError('http')
+    if source == 'nerkhsanj':
+        quote = parse_nerkhsanj(response.json())
+    elif source == 'alanchand':
+        quote = (parse_alanchand(response.text), '')
+    else:
+        quote = (parse_tgju(response.text), '')
+    if not quote or _valid_quote(quote[0]) is None:
+        raise ValueError('parse')
+    return quote
+
+
+class SourceQuoteManager:
+    """Isolated background requests, with a shared non-blocking deadline and backoff."""
+    def __init__(self, names, fetch, retry_seconds=600, deadline_seconds=9):
+        self.names = tuple(names)
+        self.fetch = fetch
+        self.retry_seconds = retry_seconds
+        self.deadline_seconds = deadline_seconds
+        self.lock = threading.Lock()
+        self.items = {name: {'status': 'init', 'price': None, 'fetched_at': 0,
+                             'source_time': '', 'started': 0, 'next_try': 0,
+                             'generation': 0, 'running': False} for name in names}
+
+    def start_if_due(self):
+        started = []
+        now = time.monotonic()
+        with self.lock:
+            for name, item in self.items.items():
+                if item['running'] or now < item['next_try']:
+                    continue
+                item.update(status='fetching', started=now, next_try=now + self.deadline_seconds + self.retry_seconds,
+                            generation=item['generation'] + 1, running=True)
+                started.append((name, item['generation']))
+        for name, generation in started:
+            threading.Thread(target=self._worker, args=(name, generation), daemon=True).start()
+        return bool(started)
+
+    def _worker(self, name, generation):
+        try:
+            rate, source_time = self.fetch(name)
+            rate = _valid_quote(rate)
+            if rate is None:
+                raise ValueError('invalid rate')
+            source_time = str(source_time or '')[:80]
+            result = (rate, source_time)
+        except Exception:
+            result = None
+        with self.lock:
+            item = self.items[name]
+            if item['generation'] != generation:
+                return
+            item['running'] = False
+            if item['status'] == 'fetching':
+                item['next_try'] = time.monotonic() + self.retry_seconds
+            if time.monotonic() - item['started'] >= self.deadline_seconds:
+                item['status'] = 'offline'
+            elif result is None:
+                item['status'] = 'offline'
+            else:
+                item.update(status='online', price=result[0], source_time=result[1], fetched_at=time.time())
+
+    def snapshot(self):
+        with self.lock:
+            now = time.monotonic()
+            for item in self.items.values():
+                if item['status'] == 'fetching' and now - item['started'] >= self.deadline_seconds:
+                    item['status'] = 'offline'
+                    item['next_try'] = now + self.retry_seconds
+            return {name: {key: item[key] for key in ('status', 'price', 'fetched_at', 'source_time')}
+                    for name, item in self.items.items()}
+
+
+PUBLIC_USD_QUOTES = SourceQuoteManager(('tgju', 'alanchand', 'nerkhsanj'), fetch_public_quote)

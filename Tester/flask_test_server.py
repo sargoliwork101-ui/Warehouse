@@ -62,6 +62,17 @@ class TestServer:
         services.USD_CACHE.update({"price": 0, "date_str": "", "status": "init", "next_try": 0, "db_loaded": False, "updated_at": 0})
         services.get_db_connection = lambda: self.db
         self._real_price = services.fetch_daily_usd_price
+        self._real_quote_manager = services.PUBLIC_USD_QUOTES
+        class FakeQuoteManager:
+            def start_if_due(self):
+                return False
+            def snapshot(self):
+                return {
+                    'tgju': {'status': 'online' if usd_price else 'offline', 'price': usd_price or None,
+                             'fetched_at': time.time() if usd_price else 0, 'source_time': ''},
+                    'alanchand': {'status': 'online' if usd_price else 'offline', 'price': 110000 if usd_price else None, 'fetched_at': time.time() if usd_price else 0, 'source_time': ''},
+                    'nerkhsanj': {'status': 'online' if usd_price else 'offline', 'price': 120000 if usd_price else None, 'fetched_at': time.time() if usd_price else 0, 'source_time': '1405/09/12 10:25'}}
+        services.PUBLIC_USD_QUOTES = FakeQuoteManager()
         database.get_db_connection = lambda: self.db
 
         def fake_usd_price():
@@ -100,4 +111,5 @@ class TestServer:
         services.USD_CACHE.clear()
         services.USD_CACHE.update(self._real_usd_cache)
         services.fetch_daily_usd_price = self._real_price
+        services.PUBLIC_USD_QUOTES = self._real_quote_manager
         self.db.close()
