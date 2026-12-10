@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.57
+# نسخه: 0.58
 # فایل: routes_admin.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -24,7 +24,7 @@ def _lock_users_for_admin_change(conn, cursor):
     # همه تغییرات کاربران را به ترتیب ثابت قفل می‌کنیم تا دو درخواست هم‌زمان
     # نتوانند هرکدام با دیدن مدیر دیگر، آخرین مدیر را حذف یا تنزل دهند.
     conn.start_transaction()
-    cursor.execute("SELECT id, username, role FROM users ORDER BY id FOR UPDATE")
+    cursor.execute("SELECT id, username, role, permissions FROM users ORDER BY id FOR UPDATE")
     return cursor.fetchall()
 
 
@@ -69,6 +69,12 @@ def register_admin_routes(app, server_state):
                     if target and target[2] == 'admin' and role != 'admin' and sum(u[2] == 'admin' for u in users) <= 1:
                         conn.rollback()
                         return jsonify({"error": "نقش آخرین مدیر قابل تغییر نیست؛ ابتدا مدیر دیگری تعیین کنید."}), 403
+                    if target and target[1] == 'admin':
+                        if username != 'admin':
+                            conn.rollback()
+                            return jsonify({"error": "نام کاربری ادمین اصلی قابل تغییر نیست."}), 403
+                        # مجوزهای ادمین اصلی حتی با درخواست مستقیم هم تغییر نمی‌کنند.
+                        perms_json = target[3]
                     if password and password.strip():
                         cursor.execute("UPDATE users SET username=%s, password=%s, role=%s, full_name=%s, mobile=%s, permissions=%s WHERE id=%s", 
                                     (username, hash_password(password), role, full_name, mobile, perms_json, user_id))

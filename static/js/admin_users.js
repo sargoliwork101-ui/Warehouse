@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.57
+// نسخه: 0.58
 // فایل: admin_users.js
 // تهیه کننده: ------
 //
@@ -40,6 +40,8 @@ const UsersPage = ({ serverStatus }) => {
     const [newUser, setNewUser] = useState({ 
         id: null, username: '', password: '', role: 'operator', full_name: '', mobile: '', permissions: defaultPerms 
     });
+
+    const isMainAdmin = !!newUser.id && users.some(u => u.id === newUser.id && u.username === 'admin');
 
     // هوک‌های اعلان و دیالوگ
     const notify = useNotify();
@@ -198,7 +200,7 @@ const UsersPage = ({ serverStatus }) => {
                                 </div>
                                 <div className="space-y-6">
                                     <div className="grid grid-cols-2 gap-4">
-                                        <NexusInput label="نام کاربری *" value={newUser.username} onChange={e=>setNewUser({...newUser, username: e.target.value})} dir="ltr" disabled={!serverStatus} className="text-center font-bold tracking-wide text-nexus-accent" />
+                                        <NexusInput label="نام کاربری *" value={newUser.username} onChange={e=>setNewUser({...newUser, username: e.target.value})} dir="ltr" disabled={!serverStatus || isMainAdmin} className="text-center font-bold tracking-wide text-nexus-accent" />
                                         <NexusInput label={newUser.id ? "تغییر رمز" : "رمز عبور *"} type="password" value={newUser.password} onChange={e=>setNewUser({...newUser, password: e.target.value})} dir="ltr" disabled={!serverStatus} className="text-center font-mono" />
                                     </div>
                                     <div className="space-y-4">
@@ -209,6 +211,7 @@ const UsersPage = ({ serverStatus }) => {
                                     {/* بخش چک‌باکس‌های دسترسی */}
                                     <div className="bg-white/5 rounded-3xl p-5 border border-white/5">
                                         <h4 className="text-xs font-bold text-nexus-accent mb-4 flex items-center gap-2 uppercase tracking-wider"><i data-lucide="shield-check" className="w-4 h-4"></i> سطوح دسترسی</h4>
+                                        {isMainAdmin && <p className="text-xs text-gray-400 mb-4">دسترسی‌های ادمین اصلی قابل تغییر نیست.</p>}
                                         <div className="space-y-5">
                                             {/* دسترسی‌های عمومی */}
                                             <div className="grid grid-cols-2 gap-2">
@@ -217,7 +220,7 @@ const UsersPage = ({ serverStatus }) => {
                                                     return (
                                                         <label key={p.k} className={`cursor-pointer group flex items-center gap-3 p-3 rounded-2xl transition-all border ${active ? 'bg-nexus-primary/20 border-nexus-primary/50' : 'bg-black/20 border-white/5 hover:bg-white/5'}`}>
                                                             <div className={`w-6 h-6 rounded-lg flex items-center justify-center border transition-colors ${active ? 'bg-nexus-primary border-transparent text-white' : 'border-gray-600/50 text-transparent'}`}><i data-lucide="check" className="w-3.5 h-3.5 stroke-[4]"></i></div>
-                                                            <input type="checkbox" className="hidden" checked={active} onChange={() => togglePermission(p.k)} />
+                                                            <input type="checkbox" className="hidden" checked={active} disabled={isMainAdmin} onChange={() => togglePermission(p.k)} />
                                                             <span className={`text-xs font-bold ${active ? 'text-white' : 'text-gray-500'}`}>{p.l}</span>
                                                         </label>
                                                     )
@@ -232,7 +235,7 @@ const UsersPage = ({ serverStatus }) => {
                                                         return (
                                                             <label key={p.k} className={`cursor-pointer group flex items-center gap-3 p-3 rounded-2xl transition-all border ${active ? 'bg-red-500/10 border-red-500/40' : 'bg-red-500/5 border-transparent hover:bg-red-500/10'}`}>
                                                                 <div className={`w-6 h-6 rounded-lg flex items-center justify-center border transition-colors ${active ? 'bg-red-500 border-transparent text-white' : 'border-red-900/30 text-transparent'}`}><i data-lucide="check" className="w-3.5 h-3.5 stroke-[4]"></i></div>
-                                                                <input type="checkbox" className="hidden" checked={active} onChange={() => togglePermission(p.k)} />
+                                                                <input type="checkbox" className="hidden" checked={active} disabled={isMainAdmin} onChange={() => togglePermission(p.k)} />
                                                                 <span className={`text-xs font-bold ${active ? 'text-red-100' : 'text-red-400/60'}`}>{p.l}</span>
                                                             </label>
                                                         )

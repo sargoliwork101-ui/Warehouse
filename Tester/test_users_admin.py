@@ -164,6 +164,29 @@ class UsersTest(unittest.TestCase):
         self.assertEqual(len(locks), 2)
         self.assertTrue(all('ORDER BY id' in q for q in locks))
 
+    def test_main_admin_permissions_are_preserved_on_forged_update(self):
+        user = self.client.get("/api/users", headers=self.headers).get_json()[0]
+        old = self.db.raw.execute("SELECT permissions FROM users WHERE id=?", (user['id'],)).fetchone()[0]
+        response = self.post("/api/users/save", {"id": user['id'], "username": "admin", "role": "admin", "full_name": "نام تازه", "permissions": {"users": False}})
+        self.assertEqual(response.status_code, 200)
+        row = self.db.raw.execute("SELECT permissions, full_name FROM users WHERE id=?", (user['id'],)).fetchone()
+        self.assertEqual(json.loads(row[0]), json.loads(old))
+        self.assertEqual(row[1], 'نام تازه')
+
+    def test_main_admin_rename_is_rejected_to_prevent_bypassing_lock(self):
+        user = self.client.get("/api/users", headers=self.headers).get_json()[0]
+        response = self.post("/api/users/save", {"id": user['id'], "username": "renamed", "role": "admin", "permissions": {}})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.db.raw.execute("SELECT username FROM users WHERE id=?", (user['id'],)).fetchone()[0], 'admin')
+
+    def test_other_administrator_permissions_remain_editable(self):
+        self.post("/api/users/save", {"username": "manager", "password": "x", "role": "admin"})
+        user_id = self.db.raw.execute("SELECT id FROM users WHERE username='manager'").fetchone()[0]
+        response = self.post("/api/users/save", {"id": user_id, "username": "manager", "role": "admin", "permissions": {"entry": True}})
+        self.assertEqual(response.status_code, 200)
+        row = self.db.raw.execute("SELECT permissions FROM users WHERE id=?", (user_id,)).fetchone()
+        self.assertTrue(json.loads(row[0])['entry'])
+
     def test_delete_second_admin_is_allowed(self):
         self.post("/api/users/save", {"username": "manager", "password": "x", "role": "admin"})
         user_id = self.db.raw.execute("SELECT id FROM users WHERE username='manager'").fetchone()[0]

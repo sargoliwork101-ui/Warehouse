@@ -33,6 +33,10 @@ def main():
     print("\n" + "=" * 70)
     print(f"خلاصه: {summary['passed']} موفق | {summary['failures']} شکست | {summary['errors']} خطای اجرا | "
           f"{summary['skipped']} رد‌شده | {summary['expected']} شکست مورد انتظار | {summary['unexpected']} موفقیت غیرمنتظره")
+    if result.expectedFailures:
+        print("\nایرادهای معوق و سایر شکست‌های مورد انتظار (موفق نیستند):")
+        for test, _trace in result.expectedFailures:
+            print(f" - {test.id()}")
     if result.failures:
         print("\nایرادهای پیدا‌شده (قرمز):")
         for test, trace in result.failures:

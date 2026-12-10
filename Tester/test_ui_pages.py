@@ -51,6 +51,11 @@ class UiPagesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, f"اسکریپت {script} خطا داد: {result.stderr[-400:]}")
         return json.loads(result.stdout.strip().splitlines()[-1])
 
+    def test_main_admin_permissions_locked_in_ui_but_new_user_is_editable(self):
+        report = self._report("ui_admin_permissions.js")
+        self.assertTrue(report['main'])
+        self.assertTrue(report['normal'])
+
     def test_inventory_renders_while_dollar_request_is_delayed(self):
         report = self._report("ui_inventory_delayed.js")
         self.assertIn('ارزش کل انبار', report['early']['text'])
