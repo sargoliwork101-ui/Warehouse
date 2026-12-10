@@ -24,6 +24,7 @@ def translate(sql: str) -> str:
         r"ON CONFLICT DO UPDATE SET `\1` = excluded.`\2`",
         query,
     )
+    query = re.sub(r"\s+FOR\s+UPDATE\b", "", query, flags=re.IGNORECASE)
     query = query.replace("NOW()", "CURRENT_TIMESTAMP")
     query = query.replace("%s", "?")
 
@@ -109,6 +110,9 @@ class FakeConnection:
 
     def cursor(self, dictionary: bool = False, **_kwargs):
         return FakeCursor(self, dictionary)
+
+    def start_transaction(self):
+        self.raw.execute("BEGIN")
 
     def commit(self):
         self.raw.commit()

@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.29
+# نسخه: 0.45
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -269,29 +269,48 @@ def register_parts_routes(app, server_state):
             # دریافت توضیحات دستی کاربر
             user_note = data.get('description', '') or data.get('edit_reason', '')
 
-            if not items: return jsonify({"error": "قطعه‌ای انتخاب نشده است"}), 400
+            if not isinstance(items, list) or not items:
+                return jsonify({"error": "قطعه‌ای انتخاب نشده است"}), 400
+            totals = {}
+            for item in items:
+                if not isinstance(item, dict):
+                    return jsonify({"error": "اطلاعات قطعه نامعتبر است"}), 400
+                part_id, qty = item.get('id'), item.get('qty')
+                if (type(part_id) is not int or part_id <= 0 or type(qty) is not int
+                        or qty <= 0 or qty > 2147483647):
+                    return jsonify({"error": "شناسه و تعداد قطعه باید عدد صحیح و مثبت باشند"}), 400
+                totals[part_id] = totals.get(part_id, 0) + qty
+                if totals[part_id] > 2147483647:
+                    return jsonify({"error": "مجموع تعداد قطعه بیش از حد مجاز است"}), 400
 
-            # دریافت تاریخ شمسی و زمان دقیق همان لحظه
             persian_date = get_current_jalali_date()
             current_timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
-                # گام ۱: چک کردن موجودی
-                for item in items:
-                    cursor.execute("SELECT quantity, val FROM parts WHERE id = %s", (item['id'],))
-                    row = cursor.fetchone()
-                    if not row: return jsonify({"error": f"قطعه {item['id']} یافت نشد"}), 404
-                    if row['quantity'] < int(item['qty']): 
-                        return jsonify({"error": f"موجودی ناکافی برای قطعه {row['val']}"}), 400
-
-                # گام ۲: ثبت خروج و لاگ
-                for item in items:
-                    part_id = item['id']; qty = int(item['qty'])
-                    cursor.execute("SELECT * FROM parts WHERE id = %s", (part_id,))
+                # قفل ردیف‌ها به ترتیب ثابت تا بررسی و ثبت، یک تراکنش واحد باشند.
+                conn.start_transaction()
+                locked = {}
+                for part_id in sorted(totals):
+                    cursor.execute("SELECT * FROM parts WHERE id = %s FOR UPDATE", (part_id,))
                     part = cursor.fetchone()
+                    if not part:
+                        conn.rollback()
+                        return jsonify({"error": f"قطعه {part_id} یافت نشد"}), 404
+                    locked[part_id] = part
+                shortages = []
+                for part_id, part in locked.items():
+                    available = part['quantity'] or 0
+                    required = totals[part_id]
+                    if available < required:
+                        shortages.append({"id": part_id, "val": part['val'], "part_code": part['part_code'],
+                                          "required": required, "in_stock": available, "missing": required - available})
+                if shortages:
+                    conn.rollback()
+                    return jsonify({"error": "موجودی برخی قطعات کافی نیست", "status": "shortage", "shortages": shortages}), 400
 
+                for part_id, part in locked.items():
+                    qty = totals[part_id]
                     # محاسبه مقادیر قبل و بعد برای ثبت در گزارش
                     old_qty = part['quantity']
                     new_qty = old_qty - qty
@@ -326,6 +345,9 @@ def register_parts_routes(app, server_state):
                     ))
                 conn.commit()
                 return jsonify({"success": True})
+            except Exception:
+                conn.rollback()
+                raise
             finally:
                 cursor.close(); conn.close()
         except Exception as e: return jsonify({"error": str(e)}), 500

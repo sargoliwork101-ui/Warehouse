@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.20
+// نسخه: 0.45
 // فایل: Withdraw Page.js
 // تهیه کننده: ------
 //
@@ -52,6 +52,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
     const [partsList, setPartsList] = useState([]);
     const [projectReason, setProjectReason] = useState("");
     const [globalConfig, setGlobalConfig] = useState(null);
+    const [shortages, setShortages] = useState([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const submitting = React.useRef(false);
     
     // هوک‌های اعلان و دیالوگ
     const notify = useNotify();
@@ -127,6 +130,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
     // این تابع بررسی می‌کند که موجودی کافی باشد و اگر قطعه قبلاً در سبد باشد، تعداد آن را افزایش می‌دهد.
     // ------------------------------------------------------------------------------------------------
     const addToCart = (part, exactQty = null) => {
+        if (submitting.current) return;
         let qtyToAdd = 1;
         const existing = cart.find(i => i.id === part.id);
         const currentInCart = existing ? existing.qty : 0;
@@ -158,6 +162,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
     // افزایش یا کاهش تعداد یک آیتم در سبد با دکمه‌های + و -.
     // ------------------------------------------------------------------------------------------------
     const updateCartQty = (id, delta) => {
+        if (submitting.current) return;
         const item = cart.find(i => i.id === id);
         const part = partsList.find(p => p.id === id);
         if (!item || !part) return;
@@ -169,7 +174,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
             return;
         }
         // جلوگیری از افزایش بیش از موجودی انبار
-        if (newQty > part.quantity) {
+        if (delta > 0 && newQty > part.quantity) {
             return notify.show('هشدار موجودی', `موجودی ناکافی. حداکثر مقدار: ${part.quantity}`, 'info');
         }
         setCart(cart.map(i => i.id === id ? { ...i, qty: newQty } : i));
@@ -181,6 +186,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
     // شامل منطق پاکسازی ورودی (فقط اعداد) و بررسی سقف موجودی.
     // ------------------------------------------------------------------------------------------------
     const handleManualQtyChange = (id, value) => {
+        if (submitting.current) return;
         const part = partsList.find(p => p.id === id);
         if (!part) return;
 
@@ -204,7 +210,8 @@ const WithdrawPage = ({ user, serverStatus }) => {
     const handlePrintPickList = (currentCart = cart, reason = projectReason) => {
         if (currentCart.length === 0) return;
         const printWindow = window.open('', '_blank');
-        const htmlContent = window.buildWithdrawPrintHtml(currentCart, reason, getJalaliDate(), globalConfig);
+        if (!printWindow) throw new Error('print window blocked');
+        const htmlContent = window.buildWithdrawPrintHtml(currentCart, reason, getJalaliDate(), globalConfig, user);
         printWindow.document.write(htmlContent);
         printWindow.document.close();
     };
@@ -219,6 +226,10 @@ const WithdrawPage = ({ user, serverStatus }) => {
         if (cart.some(i => i.qty <= 0)) return notify.show('خطا', 'تعداد قطعات برداشتی نمی‌تواند صفر باشد.', 'info');
         if (!projectReason.trim()) return notify.show('توجه', 'لطفاً نام پروژه یا دلیل مصرف را وارد کنید', 'info');
         
+        if (submitting.current) return;
+        submitting.current = true;
+        setIsSubmitting(true);
+        try {
         // دریافت تایید نهایی از کاربر
         const confirmed = await dialog.ask('تایید نهایی خروج', `آیا از خروج ${cart.length} ردیف قطعه برای "${projectReason}" اطمینان دارید؟`, 'warning');
         
@@ -234,19 +245,33 @@ const WithdrawPage = ({ user, serverStatus }) => {
                 });
                 
                 if (ok) {
-                    // موفقیت: باز کردن پنجره پرینت
-                    handlePrintPickList(cartToPrint, reasonToPrint);
-                    
-                    notify.show('موفقیت', 'خروج با موفقیت ثبت شد و حواله صادر گردید.', 'success');
-                    // ریست کردن فرم
+                    // ثبت سرور موفق است؛ حتی در صورت خطای چاپ، ارسال دوباره مجاز نیست.
                     setCart([]);
+                    setShortages([]);
                     setProjectReason("");
-                    // بارگذاری مجدد لیست قطعات برای نمایش موجودی جدید
                     loadParts();
+                    try {
+                        handlePrintPickList(cartToPrint, reasonToPrint);
+                        notify.show('موفقیت', 'خروج با موفقیت ثبت شد و حواله صادر گردید.', 'success');
+                    } catch (printError) {
+                        console.error(printError);
+                        notify.show('توجه', 'برداشت ثبت شد، اما حواله باز نشد. دوباره برداشت نکنید.', 'error');
+                    }
+                } else if (data && data.status === 'shortage' && Array.isArray(data.shortages)) {
+                    setShortages(data.shortages);
+                    setPartsList(previous => previous.map(part => {
+                        const shortage = data.shortages.find(row => row.id === part.id);
+                        return shortage ? { ...part, quantity: shortage.in_stock } : part;
+                    }));
+                    notify.show('موجودی ناکافی', 'تعداد قطعات مشخص‌شده را اصلاح یا از لیست حذف کنید؛ هیچ برداشتی ثبت نشد.', 'info');
                 } else {
-                    notify.show('خطا در سرور', data.error || 'خطا در ثبت خروج', 'error');
+                    notify.show('خطا در سرور', (data && data.error) || 'خطا در ثبت خروج', 'error');
                 }
-            } catch (e) { notify.show('خطای شبکه', 'ارتباط با سرور برقرار نشد.', 'error'); }
+            } catch (e) { notify.show('وضعیت برداشت نامشخص', 'ممکن است برداشت ثبت شده باشد؛ پیش از تلاش دوباره، تاریخچه را بررسی کنید.', 'error'); }
+        }
+        } finally {
+            submitting.current = false;
+            setIsSubmitting(false);
         }
     };
 
@@ -307,7 +332,10 @@ const WithdrawPage = ({ user, serverStatus }) => {
                             {cart.length === 0 ? (
                                 <div className="h-full flex flex-col items-center justify-center text-gray-500 opacity-40 gap-3"><div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center"><i data-lucide="package-open" className="w-8 h-8"></i></div><span className="text-xs">لیست خالی است</span><span className="text-[10px]">قطعات را از لیست انتخاب کنید</span></div>
                             ) : (
-                                cart.map((item) => (
+                                cart.map((item) => {
+                                    const shortage = shortages.find(row => row.id === item.id);
+                                    const remainingMissing = shortage ? (item.qty === shortage.required ? shortage.missing : Math.max(0, item.qty - shortage.in_stock)) : 0;
+                                    return (
                                     <div key={item.id} className="bg-[#1e293b] p-3 rounded-xl border border-white/5 group relative overflow-hidden transition hover:border-orange-500/30">
                                         <div className="flex justify-between items-start mb-2">
                                             <div className="flex flex-col">
@@ -316,11 +344,18 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                             </div>
                                             <button onClick={() => updateCartQty(item.id, -item.qty)} className="text-gray-600 hover:text-red-400 transition"><i data-lucide="x" className="w-4 h-4"></i></button>
                                         </div>
+                                        {shortage && remainingMissing > 0 && (
+                                            <div data-withdraw-shortage role="alert" className="mb-2 p-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">
+                                                <div>موجودی کافی نیست؛ تعداد را اصلاح یا قطعه را حذف کنید.</div>
+                                                <div>درخواست: {item.qty} | موجودی زمان بررسی: {shortage.in_stock} | کسری: {remainingMissing}</div>
+                                            </div>
+                                        )}
                                         <div className="flex items-center justify-between bg-black/20 rounded-lg p-1">
                                             <button onClick={() => updateCartQty(item.id, 1)} className="w-6 h-6 flex items-center justify-center bg-white/10 hover:bg-emerald-500/20 hover:text-emerald-400 rounded transition"><i data-lucide="plus" className="w-3 h-3"></i></button>
                                             
                                             <input 
                                                 type="text"
+                                                disabled={isSubmitting}
                                                 className="w-14 bg-white/5 text-center font-mono font-bold text-orange-400 text-sm focus:outline-none border border-white/10 rounded-md focus:border-orange-500 transition-colors"
                                                 value={item.qty === 0 ? "" : item.qty}
                                                 onChange={(e) => handleManualQtyChange(item.id, e.target.value)}
@@ -329,7 +364,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                             <button onClick={() => updateCartQty(item.id, -1)} className="w-6 h-6 flex items-center justify-center bg-white/10 hover:bg-red-500/20 hover:text-red-400 rounded transition"><i data-lucide="minus" className="w-3 h-3"></i></button>
                                         </div>
                                     </div>
-                                ))
+                                ); })
                             )}
                         </div>
                         
@@ -337,9 +372,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
                         <div className="p-4 bg-[#1e293b] border-t border-white/5 space-y-3 z-10">
                             <div className="relative">
                                 <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-500"><i data-lucide="briefcase" className="w-4 h-4"></i></div>
-                                <input className="nexus-input w-full pr-9 pl-3 py-2.5 text-xs bg-black/30 border-white/10" placeholder="نام پروژه / دلیل مصرف..." value={projectReason} onChange={e => setProjectReason(e.target.value)} />
+                                <input className="nexus-input w-full pr-9 pl-3 py-2.5 text-xs bg-black/30 border-white/10" placeholder="نام پروژه / دلیل مصرف..." disabled={isSubmitting} value={projectReason} onChange={e => setProjectReason(e.target.value)} />
                             </div>
-                            <button onClick={handleCheckout} disabled={cart.length === 0 || !serverStatus} className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-bold shadow-lg shadow-red-900/20 transition disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2 group"><span>ثبت و صدور حواله</span><i data-lucide="arrow-left" className="w-4 h-4 group-hover:-translate-x-1 transition-transform"></i></button>
+                            <button onClick={handleCheckout} disabled={cart.length === 0 || !serverStatus || isSubmitting} className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-bold shadow-lg shadow-red-900/20 transition disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-2 group"><span>ثبت و صدور حواله</span><i data-lucide="arrow-left" className="w-4 h-4 group-hover:-translate-x-1 transition-transform"></i></button>
                         </div>
                     </div>
                 </div>

@@ -115,6 +115,33 @@ class UiPagesTest(unittest.TestCase):
         self.assertTrue(report['wasEnabled'])
         self.assertEqual(report['calls'], [{'source': 'alanchand'}])
 
+    def test_withdraw_shortage_user_corrects_and_retries(self):
+        report = self._report("ui_withdraw_shortage.js")
+        self.assertIn('درخواست: 10', report['warning'])
+        self.assertIn('موجودی زمان بررسی: 5', report['warning'])
+        self.assertIn('کسری: 5', report['warning'])
+        self.assertEqual(report['reasonAfter'], 'تست برداشت')
+        self.assertEqual(report['qtyAfter'], '10')
+        self.assertTrue(report['cartAfter'])
+        self.assertEqual(report['callsAfterShortage'], 1)
+        self.assertFalse(report['warningAfterCorrection'])
+        self.assertTrue(report['cartCleared'], report)
+        self.assertEqual(report['calls'][-1]['items'][0]['qty'], 4)
+
+    def test_withdraw_success_when_print_is_blocked(self):
+        from flask_test_server import TestServer
+        server = TestServer().start()
+        try:
+            result = subprocess.run(["node", os.path.join(HERE, "ui_withdraw_shortage.js"), server.url, "blocked"],
+                                    capture_output=True, text=True, timeout=100)
+            self.assertEqual(result.returncode, 0, result.stderr[-400:])
+            report = json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertTrue(report['cartCleared'])
+            self.assertIn('برداشت ثبت شد، اما حواله باز نشد', report['message'])
+            self.assertEqual(len(report['calls']), 2)
+        finally:
+            server.stop()
+
     def test_every_page_renders_without_errors(self):
         report = self._report("ui_pages_check.js")
         self.assertNotIn("fatal", report, f"خطای مهلک: {report.get('fatal')}")

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.29
+// نسخه: 0.45
 // فایل: withdraw page-print.js
 // تهیه کننده: ------
 //
@@ -9,7 +9,7 @@
 // (قالب چاپ حتی یک کاراکتر تغییر نکرده). باز کردن پنجره و پرینت در خود صفحه می‌ماند.
 // ====================================================================================================
 
-window.buildWithdrawPrintHtml = (currentCart, reason, today, globalConfig) => {
+window.buildWithdrawPrintHtml = (currentCart, reason, today, globalConfig, user) => {
         
         let htmlContent = `
             <html lang="fa" dir="rtl">
