@@ -18,6 +18,27 @@ class PrintPreviewExportTest(FlowBase):
             self.assertIn('<v>0</v>', xml)
             self.assertIn('rightToLeft="1"', xml)
 
+    def test_excel_uses_formatting_and_preserves_values(self):
+        from xml.etree import ElementTree as ET
+        rows = [['لیست خرید قطعات کسری پروژه'], ['پروژه', 'پروژه نمونه', 'تعداد تولید', 1],
+                ['نرخ دلار', 100000], ['ردیف', 'نام', 'تعداد نهایی'], [1, '=x', 0], [2, 'قطعه', None]]
+        result = self.post('/api/projects/purchase-xlsx', {'rows': rows})
+        self.assertEqual(result.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(result.data)) as archive:
+            styles = archive.read('xl/styles.xml').decode()
+            sheet = archive.read('xl/worksheets/sheet1.xml').decode()
+            self.assertIn('Vazirmatn', styles)
+            self.assertIn('<fills', styles)
+            self.assertIn('FF', styles)
+            root = ET.fromstring(sheet)
+            ns = {'x':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+            self.assertEqual(root.find(".//x:c[@r='B5']",ns).get('t'), 'inlineStr')
+            self.assertEqual(root.find(".//x:c[@r='C5']/x:v",ns).text, '0')
+            self.assertTrue(root.find('.//x:pane',ns) is not None)
+            self.assertTrue(root.find('.//x:cols',ns) is not None)
+            self.assertTrue(root.find('.//x:mergeCells',ns) is not None)
+            self.assertNotEqual(root.find(".//x:c[@r='A1']",ns).get('s'), root.find(".//x:c[@r='A4']",ns).get('s'))
+
     def test_excel_needs_login(self):
         res = self.client.post('/api/projects/purchase-xlsx', json={'rows': [['data']]})
         self.assertEqual(res.status_code, 401)

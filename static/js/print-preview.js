@@ -1,4 +1,4 @@
-// ابزار مشترک پیش‌نمایش گزارش‌ها؛ وابستگی خارجی ندارد.
+// ابزار مشترک پیش‌نمایش گزارش‌ها؛ بدون وابستگی خارجی.
 (function () {
     'use strict';
     function init() {
@@ -6,16 +6,25 @@
         const tables = Array.from(document.querySelectorAll('table')).filter(t => t.tHead && t.tHead.rows.length);
         const style = document.createElement('style');
         style.textContent = `
-          .preview-toolbar{font-family:Vazirmatn,sans-serif;direction:rtl;background:#eef2f7;border:1px solid #94a3b8;padding:12px;margin:0 0 16px;color:#111;font-size:13px}
-          .preview-toolbar button{font:inherit;cursor:pointer;padding:6px 16px;margin:4px}
-          .preview-columns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.preview-columns label{white-space:nowrap}
-          .preview-warning{color:#9f1239;font-weight:bold}.column-resize{position:absolute;left:-4px;top:0;bottom:0;width:9px;cursor:col-resize;touch-action:none;z-index:2}
-          table th{position:relative}table{table-layout:fixed;max-width:100%}th,td{overflow-wrap:anywhere}
-          .print-repeat-header{display:none}.print-repeat-footer{display:flex;justify-content:space-between;gap:8px;margin-top:25px;font-size:10px}.preview-original-signatures{display:none}
           @page{size:A4 landscape;margin:30mm 10mm 24mm}
+          @media screen{
+           body{background:#e2e8f0!important;margin:0!important;padding:0!important;color:#111}
+           .preview-toolbar{box-sizing:border-box;width:100%;font:13px Vazirmatn,sans-serif;direction:rtl;background:#f8fafc;border-bottom:1px solid #94a3b8;padding:8px 16px;position:sticky;top:0;z-index:10}
+           .preview-toolbar button{font:inherit;cursor:pointer;padding:6px 14px;margin:2px}
+           .preview-paper{box-sizing:border-box;width:297mm;min-height:210mm;margin:15px auto;padding:16mm 10mm 24mm;background:white;box-shadow:0 2px 14px #0003;font-family:Vazirmatn,sans-serif;color:#111}
+           .preview-paper table{width:100%;table-layout:fixed;max-width:100%}
+           .preview-paper th,.preview-paper td{padding:3px!important;font-size:9px;overflow-wrap:anywhere}
+           .column-excluded{opacity:.35;text-decoration:line-through;background:#e2e8f0!important}
+           .print-repeat-header{display:none}.print-repeat-footer{display:flex;justify-content:space-between;gap:8px;margin-top:25px;font-size:10px}
+          }
+          .preview-warning{color:#9f1239;font-weight:bold}.preview-original-signatures{display:none}
+          table th{position:relative}table{table-layout:fixed;max-width:100%}th,td{overflow-wrap:anywhere}
+          .column-resize{position:absolute;left:-4px;top:0;bottom:0;width:9px;cursor:col-resize;touch-action:none;z-index:2}
+          .column-visibility{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;padding:2px;border:0;background:transparent;color:#1d4ed8;cursor:pointer}
+          .column-visibility svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}.column-visibility[aria-pressed="false"]{color:#991b1b;text-decoration:none}
           @media print{
-           .preview-toolbar,.column-resize{display:none!important}
-           body{padding:0!important;margin:0!important;font-family:Vazirmatn,sans-serif!important}
+           .preview-toolbar,.column-resize,.column-visibility{display:none!important}
+           body,.preview-paper{padding:0!important;margin:0!important;width:auto!important;box-shadow:none!important;background:white!important;font-family:Vazirmatn,sans-serif!important}
            .preview-original-header,.preview-original-signatures{display:none!important}
            .print-repeat-header{display:block;position:fixed;top:-25mm;left:0;right:0;height:22mm;text-align:center;font-family:Vazirmatn,sans-serif;font-size:10px}
            .print-repeat-header h1,.print-repeat-header h2{font-size:16px;margin:2px 0}
@@ -26,31 +35,40 @@
           }`;
         document.head.appendChild(style);
         const toolbar = document.createElement('section'); toolbar.className = 'preview-toolbar no-print';
-        toolbar.innerHTML = '<strong>پیش‌نمایش چاپ</strong><p>ستون‌های دلخواه را انتخاب کنید؛ برای تغییر عرض، مرز سمت چپ عنوان ستون را بکشید یا روی آن با کلیدهای جهت‌دار تنظیم کنید.</p><button type="button" class="preview-print">چاپ</button><button type="button" class="preview-reset">بازنشانی عرض‌ها</button><div class="preview-warning" role="status"></div>';
-        document.body.prepend(toolbar);
+        toolbar.innerHTML = '<strong>پیش‌نمایش چاپ</strong> <button type="button" class="preview-print">چاپ</button><button type="button" class="preview-final" aria-pressed="false">نمای نهایی چاپ</button><button type="button" class="preview-reset">بازنشانی عرض‌ها</button><span>چشم کنار هر عنوان: انتخاب چاپ؛ لبه ستون: تغییر عرض.</span><div class="preview-warning" role="status"></div>';
+        const paper = document.createElement('main'); paper.className = 'preview-paper';
+        while (document.body.firstChild) paper.appendChild(document.body.firstChild);
+        document.body.append(toolbar, paper);
         const header = document.createElement('div'); header.className = 'print-repeat-header';
-        const heading = document.querySelector('body > .header, body > h1, body > h2');
+        const heading = paper.querySelector(':scope > .header, :scope > h1, :scope > h2');
         if (heading) { header.appendChild(heading.cloneNode(true)); heading.classList.add('preview-original-header'); }
         else { const title = document.createElement('h2'); title.textContent = document.title; header.appendChild(title); }
-        const meta = document.querySelector('body > .meta, body > .project-info');
+        const meta = paper.querySelector(':scope > .meta, :scope > .project-info');
         if (meta) { header.appendChild(meta.cloneNode(true)); meta.classList.add('preview-original-header'); }
-        document.body.appendChild(header);
+        paper.appendChild(header);
         const footer = document.createElement('div'); footer.className = 'print-repeat-footer';
-        const oldSignatures = document.querySelector('.signatures');
+        const oldSignatures = paper.querySelector('.signatures');
         if (oldSignatures) { footer.innerHTML = oldSignatures.innerHTML; oldSignatures.classList.add('preview-original-signatures'); }
         else {
             footer.innerHTML = '<span>امضا یا مهر تهیه‌کننده: ....................</span><span>امضا یا مهر بررسی‌کننده: ....................</span><span>امضا یا مهر تأییدکننده: ....................</span>';
-            // حواله خروج از قبل محل امضا دارد؛ همان متن در همه صفحات تکرار می‌شود.
-            const existing = Array.from(document.querySelectorAll('body > div')).find(x => x.textContent.includes('امضا تحویل گیرنده'));
+            const existing = Array.from(paper.children).find(x => x.tagName === 'DIV' && x.textContent.includes('امضا تحویل گیرنده'));
             if (existing) { footer.innerHTML = existing.innerHTML; existing.classList.add('preview-original-signatures'); }
         }
-        document.body.appendChild(footer);
+        paper.appendChild(footer);
         const warning = toolbar.querySelector('.preview-warning');
+        let finalView = false;
+        const columnStates = [];
+        function applyView(hideExcluded) {
+            columnStates.forEach(state => {
+                state.col.hidden = hideExcluded && !state.visible;
+                state.cells.forEach(cell => { cell.hidden = hideExcluded && !state.visible; cell.classList.toggle('column-excluded', !state.visible); });
+            });
+        }
         function warn() {
-            const tooWide = tables.some(t => Array.from(t.querySelectorAll('col')).reduce((sum,c)=>sum+(c.hidden ? 0 : (parseFloat(c.style.width)||0)),0) > 100.01);
+            const tooWide = tables.some(t => Array.from(t.querySelectorAll('col')).reduce((sum,c)=>sum+(!c.hidden ? (parseFloat(c.style.width)||0) : 0),0) > 100.01);
             warning.textContent = tooWide ? 'مجموع عرض ستون‌ها از عرض برگه بیشتر است؛ ممکن است بخشی از جدول چاپ نشود. عرض‌ها را کم کنید.' : '';
         }
-        tables.forEach((table, tableIndex) => {
+        tables.forEach(table => {
             const headers = Array.from(table.tHead.rows[0].cells);
             if (!headers.length) return;
             const oldColgroup = table.querySelector('colgroup'); if (oldColgroup) oldColgroup.remove();
@@ -59,19 +77,17 @@
             const weightTotal = weights.reduce((a,b) => a+b, 0);
             const cols = headers.map((_,i) => { const col=document.createElement('col'); col.style.width=(100*weights[i]/weightTotal)+'%'; col.dataset.defaultWidth=col.style.width; group.appendChild(col); return col; });
             table.insertBefore(group, table.firstChild);
-            const section = document.createElement('div'); section.className='preview-columns';
-            const title=document.createElement('strong'); title.textContent='جدول '+(tableIndex+1)+':'; section.appendChild(title);
             headers.forEach((th,index) => {
-                // حذف عرض‌های قبلی باعث می‌شود اندازه‌های انتخاب‌شده واقعاً اعمال شوند.
-                th.style.width='';
-                const label=document.createElement('label'), cb=document.createElement('input');
-                cb.type='checkbox'; cb.checked=true; label.append(cb, document.createTextNode(' '+th.textContent.trim())); section.appendChild(label);
-                cb.addEventListener('change', () => {
-                    Array.from(table.rows).forEach(row => { if (row.cells[index]) row.cells[index].hidden=!cb.checked; });
-                    cols[index].hidden=!cb.checked; warn();
-                });
+                const title = th.textContent.trim(); th.style.width='';
+                const state = {col:cols[index], cells:Array.from(table.rows).map(row=>row.cells[index]).filter(Boolean), visible:true};
+                columnStates.push(state);
+                const eye=document.createElement('button'); eye.type='button'; eye.className='column-visibility';
+                eye.setAttribute('aria-label','چاپ ستون '+title); eye.setAttribute('aria-pressed','true'); eye.title='چاپ ستون '+title;
+                eye.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5 10 6.5 10 6.5-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+                eye.addEventListener('click', () => { state.visible=!state.visible; eye.setAttribute('aria-pressed', String(state.visible)); applyView(finalView); warn(); });
+                th.appendChild(eye);
                 const handle=document.createElement('span'); handle.className='column-resize'; handle.tabIndex=0;
-                handle.setAttribute('role','slider'); handle.setAttribute('aria-label','تنظیم عرض '+th.textContent.trim());
+                handle.setAttribute('role','slider'); handle.setAttribute('aria-label','تنظیم عرض '+title);
                 const resize = delta => { cols[index].style.width=Math.max(2, Math.min(100, (parseFloat(cols[index].style.width)||0)+delta))+'%'; warn(); };
                 handle.addEventListener('pointerdown', event => {
                     event.preventDefault(); const start=event.clientX, initial=parseFloat(cols[index].style.width), width=table.getBoundingClientRect().width;
@@ -83,10 +99,13 @@
                 handle.addEventListener('keydown', event => { if (event.key==='ArrowLeft'||event.key==='ArrowRight') {event.preventDefault();resize(event.key==='ArrowLeft'?1:-1);} });
                 th.appendChild(handle);
             });
-            toolbar.appendChild(section);
-            table.dataset.previewTable='1';
         });
-        toolbar.querySelector('.preview-reset').addEventListener('click', () => { tables.forEach(t => { const cs=Array.from(t.querySelectorAll('col')); cs.forEach(c=>c.style.width=c.dataset.defaultWidth); }); warn(); });
+        toolbar.querySelector('.preview-final').addEventListener('click', function() {
+            finalView=!finalView; this.setAttribute('aria-pressed',String(finalView)); this.textContent=finalView ? 'بازگشت به تنظیم ستون‌ها' : 'نمای نهایی چاپ'; applyView(finalView); warn();
+        });
+        toolbar.querySelector('.preview-reset').addEventListener('click', () => { tables.forEach(t => { t.querySelectorAll('col').forEach(c=>c.style.width=c.dataset.defaultWidth); }); warn(); });
+        window.addEventListener('beforeprint', () => applyView(true));
+        window.addEventListener('afterprint', () => { applyView(finalView); warn(); });
         toolbar.querySelector('.preview-print').addEventListener('click', () => { (document.fonts ? document.fonts.ready : Promise.resolve()).then(()=>window.print()); });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
