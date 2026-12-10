@@ -12,6 +12,13 @@ def build_purchase_xlsx(rows):
     if any(not isinstance(row, list) or len(row) > 30 for row in rows):
         raise ValueError('ستون‌های فایل نامعتبر است')
     max_cols = max((len(row) for row in rows), default=1)
+    # Layout only for the actual purchase-list schema; retain original input and values.
+    is_purchase_form = (len(rows) >= 4 and max_cols == 13 and len(rows[0]) == 1
+                        and len(rows[2]) == 2 and rows[2][0] == 'نرخ دلار مبنای محاسبه (تومان)')
+    if is_purchase_form:
+        rows = [list(row) for row in rows]
+        rows[1] += [None] * (max_cols - len(rows[1]))
+        rows[2] = [rows[2][0], None, None, rows[2][1]] + [None] * (max_cols - 4)
     def style_for(value, col, row):
         if row == 1:
             return 1
@@ -20,16 +27,16 @@ def build_purchase_xlsx(rows):
         if row == 4:
             return 3
         if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return 6 if col == 12 else 7
+            return (6 if col == 12 else 7) if row % 2 else (8 if col == 12 else 9)
         return 4 if row % 2 else 5
 
     def cell(value, col, row):
+        style = style_for(value, col, row)
         name = ''
         while col:
             col, digit = divmod(col - 1, 26)
             name = chr(65 + digit) + name
         ref = f'{name}{row}'
-        style = style_for(value, col, row)
         if value is None or value == '':
             return f'<c r="{ref}" s="{style}"/>'
         if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -41,7 +48,7 @@ def build_purchase_xlsx(rows):
         # داده‌ها رشته هستند نه فرمول، حتی اگر با = یا + شروع شوند.
         text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', '', value)
         return f'<c r="{ref}" s="{style}" t="inlineStr"><is><t xml:space="preserve">{escape(text)}</t></is></c>'
-    xmlrows = ''.join(f'<row r="{i}" ht="{30 if i in (1, 4) else 22}" customHeight="1">' + ''.join(cell(v,j,i) for j,v in enumerate(row,1)) + '</row>' for i,row in enumerate(rows,1))
+    xmlrows = ''.join(f'<row r="{i}" ht="{30 if i in (1, 3, 4) else 22}" customHeight="1">' + ''.join(cell(v,j,i) for j,v in enumerate(row,1)) + '</row>' for i,row in enumerate(rows,1))
     def col_name(col):
         name = ''
         while col:
@@ -51,6 +58,8 @@ def build_purchase_xlsx(rows):
     widths = [8, 18, 20, 34, 18, 14, 13, 13, 13, 16, 16, 23, 24]
     cols = ''.join(f'<col min="{i}" max="{i}" width="{widths[i-1] if i <= len(widths) else 18}" customWidth="1"/>' for i in range(1, max_cols+1))
     merge = f'<mergeCells count="1"><mergeCell ref="A1:{col_name(max_cols)}1"/></mergeCells>' if max_cols > 1 and len(rows[0]) == 1 else ''
+    if is_purchase_form:
+        merge = f'<mergeCells count="3"><mergeCell ref="A1:M1"/><mergeCell ref="A3:C3"/><mergeCell ref="D3:E3"/></mergeCells>'
     filter_xml = f'<autoFilter ref="A4:{col_name(max_cols)}{len(rows)}"/>' if len(rows) >= 5 and max_cols > 1 else ''
     sheet = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
              '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -72,15 +81,17 @@ def build_purchase_xlsx(rows):
  <fill><patternFill patternType="solid"><fgColor rgb="FFF5F8FC"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border/><border><left style="thin"><color rgb="FFD6DEE8"/></left><right style="thin"><color rgb="FFD6DEE8"/></right><top style="thin"><color rgb="FFD6DEE8"/></top><bottom style="thin"><color rgb="FFD6DEE8"/></bottom></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">
+<cellXfs count="10">
  <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
- <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
- <xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
- <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
- <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
- <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
- <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
- <xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+ <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+ <xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+ <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+ <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+ <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+ <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+ <xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+ <xf numFmtId="164" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+ <xf numFmtId="165" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'''
     files = {
         '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',

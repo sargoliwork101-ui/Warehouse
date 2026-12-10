@@ -39,6 +39,94 @@ class PrintPreviewExportTest(FlowBase):
             self.assertTrue(root.find('.//x:mergeCells',ns) is not None)
             self.assertNotEqual(root.find(".//x:c[@r='A1']",ns).get('s'), root.find(".//x:c[@r='A4']",ns).get('s'))
 
+    def test_excel_explicitly_applies_styles_for_spreadsheet_compatibility(self):
+        from xml.etree import ElementTree as ET
+        rows = [['لیست خرید'], ['پروژه', 'آزمایش'], ['نرخ', 1000], ['ردیف', 'نام'], [1, 'قطعه']]
+        result = self.post('/api/projects/purchase-xlsx', {'rows': rows})
+        with zipfile.ZipFile(io.BytesIO(result.data)) as archive:
+            root = ET.fromstring(archive.read('xl/styles.xml'))
+            ns = {'x':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+            xfs = root.find('x:cellXfs', ns)
+            for index in (1, 2, 3, 4, 5, 6, 7, 8, 9):
+                with self.subTest(style=index):
+                    for flag in ('applyFill', 'applyFont', 'applyBorder'):
+                        self.assertEqual(xfs[index].get(flag), '1', flag)
+
+    def test_dollar_unit_price_keeps_six_decimal_format(self):
+        from xml.etree import ElementTree as ET
+        rows = [['لیست خرید'], ['پروژه','تست'], ['نرخ',1000], ['ردیف'] * 13,
+                [1, 'CODE', 'قطعه', 'مشخصات', 'فروشنده', 'A1', 5, 2, 3, 4, 0, 0.3969, 115490]]
+        result = self.post('/api/projects/purchase-xlsx', {'rows': rows})
+        with zipfile.ZipFile(io.BytesIO(result.data)) as archive:
+            ns = {'x':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+            sheet = ET.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+            styles = ET.fromstring(archive.read('xl/styles.xml'))
+            xfs = styles.find('x:cellXfs', ns)
+            usd = sheet.find(".//x:c[@r='L5']", ns)
+            toman = sheet.find(".//x:c[@r='M5']", ns)
+            self.assertEqual(xfs[int(usd.get('s'))].get('numFmtId'), '164')
+            self.assertEqual(xfs[int(toman.get('s'))].get('numFmtId'), '165')
+            self.assertEqual(usd.find('x:v', ns).text, '0.3969')
+            self.assertEqual(sheet.find(".//x:c[@r='K5']/x:v", ns).text, '0')
+
+    def test_purchase_metadata_fits_and_all_values_are_preserved(self):
+        from xml.etree import ElementTree as ET
+        rows = [['لیست خرید'], ['پروژه','تست', 'تعداد تولید',2],
+                ['نرخ دلار مبنای محاسبه (تومان)', 290980], ['ردیف']*13,
+                [1, 'CODE', 'نام', 'مشخصات', 'فروشنده', 'A1', 5, 2, 3, 4, 0, .3969, 115490],
+                [2, 'CODE2', 'نام', 'مشخصات', 'فروشنده', 'A2', 5, 2, 3, 4, None, .053429, 15547]]
+        original = json.loads(json.dumps(rows))
+        from purchase_excel import build_purchase_xlsx
+        build_purchase_xlsx(rows)
+        self.assertEqual(rows, original)
+        res = self.post('/api/projects/purchase-xlsx', {'rows': rows})
+        self.assertEqual(rows, original)
+        with zipfile.ZipFile(io.BytesIO(res.data)) as archive:
+            ns={'x':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+            root=ET.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+            merges={item.get('ref') for item in root.findall('.//x:mergeCell', ns)}
+            self.assertTrue({'A1:M1', 'A3:C3', 'D3:E3'} <= merges)
+            self.assertEqual(root.find(".//x:c[@r='D3']/x:v",ns).text,'290980')
+            self.assertEqual(root.find(".//x:c[@r='K5']/x:v",ns).text,'0')
+            self.assertIsNone(root.find(".//x:c[@r='K6']/x:v",ns))
+            styles=ET.fromstring(archive.read('xl/styles.xml')).find('x:cellXfs',ns)
+            for ref in ('L5', 'L6'):
+                cell=root.find(f".//x:c[@r='{ref}']",ns)
+                self.assertEqual(styles[int(cell.get('s'))].get('numFmtId'),'164')
+            # The numeric and text cells alternate together on even data rows.
+            numeric=root.find(".//x:c[@r='L6']",ns); text=root.find(".//x:c[@r='B6']",ns)
+            self.assertEqual(styles[int(numeric.get('s'))].get('fillId'),styles[int(text.get('s'))].get('fillId'))
+
+    @unittest.skipUnless(os.environ.get('OFFICE_KIT_MODULE'), 'optional LibreOffice renderer')
+    def test_real_spreadsheet_engine_renders_form_and_decimals(self):
+        from collections import Counter
+        from PIL import Image
+        from pypdf import PdfReader
+        import tempfile
+        rows = [['لیست خرید قطعات کسری پروژه'],
+                ['پروژه','نمونه','تعداد تولید',1000,'زمان بررسی','1405/09/19'],
+                ['نرخ دلار مبنای محاسبه (تومان)', 290980],
+                ['ردیف','کد قطعه','نام','مشخصات','فروشنده','محل انبار','نیاز کل','موجودی','تعداد خرید','با ۱۰٪ بیشتر','تعداد نهایی','قیمت واحد آخرین خرید (دلار)','معادل واحد با نرخ دلار فعلی (تومان)']]
+        rows += [[i,'CODE'+str(i),'قطعه','TO-247AD','فروشنده','A1',1000,455,545,600,0 if i==1 else None,.3969,115490] for i in range(1,7)]
+        response=self.post('/api/projects/purchase-xlsx', {'rows':rows})
+        self.assertEqual(response.status_code, 200)
+        with tempfile.TemporaryDirectory() as folder:
+            xlsx=Path(folder)/'purchase.xlsx'; xlsx.write_bytes(response.data)
+            image_dir=Path(folder)/'rendered'; pdf=Path(folder)/'purchase.pdf'
+            result=subprocess.run(['node',str(ROOT/'Tester/ui_excel_render.js'),str(xlsx),str(image_dir),str(pdf)],cwd=ROOT,capture_output=True,text=True,timeout=180)
+            self.assertEqual(result.returncode,0,result.stderr)
+            info=json.loads(result.stdout.strip().splitlines()[-1])
+            self.assertEqual(info['rasterEngine'],'libreoffice')
+            self.assertTrue(info['images'][0]['rtl'])
+            image=Image.open(info['images'][0]['path']).convert('RGB')
+            pixels=image.get_flattened_data() if hasattr(image, 'get_flattened_data') else image.getdata()
+            colors=Counter(pixels)
+            self.assertGreater(colors[(20,50,77)], 1000, 'title band is missing')
+            self.assertGreater(colors[(37,107,108)], 1000, 'table heading is missing')
+            text=' '.join(page.extract_text() for page in PdfReader(str(pdf)).pages)
+            self.assertIn('0.396900',text)
+            self.assertIn('115,490',text)
+
     def test_excel_needs_login(self):
         res = self.client.post('/api/projects/purchase-xlsx', json={'rows': [['data']]})
         self.assertEqual(res.status_code, 401)
