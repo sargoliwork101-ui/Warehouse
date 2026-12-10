@@ -18,8 +18,9 @@ sys.path.insert(0, HERE)
 
 try:
     import services
+    import usd_sources
     from fake_mysql import FakeConnection, create_schema
-    DEPS_OK = services.SCRAPING_AVAILABLE
+    DEPS_OK = usd_sources.SCRAPING_AVAILABLE
 except ImportError:
     DEPS_OK = False
 
@@ -35,69 +36,69 @@ class FakeResponse:
 @unittest.skipIf(not DEPS_OK, "requests/beautifulsoup نصب نیست")
 class UsdPriceTest(unittest.TestCase):
     def setUp(self):
-        services.USD_CACHE.update({"price": 0, "date_str": "", "status": "init",
+        usd_sources.USD_CACHE.update({"price": 0, "date_str": "", "status": "init",
                                    "next_try": 0.0, "db_loaded": False})
         self.db = FakeConnection()
         create_schema(self.db)
-        services.get_db_connection = lambda: self.db
+        usd_sources.get_db_connection = lambda: self.db
 
     def tearDown(self):
         self.db.close()
 
     def test_online_price_is_parsed_and_saved(self):
-        with mock.patch.object(services.requests, "get", return_value=FakeResponse()):
-            price = services.fetch_daily_usd_price()
+        with mock.patch.object(usd_sources.requests, "get", return_value=FakeResponse()):
+            price = usd_sources.fetch_daily_usd_price()
         self.assertEqual(price, 100_000)  # ۱٬۰۰۰٬۰۰۰ ریال ÷ ۱۰
-        self.assertEqual(services.USD_CACHE["status"], "online")
+        self.assertEqual(usd_sources.USD_CACHE["status"], "online")
         row = self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='last_usd_info'").fetchone()
         self.assertIsNotNone(row, "قیمت در دیتابیس ذخیره نشد")
         self.assertEqual(json.loads(row[0])["price"], 100_000)
 
     def test_cache_prevents_repeated_requests(self):
-        with mock.patch.object(services.requests, "get", return_value=FakeResponse()) as getter:
-            services.fetch_daily_usd_price()
-            services.fetch_daily_usd_price()
+        with mock.patch.object(usd_sources.requests, "get", return_value=FakeResponse()) as getter:
+            usd_sources.fetch_daily_usd_price()
+            usd_sources.fetch_daily_usd_price()
         self.assertEqual(getter.call_count, 1, "قیمت امروز باید از کش خوانده شود")
 
     def test_offline_falls_back_to_saved_price(self):
         self.db.raw.execute("INSERT INTO app_config (`key`, `value`) VALUES ('last_usd_info', ?)",
                             (json.dumps({"price": 90_000, "date_str": "2026-12-08", "status": "online"}),))
         self.db.commit()
-        with mock.patch.object(services.requests, "get", side_effect=OSError("offline")):
-            price = services.fetch_daily_usd_price()
+        with mock.patch.object(usd_sources.requests, "get", side_effect=OSError("offline")):
+            price = usd_sources.fetch_daily_usd_price()
         self.assertEqual(price, 90_000, "بدون اینترنت باید آخرین قیمت ذخیره‌شده برگردد")
-        self.assertEqual(services.USD_CACHE["status"], "offline_db")
+        self.assertEqual(usd_sources.USD_CACHE["status"], "offline_db")
 
     def test_failed_fetch_is_cached_and_not_retried(self):
         """بعد از یک شکست، درخواست‌های بعدی نباید دوباره تا ۳ ثانیه منتظر شبکه بمانند."""
-        with mock.patch.object(services.requests, "get", side_effect=OSError("offline")) as getter:
+        with mock.patch.object(usd_sources.requests, "get", side_effect=OSError("offline")) as getter:
             for _ in range(5):
-                services.fetch_daily_usd_price()
+                usd_sources.fetch_daily_usd_price()
         self.assertEqual(getter.call_count, 1,
                          f"بعد از شکست باید فقط یک تلاش شبکه بشود، ولی {getter.call_count} بار شد")
 
     def test_retry_happens_after_wait_window(self):
         """بعد از گذشتن مهلت، باید دوباره تلاش کند (شکست برای همیشه کش نشود)."""
-        with mock.patch.object(services.requests, "get", side_effect=OSError("offline")) as getter:
-            services.fetch_daily_usd_price()
+        with mock.patch.object(usd_sources.requests, "get", side_effect=OSError("offline")) as getter:
+            usd_sources.fetch_daily_usd_price()
             self.assertEqual(getter.call_count, 1)
-            services.USD_CACHE["next_try"] = 0  # مهلت تمام شد
-            services.fetch_daily_usd_price()
+            usd_sources.USD_CACHE["next_try"] = 0  # مهلت تمام شد
+            usd_sources.fetch_daily_usd_price()
         self.assertEqual(getter.call_count, 2, "بعد از پایان مهلت باید دوباره تلاش شود")
 
     def test_success_clears_retry_window(self):
-        with mock.patch.object(services.requests, "get", return_value=FakeResponse()):
-            services.fetch_daily_usd_price()
-        self.assertEqual(services.USD_CACHE["next_try"], 0.0)
+        with mock.patch.object(usd_sources.requests, "get", return_value=FakeResponse()):
+            usd_sources.fetch_daily_usd_price()
+        self.assertEqual(usd_sources.USD_CACHE["next_try"], 0.0)
 
     def test_bad_page_returns_zero_without_crash(self):
-        with mock.patch.object(services.requests, "get", return_value=FakeResponse("<html>no price</html>")):
-            price = services.fetch_daily_usd_price()
+        with mock.patch.object(usd_sources.requests, "get", return_value=FakeResponse("<html>no price</html>")):
+            price = usd_sources.fetch_daily_usd_price()
         self.assertEqual(price, 0)
         self.db.close()
         self.db = FakeConnection()  # جلوگیری از خطای tearDown
         create_schema(self.db)
-        services.get_db_connection = lambda: self.db
+        usd_sources.get_db_connection = lambda: self.db
 
 
 class WatchdogTest(unittest.TestCase):

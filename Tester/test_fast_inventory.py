@@ -6,7 +6,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_integration_flows import FlowBase
-import services
+import usd_sources as services
 
 
 class FastInventoryTest(FlowBase):
