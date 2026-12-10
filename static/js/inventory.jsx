@@ -70,7 +70,7 @@ const PurchaseLinks = ({ links }) => {
 const InventoryPage = () => {
     // اتصال به هوک منطق
     const {
-        stats, config, loading, activeTab,
+        stats, config, loading, usdLoading, manualUsd, activeTab,
         setActiveTab, loadStats, handlePrintShortages,
         totalItems, totalQty, totalCategories, healthScore, maxCategoryVal, topCategory, avgPrice,
         usdPrice, usdDate, usdStatus, usdUpdatedAt,
@@ -87,7 +87,7 @@ const InventoryPage = () => {
     // ------------------------------------------------------------------------------------------------
     if (!stats) {
         return (
-            <div className="flex-1 p-6 overflow-y-auto custom-scroll h-full">
+            <div className={`flex-1 p-6 overflow-y-auto custom-scroll h-full ${!manualUsd.manual && !usdLoading && usdStatus !== 'online' ? 'usd-warning-background' : ''}`}>
                 <header className="mb-8">
                     <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
                         <i data-lucide="bar-chart-2" className="w-8 h-8 text-nexus-primary"></i>
@@ -95,7 +95,7 @@ const InventoryPage = () => {
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
                         نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}
-                        <UsdRateLine price={usdPrice} status={usdStatus} loading={loading} updatedAt={usdUpdatedAt} />
+                        <UsdRateLine price={usdPrice} status={usdStatus} loading={usdLoading} updatedAt={usdUpdatedAt} onEdit={manualUsd.edit} manual={manualUsd.manual} />
                     </p>
                 </header>
                 <div className="flex flex-col items-center justify-center gap-4 py-16">
@@ -113,7 +113,7 @@ const InventoryPage = () => {
     // [تگ: رندر رابط کاربری]
     // ------------------------------------------------------------------------------------------------
     return (
-        <div className="flex-1 p-6 overflow-y-auto custom-scroll h-full">
+        <div className={`flex-1 p-6 overflow-y-auto custom-scroll h-full ${!manualUsd.manual && !usdLoading && usdStatus !== 'online' ? 'usd-warning-background' : ''}`}>
             {/* هدر صفحه: عنوان و تب‌ها */}
             <header className="mb-8 flex flex-col md:flex-row justify-between items-end md:items-center gap-4">
                 <div>
@@ -123,7 +123,7 @@ const InventoryPage = () => {
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
                         نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}
-                        <UsdRateLine price={usdPrice} status={usdStatus} loading={loading} updatedAt={usdUpdatedAt} />
+                        <UsdRateLine price={usdPrice} status={usdStatus} loading={usdLoading} updatedAt={usdUpdatedAt} onEdit={manualUsd.edit} manual={manualUsd.manual} />
                     </p>
                 </div>
                 

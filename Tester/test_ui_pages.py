@@ -43,13 +43,36 @@ class UiPagesTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.stop()
 
-    def _report(self, script: str) -> dict:
+    def _report(self, script: str, *args) -> dict:
         result = subprocess.run(
-            ["node", os.path.join(HERE, script), self.server.url],
+            ["node", os.path.join(HERE, script), self.server.url, *args],
             capture_output=True, text=True, timeout=420,
         )
         self.assertEqual(result.returncode, 0, f"اسکریپت {script} خطا داد: {result.stderr[-400:]}")
         return json.loads(result.stdout.strip().splitlines()[-1])
+
+    def test_inventory_renders_while_dollar_request_is_delayed(self):
+        report = self._report("ui_inventory_delayed.js")
+        self.assertIn('ارزش کل انبار', report['early']['text'])
+        self.assertEqual(report['early']['badge'], 'fetching')
+        self.assertEqual(report['late']['badge'], 'online')
+        self.assertIn('100,000.00', report['late']['text'])
+
+    def test_temporary_manual_usd_rejects_online_and_resets_on_return(self):
+        report = self._report("ui_manual_usd.js")
+        self.assertTrue(report['rateFound'])
+        self.assertIn('200,000.00', report['early'])
+        self.assertIn('200,000.00', report['late'])
+        self.assertEqual(report['offers'], 1)
+        self.assertIn('100,000.00', report['afterReturn'])
+
+    def test_projects_manual_rate_can_accept_online(self):
+        report = self._report("ui_manual_usd.js", "accept", "projects")
+        self.assertTrue(report['rateFound'])
+        self.assertIn('200,000.00', report['early'])
+        self.assertEqual(report['offers'], 1)
+        self.assertIn('100,000.00', report['late'])
+        self.assertIn('100,000.00', report['afterReturn'])
 
     def test_every_page_renders_without_errors(self):
         report = self._report("ui_pages_check.js")

@@ -39,3 +39,13 @@
     position: relative;
     overflow: hidden; /* جلوگیری از بیرون زدگی افکت‌های نوری بلور شده */
 }
+
+/* هشدار ملایم هنگام نبود نرخ آنلاین؛ احترام به تنظیم کاهش حرکت سیستم */
+@keyframes usd-warning-pulse {
+    0%, 100% { background-color: rgba(220, 38, 38, 0.025); }
+    50% { background-color: rgba(220, 38, 38, 0.08); }
+}
+.usd-warning-background { animation: usd-warning-pulse 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+    .usd-warning-background { animation: none; background-color: rgba(220, 38, 38, 0.05); }
+}

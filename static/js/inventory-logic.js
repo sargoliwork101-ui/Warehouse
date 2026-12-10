@@ -9,7 +9,7 @@
 // و داده‌های آماده نمایش را به لایه View (فایل JSX) ارسال می‌کند.
 // ====================================================================================================
 
-const { useState, useEffect, useCallback } = React;
+const { useState, useEffect, useCallback, useRef } = React;
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: توابع کمکی فرمت‌دهی]
@@ -43,10 +43,22 @@ window.useInventoryLogic = () => {
     const [stats, setStats] = useState(null);
     const [config, setConfig] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [usdLoading, setUsdLoading] = useState(true);
+    const loadSequence = useRef(0);
     // آخرین نرخ ذخیره‌شده در مرورگر: صفحه بلافاصله با همین عدد بالا می‌آید و بعد تازه می‌شود
     const [lastUsd, setLastUsd] = useState(() =>
         (window.readLastUsdInfo ? window.readLastUsdInfo() : null));
     const [activeTab, setActiveTab] = useState('overview');
+    const manualRequest = useRef(0);
+    const manualUsd = window.useManualUsd(async (price) => {
+        const seq = ++manualRequest.current;
+        try {
+            const result = await fetchAPI('/inventory/stats?manual_usd=' + encodeURIComponent(price));
+            if (result.ok && seq === manualRequest.current) setStats(result.data);
+            else if (!result.ok) notify.show('خطا', 'محاسبه با نرخ دستی انجام نشد', 'error');
+        } catch (error) { console.error(error); notify.show('خطا', 'محاسبه با نرخ دستی انجام نشد', 'error'); }
+    });
+
     
     // استفاده از هوک نوتیفیکیشن (فرض بر وجود آن در محیط)
     const notify = typeof useNotify === 'function' ? useNotify() : { show: console.log };
@@ -55,29 +67,51 @@ window.useInventoryLogic = () => {
     // [تگ: دریافت اطلاعات]
     // ------------------------------------------------------------------------------------------------
     const loadStats = useCallback(async () => {
+        const sequence = ++loadSequence.current;
         setLoading(true);
+        setUsdLoading(true);
+        const applyStats = (data) => {
+            setStats(data);
+            if (data && data.live_usd_price > 0) {
+                if (window.saveLastUsdInfo) {
+                    window.saveLastUsdInfo(data.live_usd_price, data.usd_date, data.usd_updated_at);
+                }
+                setLastUsd({ price: data.live_usd_price, date: data.usd_date || '',
+                             updatedAt: data.usd_updated_at || 0 });
+            }
+        };
         try {
             const [statsRes, configRes] = await Promise.all([
-                fetchAPI('/inventory/stats'),
+                fetchAPI('/inventory/stats?cached=1'),
                 fetchAPI('/settings/config')
             ]);
-            if (statsRes.ok) {
-                setStats(statsRes.data);
-                // ذخیرهٔ آخرین نرخ برای بالا آمدن سریع صفحه در دفعهٔ بعد
-                if (statsRes.data && statsRes.data.live_usd_price > 0) {
-                    if (window.saveLastUsdInfo) {
-                        window.saveLastUsdInfo(statsRes.data.live_usd_price, statsRes.data.usd_date, statsRes.data.usd_updated_at);
-                    }
-                    setLastUsd({ price: statsRes.data.live_usd_price, date: statsRes.data.usd_date || '',
-                                 updatedAt: statsRes.data.usd_updated_at || 0 });
-                }
-            }
+            if (sequence !== loadSequence.current) return;
+            if (statsRes.ok && !manualUsd.manualRef.current) applyStats(statsRes.data);
             if (configRes.ok) setConfig(configRes.data);
             else notify.show('خطا', 'عدم دریافت اطلاعات آماری', 'error');
+            setLoading(false);
+            // پس از نمایش آمار، نرخ روز و محاسبات تازه در پس‌زمینه دریافت می‌شوند.
+            const fresh = await fetchAPI('/inventory/stats');
+            if (sequence !== loadSequence.current) return;
+            if (fresh.ok) {
+                if (manualUsd.manualRef.current) {
+                    if (fresh.data.usd_status === 'online' && fresh.data.live_usd_price > 0) {
+                        if (window.saveLastUsdInfo) window.saveLastUsdInfo(fresh.data.live_usd_price, fresh.data.usd_date, fresh.data.usd_updated_at);
+                        manualUsd.offer(fresh.data.live_usd_price, () => { manualRequest.current++; applyStats(fresh.data); });
+                    }
+                } else applyStats(fresh.data);
+            }
+            else setStats(previous => previous ? { ...previous, usd_status: 'offline' } : previous);
         } catch (e) {
             console.error(e);
+            if (sequence === loadSequence.current) {
+                setStats(previous => previous ? { ...previous, usd_status: 'offline' } : previous);
+            }
         } finally {
-            setLoading(false);
+            if (sequence === loadSequence.current) {
+                setLoading(false);
+                setUsdLoading(false);
+            }
         }
     }, []);
 
@@ -199,18 +233,20 @@ window.useInventoryLogic = () => {
     };
 
     // قیمت نمایشی: اگر پاسخ سرور آمده باشد از آن، وگرنه از حافظهٔ مرورگر
-    const usdPrice = (stats && stats.live_usd_price) || (lastUsd && lastUsd.price) || 0;
+    const usdPrice = manualUsd.manual || (stats ? (stats.live_usd_price || 0) : ((lastUsd && lastUsd.price) || 0));
     const usdDate = (stats && stats.usd_date) || (lastUsd && lastUsd.date) || '';
     const usdUpdatedAt = (stats && Number(stats.usd_updated_at)) || (lastUsd && lastUsd.updatedAt) || 0;
     const usdStatus = (window.resolveUsdStatus
-        ? window.resolveUsdStatus(stats && stats.usd_status, loading)
-        : (loading ? 'fetching' : 'offline'));
+        ? window.resolveUsdStatus(stats && stats.usd_status, usdLoading)
+        : (usdLoading ? 'fetching' : 'offline'));
 
     return {
         // داده‌ها و وضعیت‌ها
         stats,
         config,
         loading,
+        usdLoading,
+        manualUsd,
         activeTab,
         lastUsd,
 

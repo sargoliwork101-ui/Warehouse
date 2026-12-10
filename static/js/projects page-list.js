@@ -14,7 +14,7 @@ window.renderProjectsList = (logic) => {
 
     const {
         view, setView,
-        usdDisplay,
+        usdDisplay, manualUsd,
         searchTerm, setSearchTerm,
         liveUsdRate,
         isModalOpen, setIsModalOpen,
@@ -53,7 +53,7 @@ window.renderProjectsList = (logic) => {
     } = logic;
 
     return (
-            <div className="flex-1 p-8 pb-20 overflow-y-auto custom-scroll text-right" dir="rtl">
+            <div className={`flex-1 p-8 pb-20 overflow-y-auto custom-scroll text-right ${!manualUsd.manual && usdDisplay.status === 'offline' ? 'usd-warning-background' : ''}`} dir="rtl">
                 {/* بخش هدر صفحه لیست */}
                 <div className="flex flex-col md:flex-row items-center justify-between mb-8 gap-4 pb-6 border-b border-white/5">
                     <div>
@@ -64,7 +64,7 @@ window.renderProjectsList = (logic) => {
                         <p className="text-gray-400 text-sm mt-1">
                             مدیریت تولید و آنالیز هزینه در سیستم H&Y — نرخ دلار:{' '}
                             <UsdRateLine price={usdDisplay.price} status={usdDisplay.status}
-                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} />
+                                         loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} onEdit={manualUsd.edit} manual={manualUsd.manual} />
                         </p>
                     </div>
                     <div className="flex items-center gap-3">

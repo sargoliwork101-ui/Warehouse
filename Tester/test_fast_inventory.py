@@ -1,0 +1,25 @@
+"""Verify the inventory's initial response does not wait for the online USD lookup."""
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_integration_flows import FlowBase
+import services
+
+
+class FastInventoryTest(FlowBase):
+    def test_cached_stats_does_not_call_network_fetch(self):
+        with mock.patch.object(services, 'fetch_daily_usd_price', side_effect=AssertionError('network called')), \
+             mock.patch.object(services, '_use_saved_usd_price', return_value=90000):
+            response = self.get('/api/inventory/stats?cached=1')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()['live_usd_price'], 90000)
+
+    def test_normal_stats_still_fetches_fresh_rate(self):
+        with mock.patch.object(services, 'fetch_daily_usd_price', return_value=110000) as fetch:
+            response = self.get('/api/inventory/stats')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()['live_usd_price'], 110000)
+        fetch.assert_called_once()

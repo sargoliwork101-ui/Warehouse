@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.32 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.35 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -12,9 +12,9 @@
 import time
 import json
 import os
-import re
 from datetime import datetime
 from database import get_db_connection
+from usd_sources import parse_tgju
 
 # ------------------------------------------------------------------------------
 # [تگ: مدیریت حافظه موقت قیمت دلار]
@@ -113,25 +113,8 @@ def fetch_daily_usd_price():
             
             if response.status_code == 200:
                 
-                # --- شروع کد جایگزین شده (نسخه اصلاح شده) ---
-                # تلاش اول: پیدا کردن قیمت با جستجوی هوشمند (Regex)
-                match = re.search(r'price_dollar_rl.*?(\d{1,3}(?:,\d{3})+)', response.text, re.DOTALL | re.IGNORECASE)
-                
-                class MockElement:
-                    def __init__(self, text): self.text = text
-
-                if match:
-                    # ساخت متغیر price_span به صورت مصنوعی تا کدهای پایین خطا ندهند
-                    price_span = MockElement(match.group(1))
-                else:
-                    # تلاش دوم: روش قدیمی
-                    soup = BeautifulSoup(response.text, 'html.parser')
-                    price_span = soup.find("span", {"data-col": "info.last_trade.prc"})
-                # --- پایان کد جایگزین شده ---
-                if price_span:
-                    raw_price = price_span.text.replace(',', '')
-                    price = float(raw_price) / 10 # تبدیل ریال به تومان
-                    
+                price = parse_tgju(response.text)
+                if price is not None:
                     # به‌روزرسانی حافظه موقت
                     USD_CACHE["price"] = price
                     USD_CACHE["date_str"] = today_str

@@ -29,7 +29,8 @@ window.useProjectsLogic = (user, serverStatus) => {
     const [projects, setProjects] = useState([]); 
     const [searchTerm, setSearchTerm] = useState(""); 
     const [loading, setLoading] = useState(true); 
-    const [liveUsdRate, setLiveUsdRate] = useState(window.USD_RATE || 60000);
+    const [liveUsdRate, setLiveUsdRate] = useState(100);
+    const manualUsd = window.useManualUsd(price => setLiveUsdRate(price));
     // وضعیت نرخ دلار برای نشان کنار قیمت (تیک سبز / دایرهٔ گردان / ضربدر قرمز)
     const [usdStatus, setUsdStatus] = useState('init');
     const [usdUpdatedAt, setUsdUpdatedAt] = useState(0);
@@ -71,7 +72,9 @@ window.useProjectsLogic = (user, serverStatus) => {
             const { ok, data } = await fetchAPI('/inventory/stats');
             if (ok) {
                 if (data.live_usd_price) {
-                    setLiveUsdRate(data.live_usd_price);
+                    if (manualUsd.manualRef.current && data.usd_status === 'online') {
+                        manualUsd.offer(data.live_usd_price, () => setLiveUsdRate(data.live_usd_price));
+                    } else if (!manualUsd.manualRef.current) setLiveUsdRate(data.live_usd_price);
                     setUsdUpdatedAt(data.usd_updated_at || 0);
                     if (window.saveLastUsdInfo) {
                         window.saveLastUsdInfo(data.live_usd_price, data.usd_date, data.usd_updated_at);
@@ -423,7 +426,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         searchTerm, setSearchTerm,
         loading, setLoading,
         liveUsdRate, setLiveUsdRate,
-        usdStatus, usdUpdatedAt, usdLoading,
+        usdStatus, usdUpdatedAt, usdLoading, manualUsd,
         usdDisplay: {
             price: liveUsdRate && liveUsdRate > 0 ? liveUsdRate : ((lastUsd && lastUsd.price) || 0),
             status: usdLoading ? 'fetching' : usdStatus,

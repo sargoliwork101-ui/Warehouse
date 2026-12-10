@@ -10,6 +10,7 @@
 # ==============================================================================
 
 import json
+import math
 from datetime import datetime
 
 from flask import jsonify, request, Response
@@ -415,7 +416,19 @@ def register_parts_routes(app, server_state):
     @app.route('/api/inventory/stats', methods=['GET'])
     def get_inventory_stats():
         try:
-            daily_usd_price = services.fetch_daily_usd_price()
+            manual_raw = request.args.get("manual_usd")
+            if manual_raw is not None:
+                try:
+                    manual_price = float(manual_raw)
+                except ValueError:
+                    return jsonify({"error": "نرخ دستی نامعتبر است"}), 400
+                if not math.isfinite(manual_price) or not 0 < manual_price <= 1_000_000_000:
+                    return jsonify({"error": "نرخ دستی نامعتبر است"}), 400
+                daily_usd_price = manual_price
+            else:
+                daily_usd_price = (services._use_saved_usd_price() if request.args.get("cached") == "1"
+                                   else services.fetch_daily_usd_price())
+            calculation_usd_price = daily_usd_price if daily_usd_price > 0 else 100
             usd_date = services.USD_CACHE.get("date_str", "")
             # وضعیت نرخ دلار برای نمایش کنار قیمت در رابط کاربری:
             # online = نرخ تازه گرفته شد | offline_db/offline = قیمت ذخیره‌شده | init = چیزی نداریم
@@ -431,7 +444,7 @@ def register_parts_routes(app, server_state):
                 for row in rows:
                     q = row['quantity'] or 0; p = row['toman_price'] or 0.0; u = row['usd_rate'] or 0.0; min_q = row['min_quantity'] or 0; cat = row['type'] or 'Uncategorized'
                     total_quantity += q
-                    if u > 0 and daily_usd_price > 0: current_part_value_toman = (p / u) * q * daily_usd_price
+                    if u > 0: current_part_value_toman = (p / u) * q * calculation_usd_price
                     else: current_part_value_toman = p * q
                     total_value_toman_calculated += current_part_value_toman
                     if q <= min_q:
@@ -442,8 +455,7 @@ def register_parts_routes(app, server_state):
                         shortages.append({"id": row['id'], "val": row['val'], "pkg": row['package'], "qty": q, "min": min_q, "loc": row['storage_location'], "type": row['type'], "watt": row['watt'], "tolerance": row['tolerance'], "tech": row['tech'], "vendor": row['vendor_name'], "links": links, "invoice_number": row['invoice_number'], "part_code": row['part_code']})
                     if cat not in categories: categories[cat] = {"count": 0, "value": 0}
                     categories[cat]["count"] += q; categories[cat]["value"] += current_part_value_toman
-                if daily_usd_price > 0: total_value_usd_live = total_value_toman_calculated / daily_usd_price
-                else: total_value_usd_live = 0
+                total_value_usd_live = total_value_toman_calculated / calculation_usd_price
                 shortages.sort(key=lambda x: x['qty'])
                 return jsonify({"total_items": total_items, "total_quantity": total_quantity, "total_value_toman": int(total_value_toman_calculated), "total_value_usd_live": round(total_value_usd_live, 2), "live_usd_price": daily_usd_price, "usd_date": usd_date, "usd_status": usd_status, "usd_updated_at": usd_updated_at, "shortages": shortages, "categories": categories})
             finally:

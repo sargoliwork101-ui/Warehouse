@@ -57,6 +57,10 @@ class TestServer:
 
         # مقادیر واقعی نگه داشته می‌شوند تا بعد از تست برگردند
         self._real_db_getter = database.get_db_connection
+        self._real_services_db_getter = services.get_db_connection
+        self._real_usd_cache = services.USD_CACHE.copy()
+        services.USD_CACHE.update({"price": 0, "date_str": "", "status": "init", "next_try": 0, "db_loaded": False, "updated_at": 0})
+        services.get_db_connection = lambda: self.db
         self._real_price = services.fetch_daily_usd_price
         database.get_db_connection = lambda: self.db
 
@@ -92,5 +96,8 @@ class TestServer:
     def stop(self):
         self._server.shutdown()
         database.get_db_connection = self._real_db_getter
+        services.get_db_connection = self._real_services_db_getter
+        services.USD_CACHE.clear()
+        services.USD_CACHE.update(self._real_usd_cache)
         services.fetch_daily_usd_price = self._real_price
         self.db.close()

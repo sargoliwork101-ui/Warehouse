@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.32
+// نسخه: 0.35
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -15,8 +15,7 @@
 const USD_LAST_KEY = 'hy_last_usd_info';
 
 // عدد پیش‌فرض روز اول: وقتی هیچ نرخی دریافت نشده، جای خالی نمایش داده نشود.
-// این عدد فقط «نمایشی» است؛ محاسبات سرور همچنان با نرخ واقعی (صفر) انجام می‌شود
-// و ضربدر قرمز کنارش نشان می‌دهد که این نرخ واقعی نیست.
+// تا دریافت نرخ واقعی یا ورود دستی، عدد ۱۰۰ در محاسبات هم به کار می‌رود.
 const USD_PLACEHOLDER_PRICE = 100;
 
 // ----------------------------------------------------------------------------------------------------
@@ -119,6 +118,57 @@ const UsdRateBadge = ({ status, loading }) => {
     );
 };
 
+// نرخ دستی فقط در عمر همین صفحه نگهداری می‌شود و هر پاسخ آنلاین جداگانه تأیید می‌خواهد.
+const useManualUsd = (onManual) => {
+    const [manual, setManual] = React.useState(null);
+    const manualRef = React.useRef(null);
+    const offered = React.useRef(false);
+    const active = React.useRef(true);
+    const revision = React.useRef(0);
+    React.useEffect(() => () => { active.current = false; revision.current++; }, []);
+    const edit = async () => {
+        if (!window.Swal) return;
+        const result = await window.Swal.fire({
+            title: 'ورود دستی نرخ دلار', input: 'text', inputLabel: 'قیمت به تومان',
+            inputValue: manualRef.current || '', showCancelButton: true,
+            confirmButtonText: 'ثبت', cancelButtonText: 'انصراف',
+            inputValidator: value => {
+                const normalized = String(value || '').replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+                    .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,،\s]/g, '');
+                const number = Number(normalized);
+                if (!normalized || !Number.isFinite(number) || number <= 0 || number > 1000000000)
+                    return 'یک عدد معتبر و مثبت وارد کنید';
+            }
+        });
+        if (!active.current || !result.isConfirmed) return;
+        const number = Number(String(result.value).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+            .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[,،\s]/g, ''));
+        if (!Number.isFinite(number) || number <= 0 || number > 1000000000) return;
+        manualRef.current = number;
+        revision.current++;
+        setManual(number);
+        onManual(number);
+    };
+    const offer = async (price, accept) => {
+        if (!manualRef.current || offered.current || !window.Swal) return;
+        offered.current = true;
+        const currentRevision = revision.current;
+        const result = await window.Swal.fire({
+            title: 'قیمت آنلاین دلار',
+            text: `قیمت سایت TGJU برابر ${Number(price).toLocaleString('en-US')} تومان است. جایگزین نرخ دستی شود؟`,
+            showCancelButton: true, confirmButtonText: 'بله', cancelButtonText: 'نه'
+        });
+        if (active.current && result.isConfirmed && revision.current === currentRevision) {
+            manualRef.current = null;
+            revision.current++;
+            setManual(null);
+            accept();
+        }
+    };
+    return { manual, manualRef, edit, offer };
+};
+window.useManualUsd = useManualUsd;
+
 // ----------------------------------------------------------------------------------------------------
 // [تگ: خط نرخ دلار با نشان وضعیت و ساعت آخرین به‌روزرسانی]
 // این کامپوننت هم در صفحهٔ موجودی و هم در صفحهٔ پروژه‌ها استفاده می‌شود تا نمایش یکسان باشد.
@@ -127,19 +177,21 @@ const UsdRateBadge = ({ status, loading }) => {
 // @param loading آیا درخواست در جریان است؟
 // @param updatedAt زمان آخرین به‌روزرسانی موفق (epoch)
 // ----------------------------------------------------------------------------------------------------
-const UsdRateLine = ({ price, status, loading, updatedAt, className }) => {
+const UsdRateLine = ({ price, status, loading, updatedAt, className, onEdit, manual }) => {
     const hasPrice = Number(price) > 0;
     const shownPrice = hasPrice ? Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(USD_PLACEHOLDER_PRICE);
     const updatedLabel = formatUsdUpdatedAt(updatedAt);
 
     return (
         <span className={className || 'inline-flex items-center flex-wrap gap-1 align-middle'}>
-            <span className="text-emerald-400 font-mono ltr"
-                  title={hasPrice ? 'نرخ جاری سیستم' : 'قیمت پیش‌فرض نمایشی؛ نرخ واقعی دریافت نشده است'}>
+            <button type="button" data-usd-edit onClick={onEdit} className="text-emerald-400 font-mono ltr"
+                  title="برای ورود دستی نرخ دلار کلیک کنید">
                 {shownPrice} T
-            </span>
-            <UsdRateBadge status={status} loading={loading} />
-            {updatedLabel && (
+            </button>
+            {manual && <span className="text-amber-400">دستی</span>}
+            {!manual && (!hasPrice || (Number(price) === USD_PLACEHOLDER_PRICE && status !== 'online')) && <span className="text-red-400">نرخ واقعی دریافت نشده</span>}
+            {!manual && <UsdRateBadge status={status} loading={loading} />}
+            {updatedLabel && !manual && (
                 <span className="text-[10px] text-gray-500 font-bold mr-1" title="زمان آخرین به‌روزرسانی موفق نرخ">
                     آخرین به‌روزرسانی: {updatedLabel}
                 </span>
