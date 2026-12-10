@@ -173,11 +173,14 @@ class UsersTest(unittest.TestCase):
         self.assertEqual(json.loads(row[0]), json.loads(old))
         self.assertEqual(row[1], 'نام تازه')
 
-    def test_main_admin_rename_is_rejected_to_prevent_bypassing_lock(self):
+    def test_main_admin_username_can_be_changed_and_permissions_preserved_on_rename(self):
         user = self.client.get("/api/users", headers=self.headers).get_json()[0]
+        before = self.db.raw.execute("SELECT permissions FROM users WHERE id=?", (user['id'],)).fetchone()[0]
         response = self.post("/api/users/save", {"id": user['id'], "username": "renamed", "role": "admin", "permissions": {}})
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(self.db.raw.execute("SELECT username FROM users WHERE id=?", (user['id'],)).fetchone()[0], 'admin')
+        self.assertEqual(response.status_code, 200)
+        row = self.db.raw.execute("SELECT username, permissions FROM users WHERE id=?", (user['id'],)).fetchone()
+        self.assertEqual(row[0], 'renamed')
+        self.assertEqual(json.loads(row[1]), json.loads(before))
 
     def test_other_administrator_permissions_remain_editable(self):
         self.post("/api/users/save", {"username": "manager", "password": "x", "role": "admin"})

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.58
+// نسخه: 0.59
 // فایل: admin_users.js
 // تهیه کننده: ------
 //
@@ -200,7 +200,7 @@ const UsersPage = ({ serverStatus }) => {
                                 </div>
                                 <div className="space-y-6">
                                     <div className="grid grid-cols-2 gap-4">
-                                        <NexusInput label="نام کاربری *" value={newUser.username} onChange={e=>setNewUser({...newUser, username: e.target.value})} dir="ltr" disabled={!serverStatus || isMainAdmin} className="text-center font-bold tracking-wide text-nexus-accent" />
+                                        <NexusInput label="نام کاربری *" value={newUser.username} onChange={e=>setNewUser({...newUser, username: e.target.value})} dir="ltr" disabled={!serverStatus} className="text-center font-bold tracking-wide text-nexus-accent" />
                                         <NexusInput label={newUser.id ? "تغییر رمز" : "رمز عبور *"} type="password" value={newUser.password} onChange={e=>setNewUser({...newUser, password: e.target.value})} dir="ltr" disabled={!serverStatus} className="text-center font-mono" />
                                     </div>
                                     <div className="space-y-4">

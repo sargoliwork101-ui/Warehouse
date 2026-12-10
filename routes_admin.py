@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.58
+# نسخه: 0.59
 # فایل: routes_admin.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -70,9 +70,6 @@ def register_admin_routes(app, server_state):
                         conn.rollback()
                         return jsonify({"error": "نقش آخرین مدیر قابل تغییر نیست؛ ابتدا مدیر دیگری تعیین کنید."}), 403
                     if target and target[1] == 'admin':
-                        if username != 'admin':
-                            conn.rollback()
-                            return jsonify({"error": "نام کاربری ادمین اصلی قابل تغییر نیست."}), 403
                         # مجوزهای ادمین اصلی حتی با درخواست مستقیم هم تغییر نمی‌کنند.
                         perms_json = target[3]
                     if password and password.strip():

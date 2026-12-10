@@ -54,6 +54,7 @@ class UiPagesTest(unittest.TestCase):
     def test_main_admin_permissions_locked_in_ui_but_new_user_is_editable(self):
         report = self._report("ui_admin_permissions.js")
         self.assertTrue(report['main'])
+        self.assertTrue(report['renameAllowed'])
         self.assertTrue(report['normal'])
 
     def test_inventory_renders_while_dollar_request_is_delayed(self):
