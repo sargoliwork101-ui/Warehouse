@@ -98,7 +98,7 @@ const UsdRateBadge = ({ status, loading }) => {
                 <svg className="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
                      aria-label="به‌روز">
-                    <circle cx="12" cy="12" r="9" strokeOpacity="0.36" />
+                    <circle cx="12" cy="12" r="9" strokeOpacity="0.35" />
                     <path d="M8 12.5l2.5 2.5L16 9.5" />
                 </svg>
             </span>
@@ -111,7 +111,7 @@ const UsdRateBadge = ({ status, loading }) => {
             <svg className="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
                  aria-label="دریافت نشد">
-                <circle cx="12" cy="12" r="9" strokeOpacity="0.36" />
+                <circle cx="12" cy="12" r="9" strokeOpacity="0.35" />
                 <path d="M9 9l6 6M15 9l-6 6" />
             </svg>
         </span>
