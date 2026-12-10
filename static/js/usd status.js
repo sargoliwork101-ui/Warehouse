@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.37
+// نسخه: 0.38
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -118,6 +118,13 @@ const UsdRateBadge = ({ status, loading }) => {
     );
 };
 
+// استایل مشترک پنجره‌های نرخ دلار، مطابق ظاهر تیره برنامه.
+const USD_DIALOG_THEME = {
+    popup: 'usd-dialog-popup', input: 'usd-dialog-input',
+    confirmButton: 'usd-dialog-confirm', cancelButton: 'usd-dialog-cancel',
+    validationMessage: 'usd-dialog-validation'
+};
+
 // نرخ دستی فقط در عمر همین صفحه نگهداری می‌شود و هر پاسخ آنلاین جداگانه تأیید می‌خواهد.
 const useManualUsd = (onManual) => {
     const [manual, setManual] = React.useState(null);
@@ -130,6 +137,7 @@ const useManualUsd = (onManual) => {
         if (!window.Swal) return;
         const result = await window.Swal.fire({
             title: 'ورود دستی نرخ دلار', input: 'text', inputLabel: 'قیمت به تومان',
+            customClass: USD_DIALOG_THEME,
             inputValue: manualRef.current || '', showCancelButton: true,
             confirmButtonText: 'ثبت', cancelButtonText: 'انصراف',
             inputValidator: value => {
@@ -155,6 +163,7 @@ const useManualUsd = (onManual) => {
         const currentRevision = revision.current;
         const result = await window.Swal.fire({
             title: 'قیمت آنلاین دلار',
+            customClass: USD_DIALOG_THEME,
             text: `قیمت سایت TGJU برابر ${Number(price).toLocaleString('en-US')} تومان است. جایگزین نرخ دستی شود؟`,
             showCancelButton: true, confirmButtonText: 'بله', cancelButtonText: 'نه'
         });

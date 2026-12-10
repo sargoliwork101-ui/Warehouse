@@ -45,7 +45,39 @@
     0%, 100% { box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.20), inset 0 0 48px rgba(220, 38, 38, 0.11); }
     50% { box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.50), inset 0 0 64px rgba(220, 38, 38, 0.25); }
 }
-.usd-warning-background { animation: usd-warning-pulse 5s ease-in-out infinite; }
+.usd-warning-background { border-radius: 1rem; animation: usd-warning-pulse 5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
     .usd-warning-background { animation: none; box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.35), inset 0 0 56px rgba(220, 38, 38, 0.18); }
 }
+
+/* پنجره‌های دلار، هماهنگ با پنل‌های تیره و راست‌چین برنامه */
+.swal2-popup.usd-dialog-popup {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    border-radius: 1rem;
+    direction: rtl;
+    font-family: Vazirmatn, sans-serif;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.swal2-popup.usd-dialog-popup .swal2-title { color: #f8fafc; }
+.swal2-popup.usd-dialog-popup .swal2-html-container,
+.swal2-popup.usd-dialog-popup .swal2-input-label { color: #cbd5e1; }
+.swal2-popup .swal2-input.usd-dialog-input {
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 0.75rem;
+    font-family: inherit;
+    direction: ltr;
+}
+.swal2-popup .swal2-input.usd-dialog-input:focus { border-color: #6366f1; }
+.swal2-popup .swal2-confirm.usd-dialog-confirm,
+.swal2-popup .swal2-cancel.usd-dialog-cancel {
+    border-radius: 0.75rem;
+    font-family: inherit;
+    font-weight: 700;
+}
+.swal2-popup .swal2-confirm.usd-dialog-confirm { background-color: #6366f1; color: white; }
+.swal2-popup .swal2-cancel.usd-dialog-cancel { background-color: #334155; color: #e2e8f0; }
+.swal2-popup .usd-dialog-validation { background: #451a1a; color: #fecaca; }

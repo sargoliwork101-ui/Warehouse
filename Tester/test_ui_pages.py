@@ -74,6 +74,11 @@ class UiPagesTest(unittest.TestCase):
         self.assertIn('100,000.00', report['late'])
         self.assertIn('100,000.00', report['afterReturn'])
 
+    def test_real_manual_dollar_dialog_has_theme_and_accepts_input(self):
+        report = self._report("ui_usd_dialog_theme.js")
+        self.assertTrue(report['themed'])
+        self.assertTrue(report['manualApplied'])
+
     def test_every_page_renders_without_errors(self):
         report = self._report("ui_pages_check.js")
         self.assertNotIn("fatal", report, f"خطای مهلک: {report.get('fatal')}")
