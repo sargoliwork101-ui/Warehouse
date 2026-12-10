@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.41
+// نسخه: 0.42
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -128,11 +128,14 @@ const USD_DIALOG_THEME = {
 // وضعیت منابع عمومی مستقل و زمان دریافت هرکدام؛ انتخاب با کاربر است.
 const USD_SOURCE_DIALOG_HTML = `<div class="usd-source-list" aria-label="وضعیت منابع نرخ دلار">
     <div class="usd-source-row" data-usd-source="tgju"><b>TGJU</b><span data-usd-source-status>در حال بررسی…</span>
-        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button></div>
+        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button>
+        <button type="button" class="usd-source-retry" data-usd-retry disabled>تلاش دوباره</button></div>
     <div class="usd-source-row" data-usd-source="alanchand"><b>الان‌چند</b><span data-usd-source-status>در حال بررسی…</span>
-        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button></div>
+        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button>
+        <button type="button" class="usd-source-retry" data-usd-retry disabled>تلاش دوباره</button></div>
     <div class="usd-source-row" data-usd-source="nerkhsanj"><b>نرخ‌سنج</b><span data-usd-source-status>در حال بررسی…</span>
-        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button></div>
+        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button>
+        <button type="button" class="usd-source-retry" data-usd-retry disabled>تلاش دوباره</button></div>
     <small>زمان دریافت توسط برنامه نمایش داده می‌شود؛ زمان خود سایت ممکن است قدیمی‌تر یا نامشخص باشد. برای اعمال، ثبت را بزنید.</small>
 </div>`;
 
@@ -145,6 +148,7 @@ const loadUsdDialogStatus = async (popup) => {
             const row = popup.querySelector(`[data-usd-source="${name}"]`);
             const status = row.querySelector('[data-usd-source-status]');
             const choice = row.querySelector('[data-usd-site-choice]');
+            const retry = row.querySelector('[data-usd-retry]');
             const data = response.data[name] || {};
             const price = Number(data.price);
             const hasPrice = Number.isFinite(price) && price > 0;
@@ -153,6 +157,27 @@ const loadUsdDialogStatus = async (popup) => {
             const when = Number(data.fetched_at) > 0 ? new Date(Number(data.fetched_at) * 1000).toLocaleString('fa-IR') : 'نامشخص';
             const sourceTime = data.source_time || 'نامشخص';
             status.textContent = hasPrice ? `${state}${data.status === 'online' ? '' : '، نرخ ذخیره‌شده در حافظه'}: ${price.toLocaleString('en-US')} تومان | زمان دریافت: ${when} | زمان سایت: ${sourceTime}` : `${state}؛ قیمت در دسترس نیست`;
+            const remaining = Math.max(0, Number(data.retry_after) || 0);
+            const busy = data.busy === true || data.status === 'fetching';
+            const pending = retry.dataset.pending === 'true';
+            retry.disabled = busy || remaining > 0 || pending;
+            retry.textContent = busy ? 'در حال دریافت…' :
+                (remaining > 0 ? `تلاش دوباره (${Math.ceil(remaining)} ثانیه)` : 'تلاش دوباره');
+            retry.onclick = async () => {
+                if (retry.disabled) return;
+                retry.dataset.pending = 'true';
+                retry.disabled = true;
+                retry.textContent = 'درخواست دوباره…';
+                try {
+                    const result = await window.fetchAPI('/usd/retry', { method: 'POST', body: { source: name } });
+                    if (!result.ok && result.status !== 429) status.textContent = 'درخواست تلاش دوباره ناموفق بود';
+                } catch (error) {
+                    status.textContent = 'ارتباط با سرور برای تلاش دوباره ناموفق بود';
+                } finally {
+                    retry.dataset.pending = 'false';
+                    if (popup.isConnected) loadUsdDialogStatus(popup);
+                }
+            };
             choice.disabled = !hasPrice;
             choice.onclick = hasPrice ? () => {
                 const input = popup.querySelector('.swal2-input');
@@ -162,7 +187,7 @@ const loadUsdDialogStatus = async (popup) => {
     } catch (error) {
         if (popup.isConnected) {
             popup.querySelectorAll('[data-usd-source-status]').forEach(status => { status.textContent = 'دریافت وضعیت از سرور ناموفق بود'; });
-            popup.querySelectorAll('[data-usd-site-choice]').forEach(choice => { choice.disabled = true; });
+            popup.querySelectorAll('[data-usd-site-choice], [data-usd-retry]').forEach(button => { button.disabled = true; });
         }
     }
 };

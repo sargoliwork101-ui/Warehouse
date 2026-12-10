@@ -64,6 +64,12 @@ class TestServer:
         self._real_price = services.fetch_daily_usd_price
         self._real_quote_manager = services.PUBLIC_USD_QUOTES
         class FakeQuoteManager:
+            names = ('tgju', 'alanchand', 'nerkhsanj')
+            def __init__(self):
+                self.retries = []
+            def manual_retry(self, name):
+                self.retries.append(name)
+                return {'started': True, 'reason': '', 'retry_after': 60}
             def start_if_due(self):
                 return False
             def snapshot(self):

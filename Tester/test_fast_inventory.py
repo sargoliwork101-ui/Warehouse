@@ -63,3 +63,15 @@ class FastInventoryTest(FlowBase):
         self.assertEqual(response.get_json()['alanchand']['status'], 'offline')
         self.assertEqual(response.get_json()['nerkhsanj']['status'], 'fetching')
         fake.start_if_due.assert_called_once()
+
+    def test_manual_source_retry_requires_valid_source(self):
+        fake = mock.Mock()
+        fake.names = ('tgju', 'alanchand', 'nerkhsanj')
+        fake.manual_retry.return_value = {'started': True, 'retry_after': 60}
+        with mock.patch.object(services, 'PUBLIC_USD_QUOTES', fake):
+            ok = self.post('/api/usd/retry', {'source': 'alanchand'})
+            bad = self.post('/api/usd/retry', {'source': 'not-a-source'})
+        self.assertEqual(ok.status_code, 200)
+        self.assertTrue(ok.get_json()['started'])
+        self.assertEqual(bad.status_code, 400)
+        fake.manual_retry.assert_called_once_with('alanchand')

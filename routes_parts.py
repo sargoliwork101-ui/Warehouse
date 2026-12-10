@@ -419,6 +419,15 @@ def register_parts_routes(app, server_state):
         services.PUBLIC_USD_QUOTES.start_if_due()
         return jsonify(services.PUBLIC_USD_QUOTES.snapshot())
 
+    @app.route('/api/usd/retry', methods=['POST'])
+    def retry_usd_source():
+        payload = request.get_json(silent=True)
+        name = payload.get('source') if isinstance(payload, dict) else None
+        if not isinstance(name, str) or name not in services.PUBLIC_USD_QUOTES.names:
+            return jsonify({'error': 'منبع نرخ نامعتبر است'}), 400
+        result = services.PUBLIC_USD_QUOTES.manual_retry(name)
+        return jsonify(result), 200 if result['started'] else 429
+
     @app.route('/api/usd/status', methods=['GET'])
     def get_usd_status():
         # فقط تصویری از آخرین وضعیت؛ بدون اتصال به اینترنت یا اجرای آمار انبار.

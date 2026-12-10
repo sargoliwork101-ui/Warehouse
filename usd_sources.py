@@ -241,7 +241,7 @@ class SourceQuoteManager:
         self.lock = threading.Lock()
         self.items = {name: {'status': 'init', 'price': None, 'fetched_at': 0,
                              'source_time': '', 'started': 0, 'next_try': 0,
-                             'generation': 0, 'running': False} for name in names}
+                             'generation': 0, 'running': False, 'manual_next_try': 0} for name in names}
 
     def start_if_due(self):
         started = []
@@ -251,11 +251,29 @@ class SourceQuoteManager:
                 if item['running'] or now < item['next_try']:
                     continue
                 item.update(status='fetching', started=now, next_try=now + self.deadline_seconds + self.retry_seconds,
-                            generation=item['generation'] + 1, running=True)
+                            manual_next_try=now + 60, generation=item['generation'] + 1, running=True)
                 started.append((name, item['generation']))
         for name, generation in started:
             threading.Thread(target=self._worker, args=(name, generation), daemon=True).start()
         return bool(started)
+
+    def manual_retry(self, name):
+        """Recheck one known source, limited to once per minute even across users."""
+        now = time.monotonic()
+        with self.lock:
+            if name not in self.items:
+                raise ValueError('unknown source')
+            item = self.items[name]
+            remaining = max(0, math.ceil(item['manual_next_try'] - now))
+            if item['running']:
+                return {'started': False, 'reason': 'busy', 'retry_after': remaining}
+            if remaining:
+                return {'started': False, 'reason': 'cooldown', 'retry_after': remaining}
+            item.update(status='fetching', started=now, next_try=now + self.deadline_seconds + self.retry_seconds,
+                        manual_next_try=now + 60, generation=item['generation'] + 1, running=True)
+            generation = item['generation']
+        threading.Thread(target=self._worker, args=(name, generation), daemon=True).start()
+        return {'started': True, 'reason': '', 'retry_after': 60}
 
     def _worker(self, name, generation):
         try:
@@ -288,7 +306,9 @@ class SourceQuoteManager:
                 if item['status'] == 'fetching' and now - item['started'] >= self.deadline_seconds:
                     item['status'] = 'offline'
                     item['next_try'] = now + self.retry_seconds
-            return {name: {key: item[key] for key in ('status', 'price', 'fetched_at', 'source_time')}
+            return {name: {**{key: item[key] for key in ('status', 'price', 'fetched_at', 'source_time')},
+                           'retry_after': max(0, math.ceil(item['manual_next_try'] - now)),
+                           'busy': item['running']}
                     for name, item in self.items.items()}
 
 

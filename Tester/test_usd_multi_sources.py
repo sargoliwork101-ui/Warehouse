@@ -89,3 +89,45 @@ class MultiUsdSourceTest(unittest.TestCase):
             self.assertEqual(manager.snapshot()['slow']['price'], 150000)
         finally:
             unblock.set()
+
+    def test_manual_retry_only_requested_source_and_respects_limit(self):
+        from usd_sources import SourceQuoteManager
+        called = []
+        first_done = threading.Event()
+        def fetch(source):
+            called.append(source)
+            first_done.set()
+            return (125000, '')
+        manager = SourceQuoteManager(('one', 'two'), fetch)
+        self.assertTrue(manager.manual_retry('one')['started'])
+        self.assertTrue(first_done.wait(1))
+        until = time.monotonic() + 1
+        while manager.snapshot()['one']['status'] == 'fetching' and time.monotonic() < until:
+            time.sleep(.01)
+        again = manager.manual_retry('one')
+        self.assertFalse(again['started'])
+        self.assertGreater(again['retry_after'], 0)
+        self.assertEqual(called, ['one'])
+        self.assertEqual(manager.snapshot()['two']['status'], 'init')
+        with self.assertRaises(ValueError):
+            manager.manual_retry('not-a-source')
+
+    def test_manual_retry_bypasses_automatic_backoff_after_safety_window(self):
+        from usd_sources import SourceQuoteManager
+        complete = threading.Event()
+        manager = SourceQuoteManager(('one',), lambda _: (complete.set() or (140000, '')))
+        manager.items['one']['next_try'] = time.monotonic() + 600
+        self.assertTrue(manager.manual_retry('one')['started'])
+        self.assertTrue(complete.wait(1))
+
+    def test_manual_retry_does_not_duplicate_an_inflight_request(self):
+        from usd_sources import SourceQuoteManager
+        unblock = threading.Event()
+        manager = SourceQuoteManager(('one',), lambda _: (unblock.wait(1) and (110000, '')))
+        try:
+            manager.start_if_due()
+            result = manager.manual_retry('one')
+            self.assertFalse(result['started'])
+            self.assertEqual(result['reason'], 'busy')
+        finally:
+            unblock.set()

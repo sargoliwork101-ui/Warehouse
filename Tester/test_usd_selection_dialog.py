@@ -19,3 +19,10 @@ class UsdSelectionDialogTest(unittest.TestCase):
     def test_themed_sources_list_is_styled(self):
         css = (ROOT / 'static/js/inventory-styles.css').read_text(encoding='utf-8')
         self.assertIn('.usd-source-row', css)
+
+    def test_each_source_has_manual_retry_action_and_cooldown(self):
+        js = (ROOT / 'static/js/usd status.js').read_text(encoding='utf-8')
+        self.assertEqual(js.count('data-usd-retry disabled'), 3)
+        self.assertIn("'/usd/retry'", js)
+        self.assertIn('retry_after', js)
+        self.assertIn('تلاش دوباره', js)

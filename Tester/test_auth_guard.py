@@ -44,6 +44,9 @@ class AuthGuardTest(unittest.TestCase):
                 self.assertEqual(response.status_code, 401, f"{path} بدون توکن باز است")
                 self.assertEqual(response.get_json().get("code"), "UNAUTHORIZED")
 
+    def test_usd_retry_rejects_anonymous(self):
+        self.assertEqual(self.client.post('/api/usd/retry', json={'source': 'tgju'}).status_code, 401)
+
     def test_protected_endpoints_reject_fake_token(self):
         response = self.client.get("/api/parts", headers={"Authorization": "Bearer token-جعلی"})
         self.assertEqual(response.status_code, 401)
