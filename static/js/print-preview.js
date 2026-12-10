@@ -8,7 +8,7 @@
         style.textContent = `
           @page{size:A4 landscape;margin:10mm}
           @media screen{
-           body{background:#e2e8f0!important;margin:0!important;padding:0!important;color:#111}
+           body{background:white!important;margin:0!important;padding:0!important;color:#111}
            .preview-toolbar{box-sizing:border-box;width:100%;font:13px Vazirmatn,sans-serif;direction:rtl;background:#f8fafc;border-bottom:1px solid #94a3b8;padding:8px 16px;position:sticky;top:0;z-index:10}
            .preview-toolbar button{font:inherit;cursor:pointer;padding:6px 14px;margin:2px}
            .preview-paper{box-sizing:border-box;width:297mm;min-height:210mm;margin:15px auto;padding:16mm 10mm 24mm;background:white;box-shadow:0 2px 14px #0003;font-family:Vazirmatn,sans-serif;color:#111}
@@ -17,6 +17,13 @@
            .column-excluded{opacity:.35;text-decoration:line-through;background:#e2e8f0!important}
            .print-repeat-header{display:none}.print-repeat-footer{display:flex;justify-content:space-between;gap:8px;margin-top:25px;font-size:10px}
           }
+          /* رنگ بسیار روشن فقط در سرستون‌ها؛ زمینه گزارش و ردیف‌ها سفید می‌ماند. */
+          .preview-paper>h1,.preview-paper>h2,.preview-paper>.header h1,.preview-paper>.header h2,.report-page-header h1,.report-page-header h2{color:#172c30}
+          .preview-paper .project-info,.preview-paper .totals-box{background:white!important}
+          .print-data-table>thead>tr>th{background-color:#eff7f5!important;color:#172c30!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+          .print-data-table>tbody>tr>td{background-color:white!important;color:#172c30}
+          .print-data-table>thead>tr>th,.print-data-table>tbody>tr>td{border-color:#aabdbd!important}
+          @media screen{.print-data-table .column-excluded{background:#e2e8f0!important}}
           .preview-warning{color:#9f1239;font-weight:bold}.preview-original-signatures{display:none}
           table th{position:relative}table{table-layout:fixed;max-width:100%}th,td{overflow-wrap:anywhere}
           .column-resize{position:absolute;left:-4px;top:0;bottom:0;width:9px;cursor:col-resize;touch-action:none;z-index:2}
@@ -30,7 +37,7 @@
            .report-print-frame{table-layout:auto!important;width:100%;border:0!important;border-collapse:collapse;margin:0!important}
            .report-print-frame>thead{display:table-header-group}.report-print-frame>tfoot{display:table-footer-group}
            .report-print-frame>thead>tr>th,.report-print-frame>tfoot>tr>td,.report-print-frame>tbody>tr>td{border:0!important;padding:0!important}
-           .report-print-frame>thead>tr>th{height:24mm;vertical-align:top;text-align:center}
+           .report-print-frame>thead>tr>th{height:24mm;vertical-align:top;text-align:center;background:transparent!important}
            .report-print-frame>tfoot>tr>td{height:18mm}
            .report-print-frame>tbody>tr{break-inside:auto;page-break-inside:auto}.report-print-frame>tbody>tr>td{vertical-align:top}
            .report-page-header{font:10px Vazirmatn,sans-serif;text-align:center}
@@ -76,6 +83,7 @@
             warning.textContent = tooWide ? 'مجموع عرض ستون‌ها از عرض برگه بیشتر است؛ ممکن است بخشی از جدول چاپ نشود. عرض‌ها را کم کنید.' : '';
         }
         tables.forEach(table => {
+            table.classList.add('print-data-table');
             const headers = Array.from(table.tHead.rows[0].cells);
             if (!headers.length) return;
             const oldColgroup = table.querySelector('colgroup'); if (oldColgroup) oldColgroup.remove();

@@ -1,5 +1,5 @@
 """Real Chromium/PDF regression test, optional browser dependencies supplied externally."""
-import os, subprocess, sys, tempfile, unittest
+import json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -30,6 +30,25 @@ class PrintPageLayoutTest(unittest.TestCase):
                                 self.assertIn('COL', positions)
                             if 'COL' in positions:
                                 self.assertGreater(min(positions['HEADERMARK']), max(positions['COL']))
+            palette = json.loads((Path(folder)/'palette.json').read_text())
+            for name, colors in palette.items():
+                for mode in ('screen', 'print'):
+                    with self.subTest(report=name, mode=mode):
+                        self.assertEqual(colors[mode]['paper'], 'rgb(255, 255, 255)')
+                        self.assertEqual(colors[mode]['body'], 'rgb(255, 255, 255)')
+                        self.assertEqual(colors[mode]['headBg'], 'rgb(239, 247, 245)')
+                        self.assertEqual(colors[mode]['headFg'], 'rgb(23, 44, 48)')
+                        self.assertEqual(colors[mode]['cellBg'], 'rgb(255, 255, 255)')
+                        self.assertEqual(colors[mode]['secondCellBg'], 'rgb(255, 255, 255)')
+                        if name == 'bom':
+                            self.assertEqual(colors[mode]['metaBg'], 'rgb(255, 255, 255)')
+                            self.assertEqual(colors[mode]['totalBg'], 'rgb(255, 255, 255)')
+                self.assertEqual(colors['frameBg'], 'rgba(0, 0, 0, 0)', name)
+                self.assertEqual(colors['excluded']['background'], 'rgb(226, 232, 240)', name)
+                self.assertEqual(colors['excluded']['opacity'], '0.35', name)
+            for name in ('purchase', 'bom', 'withdraw', 'inventory'):
+                data = PdfReader(str(Path(folder)/f'{name}-3.pdf')).pages[0].get_contents().get_data()
+                self.assertIn(b'.9373 .9686 .9608', data, f'{name}: header tint not rendered in PDF')
             hidden = PdfReader(str(Path(folder)/'purchase-hidden.pdf')).pages[0].extract_text()
             self.assertNotIn('CODE0', hidden)
             self.assertIn('PART0', hidden)

@@ -21,6 +21,7 @@ function fixture(kind, count) {
  return html+row.repeat(count)+'</tbody></table><script src="/static/js/print-preview.js"></script></body></html>';
 }
 (async()=>{
+ const palette={};
  const browser=await puppeteer.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true});
  try {
   for(const kind of ['purchase','bom','withdraw','inventory']) for(const count of [3,90]) {
@@ -28,6 +29,30 @@ function fixture(kind, count) {
    const html=fixture(kind,count).replace('<script src="/static/js/print-preview.js"></script>','<script>'+preview+'</script>');
    await page.setContent(html,{waitUntil:'load'});
    await page.waitForSelector('.print-repeat-header');
+   if (count === 3) {
+    const colors = () => {
+      const table = document.querySelector('table:not(.report-print-frame)');
+      const th = table.tHead.rows[0].cells[0], td = table.tBodies[0].rows[0].cells[0];
+      return {paper:getComputedStyle(document.querySelector('.preview-paper')).backgroundColor,
+              body:getComputedStyle(document.body).backgroundColor,
+              headBg:getComputedStyle(th).backgroundColor, headFg:getComputedStyle(th).color,
+              cellBg:getComputedStyle(td).backgroundColor, cellFg:getComputedStyle(td).color,
+              secondCellBg:getComputedStyle(table.tBodies[0].rows[1].cells[0]).backgroundColor,
+              metaBg:document.querySelector('.project-info') ? getComputedStyle(document.querySelector('.project-info')).backgroundColor : null,
+              totalBg:document.querySelector('.totals-box') ? getComputedStyle(document.querySelector('.totals-box')).backgroundColor : null};
+    };
+    palette[kind] = {screen:await page.evaluate(colors)};
+    palette[kind].excluded = await page.evaluate(() => {
+      const th = document.querySelector('table thead th'), button=th.querySelector('.column-visibility');
+      button.click(); const result={background:getComputedStyle(th).backgroundColor, opacity:getComputedStyle(th).opacity}; button.click(); return result;
+    });
+    await page.emulateMediaType('print');
+    palette[kind].print=await page.evaluate(colors);
+    await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
+    palette[kind].frameBg=await page.evaluate(()=>getComputedStyle(document.querySelector('.report-page-header')).backgroundColor);
+    await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    await page.emulateMediaType(null);
+   }
    await page.evaluate(()=>{
     const heading = document.querySelector('.print-repeat-header h1, .print-repeat-header h2') || document.querySelector('.print-repeat-header');
     heading.append(' HEADERMARK');
@@ -43,5 +68,6 @@ function fixture(kind, count) {
    }
    await page.close();
   }
+  fs.writeFileSync(`${process.argv[2]}/palette.json`, JSON.stringify(palette));
  } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1});
