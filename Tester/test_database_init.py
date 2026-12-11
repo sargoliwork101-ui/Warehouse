@@ -5,6 +5,7 @@
 @note  با SQLite در حافظه اجرا می‌شود؛ به MySQL واقعی نیاز ندارد.
 """
 import os
+import sqlite3
 import sys
 import unittest
 
@@ -58,6 +59,69 @@ class DatabaseInitTest(unittest.TestCase):
         database.init_db()
         count = self.db.raw.execute("SELECT COUNT(*) FROM users WHERE username='admin'").fetchone()[0]
         self.assertEqual(count, 1, "اجرای دوبارهٔ init_db نباید کاربر تکراری بسازد")
+
+    def test_primary_admin_id_survives_rename_and_restart(self):
+        database.init_db()
+        user = self.db.raw.execute("SELECT id FROM users WHERE username='admin'").fetchone()[0]
+        self.db.raw.execute("UPDATE users SET username='manager' WHERE id=?", (user,))
+        self.db.commit()
+        database.init_db()
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users WHERE username='admin'").fetchone()[0], 0)
+        self.assertEqual(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone()[0], str(user))
+
+    def test_existing_legacy_admin_is_marked_not_recreated(self):
+        database.init_db()
+        user = self.db.raw.execute("SELECT id FROM users WHERE username='admin'").fetchone()[0]
+        self.db.raw.execute("DELETE FROM app_config WHERE `key`='primary_admin_id'")
+        self.db.commit()
+        database.init_db()
+        self.assertEqual(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone()[0], str(user))
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users").fetchone()[0], 1)
+
+    def test_ambiguous_legacy_users_do_not_create_default_admin(self):
+        database.init_db()
+        self.db.raw.execute("DELETE FROM app_config WHERE `key`='primary_admin_id'")
+        self.db.raw.execute("UPDATE users SET username='manager' WHERE username='admin'")
+        self.db.commit()
+        database.init_db()
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users WHERE username='admin'").fetchone()[0], 0)
+        self.assertIsNone(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone())
+
+    def test_legacy_multiple_admins_require_explicit_choice(self):
+        database.init_db()
+        self.db.raw.execute("DELETE FROM app_config WHERE `key`='primary_admin_id'")
+        self.db.raw.execute("INSERT INTO users (username, password, role) VALUES ('second_manager', 'x', 'admin')")
+        self.db.commit()
+        database.init_db()
+        self.assertIsNone(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone())
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()[0], 2)
+
+    def test_missing_primary_reference_does_not_create_default_admin(self):
+        database.init_db()
+        self.db.raw.execute("UPDATE app_config SET `value`='99999' WHERE `key`='primary_admin_id'")
+        self.db.raw.execute("UPDATE users SET username='manager' WHERE username='admin'")
+        self.db.commit()
+        database.init_db()
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users WHERE username='admin'").fetchone()[0], 0)
+        self.assertEqual(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone()[0], '99999')
+
+    def test_restored_database_keeps_primary_identity_after_rename(self):
+        database.init_db()
+        uid = self.db.raw.execute("SELECT id FROM users WHERE username='admin'").fetchone()[0]
+        self.db.raw.execute("UPDATE users SET username='renamed' WHERE id=?", (uid,))
+        self.db.commit()
+        snapshot = sqlite3.connect(':memory:')
+        try:
+            self.db.raw.backup(snapshot)
+            self.db.raw.execute("UPDATE users SET username='changed_again' WHERE id=?", (uid,))
+            self.db.commit()
+            snapshot.backup(self.db.raw)
+            database.init_db()
+            self.assertEqual(self.db.raw.execute("SELECT username FROM users WHERE id=?", (uid,)).fetchone()[0], 'renamed')
+            self.assertEqual(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone()[0], str(uid))
+            self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users WHERE username='admin'").fetchone()[0], 0)
+        finally:
+            snapshot.close()
 
     def test_default_component_config_inserted_once(self):
         database.init_db()

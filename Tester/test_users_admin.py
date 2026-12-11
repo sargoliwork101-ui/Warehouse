@@ -47,6 +47,7 @@ class UsersTest(unittest.TestCase):
         )
         self.db.raw.execute("INSERT INTO app_config (`key`, `value`) VALUES (?, ?)",
                             ("component_config", json.dumps(DEFAULT_COMPONENT_CONFIG)))
+        self.db.raw.execute("INSERT INTO app_config (`key`,`value`) SELECT 'primary_admin_id', CAST(id AS TEXT) FROM users WHERE username='admin'")
         self.db.commit()
 
         self._real_db_getter = database_module.get_db_connection
@@ -122,12 +123,14 @@ class UsersTest(unittest.TestCase):
 
     def test_non_main_last_admin_cannot_be_deleted(self):
         self.db.raw.execute("UPDATE users SET username='manager' WHERE username='admin'")
+        self.db.raw.execute("INSERT INTO users (username, password, role, permissions) VALUES ('owner', 'x', 'operator', '{}')")
+        self.db.raw.execute("UPDATE app_config SET `value`=(SELECT CAST(id AS TEXT) FROM users WHERE username='owner') WHERE `key`='primary_admin_id'")
         self.db.commit()
         user_id = self.db.raw.execute("SELECT id FROM users WHERE username='manager'").fetchone()[0]
         response = self.client.delete(f"/api/users/delete/{user_id}", headers=self.headers)
         self.assertEqual(response.status_code, 403)
         self.assertIn("آخرین مدیر", response.get_json()["error"])
-        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users").fetchone()[0], 1)
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM users").fetchone()[0], 2)
 
     def test_multiple_admins_allow_demotion_and_delete_but_preserve_main_admin(self):
         self.post("/api/users/save", {"username": "manager", "password": "x", "role": "admin"})
@@ -181,6 +184,72 @@ class UsersTest(unittest.TestCase):
         row = self.db.raw.execute("SELECT username, permissions FROM users WHERE id=?", (user['id'],)).fetchone()
         self.assertEqual(row[0], 'renamed')
         self.assertEqual(json.loads(row[1]), json.loads(before))
+
+    def test_ambiguous_primary_blocks_dangerous_user_changes(self):
+        self.db.raw.execute("UPDATE users SET username='manager' WHERE username='admin'")
+        self.db.raw.execute("DELETE FROM app_config WHERE `key`='primary_admin_id'")
+        self.db.commit()
+        uid = self.db.raw.execute("SELECT id FROM users WHERE username='manager'").fetchone()[0]
+        response = self.post("/api/users/save", {"id": uid, "username": "manager", "role": "admin"})
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('ادمین اصلی مشخص نیست', response.get_json()['error'])
+        self.assertEqual(self.client.delete(f'/api/users/delete/{uid}', headers=self.headers).status_code, 409)
+
+    def test_ambiguous_primary_can_be_selected_only_by_admin_with_password(self):
+        self.db.raw.execute("UPDATE users SET username='manager' WHERE username='admin'")
+        self.db.raw.execute("DELETE FROM app_config WHERE `key`='primary_admin_id'")
+        self.db.commit()
+        login = self.client.post('/api/login', json={'username': 'manager', 'password': 'admin'}).get_json()
+        headers = {'Authorization': 'Bearer ' + login['token']}
+        uid = self.db.raw.execute("SELECT id FROM users WHERE username='manager'").fetchone()[0]
+        url = '/api/users/primary-admin'
+        wrong = self.client.post(url, json={'id': uid, 'password': 'wrong'}, headers=headers)
+        self.assertEqual(wrong.status_code, 403)
+        self.assertIsNone(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone())
+        ok = self.client.post(url, json={'id': uid, 'password': 'admin'}, headers=headers)
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone()[0], str(uid))
+        self.assertEqual(self.client.post(url, json={'id': uid, 'password': 'admin'}, headers=headers).status_code, 409)
+
+    def test_primary_rename_updates_existing_session_identity(self):
+        from auth_session import get_session
+        user = self.client.get('/api/users', headers=self.headers).get_json()[0]
+        response = self.post('/api/users/save', {'id': user['id'], 'username': 'manager', 'role':'admin', 'permissions': {}})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(get_session(self.headers['Authorization'].split()[1])['username'], 'manager')
+
+    def test_primary_selection_rejects_operator_or_non_admin_target(self):
+        self.db.raw.execute("UPDATE users SET username='manager' WHERE username='admin'")
+        self.db.raw.execute("INSERT INTO users (username, password, role, permissions) VALUES (?, ?, ?, ?)", ('op', hash_password('pw'), 'operator', '{}'))
+        self.db.raw.execute("DELETE FROM app_config WHERE `key`='primary_admin_id'")
+        self.db.commit()
+        op_id = self.db.raw.execute("SELECT id FROM users WHERE username='op'").fetchone()[0]
+        token = self.client.post('/api/login', json={'username':'op', 'password':'pw'}).get_json()['token']
+        self.assertEqual(self.client.post('/api/users/primary-admin', json={'id':op_id, 'password':'pw'}, headers={'Authorization':'Bearer '+token}).status_code, 403)
+        manager_token = self.client.post('/api/login', json={'username':'manager', 'password':'admin'}).get_json()['token']
+        self.assertEqual(self.client.post('/api/users/primary-admin', json={'id':op_id, 'password':'admin'}, headers={'Authorization':'Bearer '+manager_token}).status_code, 400)
+        self.assertIsNone(self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone())
+
+    def test_renamed_primary_keeps_protection_and_other_named_admin_not_primary(self):
+        user = self.client.get("/api/users", headers=self.headers).get_json()[0]
+        response = self.post("/api/users/save", {"id": user['id'], "username": "manager", "role": "admin", "permissions": {}})
+        self.assertEqual(response.status_code, 200)
+        response = self.post("/api/users/save", {"id": user['id'], "username": "manager", "role": "admin", "permissions": {"users": False}})
+        self.assertEqual(response.status_code, 200)
+        permissions = self.db.raw.execute("SELECT permissions FROM users WHERE id=?", (user['id'],)).fetchone()[0]
+        self.assertTrue(json.loads(permissions)['users'])
+        self.assertEqual(self.client.delete(f"/api/users/delete/{user['id']}", headers=self.headers).status_code, 403)
+        response = self.post("/api/users/save", {"username": "admin", "password": "x", "role": "operator", "permissions": {"entry": False}})
+        self.assertEqual(response.status_code, 200)
+        users = self.client.get("/api/users", headers=self.headers).get_json()
+        primary = next(x for x in users if x['username'] == 'manager')
+        other = next(x for x in users if x['username'] == 'admin')
+        self.assertTrue(primary['is_primary_admin'])
+        self.assertFalse(other['is_primary_admin'])
+        response = self.post("/api/users/save", {"id": other['id'], "username": "admin", "role": "operator", "permissions": {"entry": True}})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(json.loads(self.db.raw.execute("SELECT permissions FROM users WHERE id=?", (other['id'],)).fetchone()[0])['entry'])
+        self.assertEqual(self.client.delete(f"/api/users/delete/{other['id']}", headers=self.headers).status_code, 200)
 
     def test_other_administrator_permissions_remain_editable(self):
         self.post("/api/users/save", {"username": "manager", "password": "x", "role": "admin"})

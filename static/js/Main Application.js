@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.60
+// نسخه: 0.61
 // فایل: Main Application.js
 // تهیه کننده: ------
 //
@@ -83,7 +83,7 @@ const App = () => {
   // تابع بررسی سطح دسترسی کاربر (Permission Check)
   const hasPerm = useCallback((key) => {
     if (!user) return false;
-    if (user.role === 'admin' || user.username === 'admin') return true; // ادمین دسترسی کامل دارد
+    if (user.role === 'admin') return true; // ادمین دسترسی کامل دارد
     if (!user.permissions || typeof user.permissions !== 'object') return false;
     return !!user.permissions[key];
   }, [user]);
@@ -300,7 +300,7 @@ const App = () => {
                 {activeTab === 'entry' && hasPerm('entry') && <EntryPage setView={setActiveTab} serverStatus={serverStatus} user={user} globalConfig={globalConfig} />}
                 {activeTab === 'withdraw' && hasPerm('withdraw') && <WithdrawPage user={user} serverStatus={serverStatus} />}
                 {activeTab === 'inventory' && hasPerm('inventory') && <InventoryPage />} 
-                {activeTab === 'users' && hasPerm('users') && <UsersPage serverStatus={serverStatus} />}
+                {activeTab === 'users' && hasPerm('users') && <UsersPage serverStatus={serverStatus} user={user} />}
                 {activeTab === 'management' && hasPerm('management') && <ManagementPage globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} />}
                 {activeTab === 'backup' && hasPerm('backup') && <BackupPage />}
                 {activeTab === 'projects' && hasPerm('projects') && <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} />}

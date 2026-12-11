@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.60
+# نسخه: 0.61
 # فایل: routes_admin.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -13,11 +13,12 @@ import os
 import json
 
 import mysql.connector
-from flask import jsonify, request
+from flask import g, jsonify, request
 
 import config
 import database
 from auth_utils import hash_password, parse_permissions_recursive
+from auth_session import rename_user_sessions
 
 
 def _lock_users_for_admin_change(conn, cursor):
@@ -36,11 +37,58 @@ def register_admin_routes(app, server_state):
         try:
             cursor.execute("SELECT id, username, role, full_name, mobile, permissions FROM users")
             users = cursor.fetchall()
+            primary_id = database.primary_admin_id(cursor)
+            unresolved = primary_id is None or not any(u['id'] == primary_id for u in users)
             result = []
             for u in users:
+                u['is_primary_admin'] = u['id'] == primary_id and not unresolved
+                u['primary_admin_unresolved'] = unresolved
                 u['permissions'] = parse_permissions_recursive(u['permissions'])
                 result.append(u)
             return jsonify(result)
+        finally:
+            cursor.close()
+            conn.close()
+
+    @app.route('/api/users/primary-admin', methods=['POST'])
+    def select_primary_admin():
+        data = request.get_json(silent=True) or {}
+        target_id, password = data.get('id'), data.get('password')
+        if type(target_id) is not int or target_id <= 0 or not isinstance(password, str) or not password:
+            return jsonify({"error": "انتخاب مدیر و رمز عبور مدیر واردشده الزامی است."}), 400
+        current = g.current_user
+        if current.get('role') != 'admin':
+            return jsonify({"error": "فقط مدیر واردشده می‌تواند حساب اصلی را تعیین کند."}), 403
+        conn = database.get_db_connection()
+        cursor = conn.cursor()
+        try:
+            users = _lock_users_for_admin_change(conn, cursor)
+            cursor.execute("SELECT id FROM users WHERE username=%s AND password=%s AND role=%s", (current.get('username'), hash_password(password), 'admin'))
+            actor = cursor.fetchone()
+            if not actor:
+                conn.rollback()
+                return jsonify({"error": "رمز عبور مدیر واردشده صحیح نیست یا دسترسی مدیر ندارد."}), 403
+            cursor.execute("SELECT `value` FROM app_config WHERE `key`=%s FOR UPDATE", ('primary_admin_id',))
+            marker = cursor.fetchone()
+            try:
+                stored = int(marker[0]) if marker else None
+            except (ValueError, TypeError):
+                stored = None
+            if stored is not None and any(u[0] == stored for u in users):
+                conn.rollback()
+                return jsonify({"error": "حساب ادمین اصلی قبلاً تعیین شده است."}), 409
+            if not any(u[0] == target_id and u[2] == 'admin' for u in users):
+                conn.rollback()
+                return jsonify({"error": "حساب انتخاب‌شده باید نقش مدیر داشته باشد."}), 400
+            if marker:
+                cursor.execute("UPDATE app_config SET `value`=%s WHERE `key`=%s", (str(target_id), 'primary_admin_id'))
+            else:
+                cursor.execute("INSERT INTO app_config (`key`, `value`) VALUES (%s, %s)", ('primary_admin_id', str(target_id)))
+            conn.commit()
+            return jsonify({"success": True})
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             cursor.close()
             conn.close()
@@ -63,15 +111,22 @@ def register_admin_routes(app, server_state):
             conn = database.get_db_connection()
             cursor = conn.cursor()
             try:
+                renamed_primary_from = None
                 if user_id:
                     users = _lock_users_for_admin_change(conn, cursor)
+                    primary_id = database.primary_admin_id(cursor)
+                    if primary_id is None or not any(u[0] == primary_id for u in users):
+                        conn.rollback()
+                        return jsonify({"error": "حساب ادمین اصلی مشخص نیست؛ پیش از ویرایش کاربران با صاحب سیستم برای تعیین حساب اصلی هماهنگ کنید."}), 409
                     target = next((u for u in users if str(u[0]) == str(user_id)), None)
                     if target and target[2] == 'admin' and role != 'admin' and sum(u[2] == 'admin' for u in users) <= 1:
                         conn.rollback()
                         return jsonify({"error": "نقش آخرین مدیر قابل تغییر نیست؛ ابتدا مدیر دیگری تعیین کنید."}), 403
-                    if target and target[1] == 'admin':
+                    if target and target[0] == primary_id:
                         # مجوزهای ادمین اصلی حتی با درخواست مستقیم هم تغییر نمی‌کنند.
                         perms_json = target[3]
+                        if target[1] != username:
+                            renamed_primary_from = target[1]
                     if password and password.strip():
                         cursor.execute("UPDATE users SET username=%s, password=%s, role=%s, full_name=%s, mobile=%s, permissions=%s WHERE id=%s", 
                                     (username, hash_password(password), role, full_name, mobile, perms_json, user_id))
@@ -83,6 +138,8 @@ def register_admin_routes(app, server_state):
                     cursor.execute("INSERT INTO users (username, password, role, full_name, mobile, permissions) VALUES (%s, %s, %s, %s, %s, %s)", 
                                 (username, hash_password(password), role, full_name, mobile, perms_json))
                 conn.commit()
+                if renamed_primary_from is not None:
+                    rename_user_sessions(renamed_primary_from, username)
                 return jsonify({"success": True})
             finally:
                 cursor.close()
@@ -102,8 +159,12 @@ def register_admin_routes(app, server_state):
         cursor = conn.cursor(dictionary=True)
         try:
             users = _lock_users_for_admin_change(conn, cursor)
+            primary_id = database.primary_admin_id(cursor)
+            if primary_id is None or not any(u['id'] == primary_id for u in users):
+                conn.rollback()
+                return jsonify({"error": "حساب ادمین اصلی مشخص نیست؛ پیش از حذف کاربران با صاحب سیستم برای تعیین حساب اصلی هماهنگ کنید."}), 409
             target = next((u for u in users if u['id'] == id), None)
-            if target and target['username'] == 'admin':
+            if target and target['id'] == primary_id:
                 conn.rollback()
                 return jsonify({"error": "کاربر ادمین اصلی قابل حذف نیست"}), 403
             if target and target['role'] == 'admin' and sum(u['role'] == 'admin' for u in users) <= 1:

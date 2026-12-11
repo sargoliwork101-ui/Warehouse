@@ -55,7 +55,27 @@ class UiPagesTest(unittest.TestCase):
         report = self._report("ui_admin_permissions.js")
         self.assertTrue(report['main'])
         self.assertTrue(report['renameAllowed'])
+        self.assertTrue(report['renamedProtected'])
+        self.assertTrue(report['renamedLocked'])
         self.assertTrue(report['normal'])
+
+    def test_primary_admin_recovery_asks_and_confirms(self):
+        db = self.server.db
+        original = db.raw.execute("SELECT id FROM users WHERE username='admin'").fetchone()[0]
+        db.raw.execute("UPDATE users SET username='manager' WHERE id=?", (original,))
+        db.raw.execute("DELETE FROM app_config WHERE `key`='primary_admin_id'")
+        db.commit()
+        try:
+            report = self._report("ui_primary_recovery.js")
+            self.assertTrue(report['alert'])
+            self.assertTrue(report['dialogText'])
+            self.assertTrue(report['cleared'])
+            self.assertEqual(db.raw.execute("SELECT `value` FROM app_config WHERE `key`='primary_admin_id'").fetchone()[0], str(original))
+        finally:
+            db.raw.execute("DELETE FROM app_config WHERE `key`='primary_admin_id'")
+            db.raw.execute("UPDATE users SET username='admin' WHERE id=?", (original,))
+            db.raw.execute("INSERT INTO app_config (`key`,`value`) VALUES ('primary_admin_id', ?)", (str(original),))
+            db.commit()
 
     def test_inventory_renders_while_dollar_request_is_delayed(self):
         report = self._report("ui_inventory_delayed.js")

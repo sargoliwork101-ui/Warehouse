@@ -43,6 +43,7 @@ class TestServer:
             "INSERT INTO app_config (`key`, `value`) VALUES (?, ?)",
             ("component_config", json.dumps(DEFAULT_COMPONENT_CONFIG)),
         )
+        self.db.raw.execute("INSERT INTO app_config (`key`, `value`) SELECT 'primary_admin_id', CAST(id AS TEXT) FROM users WHERE username='admin'")
         if extra_parts:
             self.db.raw.execute(
                 "INSERT INTO parts (val, quantity, toman_price, type, part_code, min_quantity) "

@@ -48,6 +48,14 @@ def get_session(token: str):
         return dict(session)
 
 
+def rename_user_sessions(old_username: str, new_username: str) -> None:
+    """نگه داشتن نام صحیح نشست‌های فعال پس از تغییر نام حساب اصلی."""
+    with _lock:
+        for session in _sessions.values():
+            if session['username'] == old_username:
+                session['username'] = new_username
+
+
 def revoke_session(token: str) -> bool:
     """حذف نشست (خروج کاربر)"""
     with _lock:

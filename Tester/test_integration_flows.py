@@ -47,6 +47,7 @@ class FlowBase(unittest.TestCase):
             "INSERT INTO app_config (`key`, `value`) VALUES (?, ?)",
             ("component_config", json.dumps(DEFAULT_COMPONENT_CONFIG)),
         )
+        self.db.raw.execute("INSERT INTO app_config (`key`,`value`) SELECT 'primary_admin_id', CAST(id AS TEXT) FROM users WHERE username='admin'")
         self.db.commit()
 
         # همهٔ مسیرهای اتصال برنامه به دیتابیس و شبکه به نسخهٔ آزمایشی وصل می‌شوند

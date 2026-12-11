@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.60 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.61 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -62,6 +62,20 @@ def add_column_safe(conn, table_name, column_name, column_type):
         print(f"Migration Warning ({table_name}.{column_name}): {e}")
     finally:
         cursor.close()
+
+def primary_admin_id(cursor):
+    """فقط شناسه ثبت‌شده را بخوان؛ نبودن آن هرگز بر اساس نام حدس زده نشود."""
+    cursor.execute("SELECT `value` FROM app_config WHERE `key`=%s", ('primary_admin_id',))
+    row = cursor.fetchone()
+    if not row:
+        return None
+    value = row.get('value') if isinstance(row, dict) else row[0]
+    try:
+        parsed = int(value)
+        return parsed if parsed > 0 else None
+    except (TypeError, ValueError):
+        return None
+
 
 # ------------------------------------------------------------------------------
 # [تگ: مقداردهی اولیه دیتابیس]
@@ -181,19 +195,31 @@ def init_db():
         # اضافه کردن ستون edit_reason به لاگ اگر وجود ندارد
         add_column_safe(conn, "purchase_log", "edit_reason", "TEXT")
 
-        # بررسی و ایجاد کاربر ادمین پیش‌فرض (در صورت عدم وجود)
-        cursor.execute("SELECT * FROM users WHERE username = 'admin'")
-        if not cursor.fetchone():
-            # دسترسی‌های کامل برای ادمین (پروژه‌ها نیز اضافه شد)
-            admin_perms = json.dumps({
-                "entry": True, "withdraw": True, "inventory": True, "users": True, 
-                "management": True, "backup": True, "contacts": True, "log": True, 
-                "projects": True
-            })
-            cursor.execute(
-                "INSERT INTO users (username, password, role, full_name, permissions) VALUES (%s, %s, %s, %s, %s)", 
-                ('admin', hash_password('admin'), 'admin', 'مدیر سیستم', admin_perms)
-            )
+        # ثبت هویت پایدار، بدون حدس درباره بانک قدیمی یا بازسازی حساب حذف‌شده.
+        cursor.execute("SELECT `value` FROM app_config WHERE `key`=%s", ('primary_admin_id',))
+        marker = cursor.fetchone()
+        if not marker:
+            cursor.execute("SELECT id FROM users WHERE username=%s AND role=%s", ('admin', 'admin'))
+            legacy = cursor.fetchone()
+            cursor.execute("SELECT COUNT(*) FROM users WHERE role=%s", ('admin',))
+            admin_count = cursor.fetchone()[0]
+            if legacy and admin_count == 1:
+                primary_id = legacy[0]
+            else:
+                cursor.execute("SELECT COUNT(*) FROM users")
+                if cursor.fetchone()[0] == 0:
+                    admin_perms = json.dumps({"entry": True, "withdraw": True, "inventory": True,
+                                              "users": True, "management": True, "backup": True,
+                                              "contacts": True, "log": True, "projects": True})
+                    cursor.execute("INSERT INTO users (username, password, role, full_name, permissions) VALUES (%s, %s, %s, %s, %s)",
+                                   ('admin', hash_password('admin'), 'admin', 'مدیر سیستم', admin_perms))
+                    primary_id = cursor.lastrowid
+                else:
+                    primary_id = None
+                    print("[هشدار] ادمین اصلی مشخص نیست؛ پیش از تغییر کاربران هویت آن باید بررسی شود.")
+            if primary_id is not None:
+                cursor.execute("INSERT INTO app_config (`key`, `value`) VALUES (%s, %s)",
+                               ('primary_admin_id', str(primary_id)))
 
         # درج تنظیمات قطعات پیش‌فرض (اگر قبلاً تنظیم نشده باشد)
         cursor.execute("SELECT `key` FROM app_config WHERE `key` = 'component_config'")

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.60
+// نسخه: 0.61
 // فایل: admin_users.js
 // تهیه کننده: ------
 //
@@ -22,7 +22,7 @@ const { useState, useEffect, useCallback } = React;
 // ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت صفحه مدیریت کاربران]
 // ----------------------------------------------------------------------------------------------------
-const UsersPage = ({ serverStatus }) => {
+const UsersPage = ({ serverStatus, user }) => {
     // ------------------------------------------------------------------------------------------------
     // [تگ: مدیریت وضعیت (State)]
     // users: لیست کاربران دریافتی از سرور.
@@ -41,7 +41,10 @@ const UsersPage = ({ serverStatus }) => {
         id: null, username: '', password: '', role: 'operator', full_name: '', mobile: '', permissions: defaultPerms 
     });
 
-    const isMainAdmin = !!newUser.id && users.some(u => u.id === newUser.id && u.username === 'admin');
+    const [primaryChoice, setPrimaryChoice] = useState('');
+    const [primaryPassword, setPrimaryPassword] = useState('');
+    const primaryUnresolved = users.some(u => u.primary_admin_unresolved);
+    const isMainAdmin = !!newUser.id && users.some(u => u.id === newUser.id && u.is_primary_admin);
 
     // هوک‌های اعلان و دیالوگ
     const notify = useNotify();
@@ -80,6 +83,18 @@ const UsersPage = ({ serverStatus }) => {
                 notify.show('موفقیت', "اطلاعات کاربر با موفقیت ذخیره شد.", 'success'); 
             } else notify.show('خطا', data.error || "خطا در ذخیره کاربر", 'error'); 
         } catch(e) { notify.show('خطای سرور', "ارتباط با سرور برقرار نشد.", 'error'); }
+    };
+
+    const handleSelectPrimary = async () => {
+        const candidate = users.find(u => String(u.id) === primaryChoice && u.role === 'admin');
+        if (!candidate || !primaryPassword) return notify.show('خطا', 'مدیر اصلی را انتخاب کنید و رمز عبور خود را وارد کنید.', 'error');
+        if (!await dialog.ask('تعیین ادمین اصلی', `آیا حساب «${candidate.username}» ادمین اصلی است؟ این انتخاب بعداً از این صفحه قابل تغییر نیست.`, 'warning')) return;
+        try {
+            const {ok, data} = await fetchAPI('/users/primary-admin', {method:'POST', body:{id:candidate.id, password:primaryPassword}});
+            setPrimaryPassword('');
+            if (ok) { setPrimaryChoice(''); await loadUsers(); notify.show('موفقیت', 'ادمین اصلی تعیین شد.', 'success'); }
+            else notify.show('خطا', data.error || 'تعیین ادمین اصلی انجام نشد.', 'error');
+        } catch (e) { setPrimaryPassword(''); notify.show('خطا', 'ارتباط با سرور برقرار نشد.', 'error'); }
     };
 
     // ------------------------------------------------------------------------------------------------
@@ -144,6 +159,18 @@ const UsersPage = ({ serverStatus }) => {
                 <div className="bg-white/5 px-5 py-3 rounded-2xl border border-white/10 flex items-center gap-3"><div className="w-10 h-10 rounded-full bg-nexus-primary/20 flex items-center justify-center text-nexus-primary"><i data-lucide="users" className="w-5 h-5"></i></div><div className="flex flex-col"><span className="text-[10px] text-gray-400">تعداد کل</span><span className="text-white font-bold text-lg">{users.length} کاربر</span></div></div>
             </div>
             
+            {primaryUnresolved && <div className="glass-panel p-5 mb-6 border border-orange-500/40 rounded-2xl space-y-3" role="alert">
+                <p className="text-orange-200 text-sm">ادمین اصلی مشخص نیست. پیش از ویرایش یا حذف کاربران، صاحب سیستم باید حساب اصلی را تعیین کند.</p>
+                {user?.role === 'admin' && <>
+                    <label className="text-sm text-gray-200">انتخاب ادمین اصلی
+                        <select aria-label="انتخاب ادمین اصلی" value={primaryChoice} onChange={e=>setPrimaryChoice(e.target.value)} className="block w-full bg-slate-800 text-white p-2 rounded-lg mt-2">
+                            <option value="">انتخاب کنید</option>{users.filter(u=>u.role === 'admin').map(u=><option key={u.id} value={u.id}>{u.username}</option>)}
+                        </select>
+                    </label>
+                    <NexusInput label="رمز عبور مدیر واردشده" type="password" value={primaryPassword} onChange={e=>setPrimaryPassword(e.target.value)} />
+                    <button type="button" onClick={handleSelectPrimary} disabled={!serverStatus} className="bg-orange-600 text-white rounded-lg px-4 py-2">تعیین ادمین اصلی</button>
+                </>}
+            </div>}
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
                 
                 {/* ------------------------------------------------------------------------------ */}
@@ -155,7 +182,7 @@ const UsersPage = ({ serverStatus }) => {
                     {users.map(u => {
                         const badge = getUserStatusBadge(u);
                         const isEditing = newUser.id === u.id;
-                        const isSuperAdmin = u.username === 'admin'; 
+                        const isSuperAdmin = !!u.is_primary_admin;
                         let displayPerms = u.permissions;
                         if (typeof displayPerms === 'string') { try { displayPerms = JSON.parse(displayPerms); } catch(e){ displayPerms = {}; } }
                         
