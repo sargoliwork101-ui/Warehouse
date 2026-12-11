@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.61
+# نسخه: 0.62
 # فایل: routes_projects.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -282,8 +282,8 @@ def register_projects_routes(app, server_state):
                         cursor.execute("UPDATE parts SET quantity = quantity - %s WHERE id = %s", (deduct, part_id))
                         # تبدیل قیمت به float برای ثبت در لاگ
                         price = float(it['toman_price']) if it['toman_price'] else 0
-                        log_sql = """INSERT INTO purchase_log (part_id, val, quantity_added, unit_price, operation_type, username, reason, timestamp) VALUES (%s, %s, %s, %s, 'EXIT (Project)', %s, %s, NOW())"""
-                        cursor.execute(log_sql, (it['id'], it['val'], -deduct, price, user, f"پروژه: {project_name}"))
+                        log_sql = """INSERT INTO purchase_log (part_id, val, quantity_added, unit_price, operation_type, username, reason, part_code, package, storage_location, timestamp) VALUES (%s, %s, %s, %s, 'EXIT (Project)', %s, %s, %s, %s, %s, NOW())"""
+                        cursor.execute(log_sql, (it['id'], it['val'], -deduct, price, user, f"پروژه: {project_name}", it['part_code'], it['package'], it['storage_location']))
                 conn.commit()
                 return jsonify({"success": True})
             except Exception:

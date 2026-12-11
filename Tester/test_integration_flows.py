@@ -267,7 +267,6 @@ class ProjectFlowTest(FlowBase):
         self.assertEqual(result.get_json()['status'], 'shortage')
         self.assertEqual(self.stock(self.part_id), 100)
 
-    @unittest.expectedFailure  # اصلاح گزارش پروژه طبق درخواست کاربر به بعد موکول شد.
     def test_deduct_writes_complete_log_row(self):
         """لاگ کسر پروژه باید مثل برداشت دستی، کد قطعه/پکیج/لوکیشن را هم ثبت کند."""
         self.save_bom(required=10)

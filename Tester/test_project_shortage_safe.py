@@ -89,6 +89,60 @@ class ProjectSafeDeductTest(FlowBase):
         self.assertEqual(response.status_code, 500)
         self.assertEqual(self.stock(self.part_id), 100)
 
+    def test_project_log_retains_snapshot_and_preserves_old_rows(self):
+        self.save_bom(required=2)
+        self.db.raw.execute("INSERT INTO purchase_log (part_id, part_code, package, storage_location, operation_type) VALUES (?, NULL, NULL, NULL, 'EXIT (Project)')", (self.part_id,))
+        self.db.raw.execute("UPDATE parts SET part_code=?, package=?, storage_location=?, usd_rate=? WHERE id=?", ('P123', '0603', 'قفسه A', 80000, self.part_id))
+        self.db.commit()
+        result = self.post('/api/projects/deduct', {'project_id': self.project_id, 'count': 2})
+        self.assertEqual(result.status_code, 200)
+        self.db.raw.execute("UPDATE parts SET part_code='CHANGED', package='NEW', storage_location='B' WHERE id=?", (self.part_id,))
+        self.db.commit()
+        rows = self.db.raw.execute("SELECT part_code, package, storage_location, quantity_added, reason, unit_price FROM purchase_log WHERE operation_type='EXIT (Project)' ORDER BY log_id").fetchall()
+        self.assertEqual(tuple(rows[0][:3]), (None, None, None))
+        self.assertEqual(tuple(rows[1][:5]), ('P123', '0603', 'قفسه A', -4, 'پروژه: آزمایش'))
+        self.assertEqual(rows[1][5], 1000)
+        self.assertEqual(self.stock(self.part_id), 96)
+        self.assertEqual(self.db.raw.execute('SELECT usd_rate FROM parts WHERE id=?', (self.part_id,)).fetchone()[0], 80000)
+
+    def test_multiple_project_parts_keep_their_own_codes_and_nullable_fields(self):
+        self.add_part(val='قطعه دوم', qty=50)
+        other = next(p for p in self.get('/api/parts').get_json() if p['val'] == 'قطعه دوم')
+        self.save_bom(required=2)
+        self.db.raw.execute('INSERT INTO project_bom (project_id, part_id, quantity) VALUES (?, ?, ?)', (self.project_id, other['id'], 3))
+        self.db.raw.execute("UPDATE parts SET part_code='CODE2', package=NULL, storage_location=NULL WHERE id=?", (other['id'],))
+        self.db.commit()
+        response = self.post('/api/projects/deduct', {'project_id': self.project_id, 'count': 2})
+        self.assertEqual(response.status_code, 200)
+        rows = self.db.raw.execute("SELECT part_id, part_code, package, storage_location, quantity_added FROM purchase_log WHERE operation_type='EXIT (Project)' ORDER BY part_id").fetchall()
+        snapshots = {r['part_id']: tuple(r)[1:] for r in rows}
+        self.assertEqual(snapshots[other['id']], ('CODE2', None, None, -6))
+        self.assertEqual(snapshots[self.part_id][1:], ('0603', 'کشوی A1', -4))
+        self.assertEqual(self.stock(other['id']), 44)
+
+    def test_failure_in_second_log_rolls_back_all_parts_and_logs(self):
+        from unittest.mock import patch
+        from fake_mysql import FakeCursor
+        self.add_part(val='قطعه دوم', qty=100)
+        other = next(p for p in self.get('/api/parts').get_json() if p['val'] == 'قطعه دوم')
+        self.save_bom(required=5)
+        self.db.raw.execute('INSERT INTO project_bom (project_id, part_id, quantity) VALUES (?, ?, ?)', (self.project_id, other['id'], 5))
+        self.db.commit()
+        before = self.db.raw.execute('SELECT COUNT(*) FROM purchase_log').fetchone()[0]
+        original, seen = FakeCursor.execute, []
+        def fail_second(cursor, sql, params=None):
+            if 'INSERT INTO purchase_log' in sql:
+                seen.append(sql)
+                if len(seen) == 2: raise RuntimeError('simulated second log failure')
+            return original(cursor, sql, params)
+        with patch.object(FakeCursor, 'execute', fail_second):
+            result = self.post('/api/projects/deduct', {'project_id': self.project_id, 'count': 1})
+        self.assertEqual(result.status_code, 500)
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(self.stock(self.part_id), 100)
+        self.assertEqual(self.stock(other['id']), 100)
+        self.assertEqual(self.db.raw.execute('SELECT COUNT(*) FROM purchase_log').fetchone()[0], before)
+
     def test_all_shortages_listed_and_no_valid_items_deducted(self):
         self.add_part(val='قطعه دیگر', qty=1)
         other = next(p for p in self.get('/api/parts').get_json() if p['val'] == 'قطعه دیگر')
