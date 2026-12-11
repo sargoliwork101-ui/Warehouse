@@ -1,4 +1,4 @@
-// نسخه: 0.70 — سبد ورود قطعات و برگه انباردار
+// نسخه: 0.71 — سبد ورود قطعات و برگه انباردار
 (function () {
     const snapKeys = ['val','part_code','package','storage_location','type','watt','tolerance','tech'];
     const snapshot = part => Object.fromEntries(snapKeys.map(key => [key, part[key] == null ? null : String(part[key])]));
@@ -7,6 +7,12 @@
         const b = new Uint8Array(16); window.crypto.getRandomValues(b); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
         const hex=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
         return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+    };
+    const priorLinks = value => {
+        if(value == null || value === '') return [];
+        const links = typeof value === 'string' ? JSON.parse(value) : value;
+        if(!Array.isArray(links) || links.some(x=>typeof x !== 'string')) throw new Error('invalid purchase links');
+        return [...links];
     };
     const num = value => Number(String(value).replace(/,/g,'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
     const validDate = value => {
@@ -44,7 +50,10 @@
         useEffect(()=>{
             if (!selected) return;
             if (pending) { notify.show('نتیجه ثبت نامشخص','ابتدا نتیجه ثبت قبلی را در سبد بررسی کنید.','error'); setSelected(null); return; }
-            setDraft({part:selected, qty:'', price:'', usd_rate:'', vendor_name:'', date:window.getJalaliDate ? window.getJalaliDate() : getJalaliDate(), invoice_number:'',reason:'', links:[]});
+            let links;
+            try { links=priorLinks(selected.purchase_links); }
+            catch (_) {notify.show('خطای لینک‌های خرید','خواندن لینک‌های قبلی ممکن نیست؛ برای جلوگیری از حذف اطلاعات، ابتدا لینک‌های قطعه را بررسی کنید.','error');setSelected(null);return;}
+            setDraft({part:selected, qty:'', price:'', usd_rate:'', vendor_name:'', date:window.getJalaliDate ? window.getJalaliDate() : getJalaliDate(), invoice_number:'',reason:'', links});
             setLinkInput('');
             setEditing(null); setSelected(null);
         },[selected, pending]);
@@ -91,6 +100,12 @@
             } catch(_){notify.show('خطا','خواندن قطعه ممکن نشد.','error');} finally{setBusy(false);}
         };
         const print=receipt=>{try {if(!window.openEntryReceiptPrint(receipt)) throw Error();} catch (_) {notify.show('چاپ باز نشد','ورود ثبت شده است؛ برای چاپ از دکمه چاپ مجدد استفاده کنید.','error');}};
+        const printDraft=()=>{
+            if(!items.length || pending || busy) return;
+            const receipt={draft:true,username:user.username,items:items.map(item=>({...item.snapshot,qty:item.qty}))};
+            try {if(!window.openEntryReceiptPrint(receipt)) throw Error();}
+            catch (_) {notify.show('چاپ باز نشد','پنجره چاپ پیش‌نویس مسدود شد؛ سبد ثبت نشده و تغییری نکرده است.','error');}
+        };
         const submit=async()=>{
             if(lock.current || !items.length) return;
             lock.current=true;setBusy(true);
@@ -143,7 +158,7 @@
                     <div data-entry-field="price"><NexusInput label="قیمت هر عدد (تومان) *" value={draft.price} onChange={e=>change('price',formatMoney(e.target.value))} disabled={busy || !serverStatus} /></div>
                     <div data-entry-field="usd_rate"><NexusInput label="نرخ دلار خرید (تومان) *" value={draft.usd_rate} onChange={e=>change('usd_rate',formatMoney(e.target.value))} disabled={busy || !serverStatus} /></div>
                     <div data-entry-field="vendor"><NexusSelect label="نام فروشنده *" value={draft.vendor_name} onChange={e=>change('vendor_name',e.target.value)} options={[...new Set([...(vendorOptions || []), ...(draft.vendor_name ? [draft.vendor_name] : [])])]} disabled={busy || !serverStatus} /></div>
-                    <div data-entry-field="date"><PersianDatePicker label="تاریخ خرید/فاکتور" value={draft.date} onChange={value=>change('date',value)} /></div>
+                    <div data-entry-field="date" className="pt-5"><PersianDatePicker label="تاریخ خرید/فاکتور" value={draft.date} onChange={value=>change('date',value)} /></div>
                     <div data-entry-field="invoice"><NexusInput label="شماره فاکتور" value={draft.invoice_number} onChange={e=>change('invoice_number',e.target.value)} disabled={busy || !serverStatus} placeholder="مثلاً ۱۲۳۴۵" /></div>
                     <div data-entry-field="reason" className="col-span-2"><NexusInput label="پروژه / دلیل خرید" value={draft.reason} onChange={e=>change('reason',e.target.value)} disabled={busy || !serverStatus} /></div>
                     <div data-entry-field="links" className="col-span-2 bg-white/5 p-3 rounded-xl border border-white/5">
@@ -163,7 +178,7 @@
                     <span>{item.snapshot.val} — {item.snapshot.part_code || item.part_id} — محل: {item.snapshot.storage_location || 'ثبت نشده'} — تعداد: {item.qty} — قیمت هر عدد: {item.price} — دلار: {item.usd_rate} — فروشنده: {item.vendor_name} — تاریخ: {item.date}</span>
                     <div className="flex gap-2 mt-2"><button type="button" disabled={busy||!!pending} className="bg-slate-700 rounded px-2 py-1" onClick={()=>edit(i)}>ویرایش</button><button type="button" disabled={busy||!!pending} className="bg-red-900 rounded px-2 py-1" onClick={()=>setItems(old=>old.filter((_,n)=>n!==i))}>حذف</button></div>
                 </div>)}
-                <div className="flex gap-2 mt-4"><button type="button" disabled={busy||!items.length||!serverStatus} className="bg-indigo-600 text-white rounded-lg px-3 py-2" onClick={submit}>{pending?'بررسی دوباره ثبت':'تأیید و ثبت نهایی'}</button><button type="button" disabled={busy} className="bg-slate-700 text-white rounded-lg px-3 py-2" onClick={()=>setBasketOpen(false)}>بستن</button></div>
+                <div className="flex gap-2 mt-4"><button type="button" disabled={busy||!items.length||!serverStatus} className="bg-indigo-600 text-white rounded-lg px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed" onClick={submit}>{pending?'بررسی دوباره ثبت':'تأیید و ثبت نهایی'}</button><button type="button" disabled={busy||!items.length||!!pending} className="bg-slate-700 text-white rounded-lg px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed" onClick={printDraft}>چاپ پیش‌نویس</button><button type="button" disabled={busy} className="bg-slate-700 text-white rounded-lg px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed" onClick={()=>setBasketOpen(false)}>ادامه کار</button></div>
             </div></ModalOverlay>}
             {recentOpen && <ModalOverlay><div className="glass-panel p-5 rounded-xl max-w-2xl w-full max-h-[80vh] overflow-auto" role="dialog" aria-label="برگه‌های ورود"><h2 className="text-white font-bold">برگه‌های ورود</h2>
                 {!recent.length && <p className="text-slate-300">برگه‌ای ثبت نشده است.</p>}

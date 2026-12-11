@@ -101,6 +101,7 @@ class UiPagesTest(unittest.TestCase):
         old_log_ids = {r[0] for r in db.execute('SELECT log_id FROM purchase_log')}
         old_receipts = {r[0] for r in db.execute('SELECT request_id FROM entry_receipts')}
         vendor_id = db.execute("INSERT INTO contacts(name) VALUES (?)", ('فروشنده تست',)).lastrowid
+        db.execute("UPDATE parts SET purchase_links=? WHERE id=?", ('["https://example.test/old"]', part['id']))
         db.commit()
         try:
             report = self._report('ui_entry_receipts.js')

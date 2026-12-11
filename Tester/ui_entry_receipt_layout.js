@@ -12,6 +12,10 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='ورود قطعه'),{timeout:40000});
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='ورود قطعه').click());
   await page.waitForSelector('[aria-label="افزودن موجودی"]');
+  await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='سبد ورود (0)').click());
+  const disabledStyle=await page.evaluate(()=>{const b=[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(x=>x.textContent.trim()==='تأیید و ثبت نهایی');return {disabled:b.disabled,opacity:Number(getComputedStyle(b).opacity),cursor:getComputedStyle(b).cursor}});
+  assert(disabledStyle.disabled && disabledStyle.opacity<0.6 && disabledStyle.cursor==='not-allowed', 'empty button must appear disabled: '+JSON.stringify(disabledStyle));
+  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(b=>b.textContent.trim()==='ادامه کار').click());
   const plus=await page.evaluate(()=>{const b=document.querySelector('button[aria-label="افزودن موجودی"]'),svg=b.querySelector('svg');if(!svg)return null;const a=b.getBoundingClientRect(),c=svg.getBoundingClientRect();return {dx:Math.abs(a.x+a.width/2-c.x-c.width/2),dy:Math.abs(a.y+a.height/2-c.y-c.height/2)}});
   if(!process.env.V70_SKIP_PLUS) assert(plus && plus.dx<1.5 && plus.dy<1.5, 'plus icon must be centered: '+JSON.stringify(plus));
   await page.evaluate(()=>document.querySelector('button[aria-label="افزودن موجودی"]').click());
@@ -21,6 +25,7 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
    assert(info.dx<3 && info.dy<3 && Math.abs(info.ow-info.w)<2 && Math.abs(info.oh-info.h)<2,'dialog must be viewport-centered: '+label+' '+JSON.stringify(info));
   }
   if(!process.env.V70_SKIP_CENTER) await center('افزودن موجودی');
+  const alignment=await page.evaluate(()=>{const a=document.querySelector('[data-entry-field="date"] .nexus-input').getBoundingClientRect(),b=document.querySelector('[data-entry-field="invoice"] input').getBoundingClientRect();return Math.abs(a.top-b.top)});assert(alignment<2,'date and invoice not aligned: '+alignment);
   const vendor=await page.$eval('[data-entry-field="vendor"] select', el=>[...el.options].map(x=>x.value));
   assert(vendor.includes('فروشنده تست'),'contacts not present in vendor dropdown');
   await page.select('[data-entry-field="vendor"] select','فروشنده تست');
@@ -47,10 +52,10 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   assert(visible.ok,'confirmation must be clickable above the entry dialog: '+JSON.stringify(visible));
   const confirm=await page.evaluateHandle(()=>{const h=[...document.querySelectorAll('h3')].find(x=>x.textContent.trim()==='تأیید قطعه');return [...h.closest('.glass-panel').querySelectorAll('button')].find(b=>b.textContent.trim()==='تایید')});
   await confirm.asElement().click();await page.waitForSelector('[role="dialog"][aria-label="سبد ورود"]');
-  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(b=>b.textContent.trim()==='بستن').click());
+  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(b=>b.textContent.trim()==='ادامه کار').click());
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('سبد ورود (')).click());
   await center('سبد ورود');
-  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(b=>b.textContent.trim()==='بستن').click());
+  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(b=>b.textContent.trim()==='ادامه کار').click());
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='برگه‌های ورود و چاپ مجدد').click());
   await center('برگه‌های ورود');
   await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"][aria-label="برگه‌های ورود"] button')].find(b=>b.textContent.trim()==='بستن').click());
