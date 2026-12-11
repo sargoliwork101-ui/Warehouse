@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.65
+// نسخه: 0.66
 // فایل: entry page-logic.js
 // تغییرات: 
 // - رفع خطاهای سینتکسی مربوط به کاراکترهای اسکیپ شده در نسخه قبلی.
@@ -33,7 +33,7 @@ const getPartCode = (p, globalConfig) => {
     return `${prefix}${numeric}`;
 };
 
-const useEntryPageLogic = ({ serverStatus, user, globalConfig }) => {
+const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [] }) => {
     // --- استیت‌های داده ---
     const [formData, setFormData] = useState({ 
         id: null, val: "", unit: "", watt: "", tol: "", pkg: "", type: "Resistor", 
@@ -128,6 +128,8 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig }) => {
         ));
     };
 
+    const entrySearch = useMemo(() => window.EntrySearchEngine.compile(entrySearchTokens, p => getPartCode(p, globalConfig)), [entrySearchTokens, globalConfig]);
+
     // --- فیلتر کردن لیست (موتور اصلی) ---
     const filteredParts = useMemo(() => {
         const normalize = (s) => s ? String(s).toLowerCase().replace(/,/g, '').trim() : '';
@@ -143,7 +145,8 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig }) => {
             if (!p) return false;
 
             // 1. فیلتر دسته‌بندی اصلی (تب بالا)
-            if (activeCategory && normalize(p.type) !== activeCategory) return false;
+            if (!entrySearchTokens.length && activeCategory && normalize(p.type) !== activeCategory) return false;
+            if (!entrySearch.matches(p)) return false;
 
             // 2. فیلتر کد اختصاصی (جداگانه)
             if (filterCode) {
@@ -185,7 +188,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig }) => {
             
             return true;
         });
-    }, [partsList, specConditions, codeFilter, formData.type, globalConfig]);
+    }, [partsList, specConditions, codeFilter, formData.type, globalConfig, entrySearch, entrySearchTokens]);
 
     // --- گزینه‌های داینامیک ---
     const vendorOptions = useMemo(() => {
@@ -414,7 +417,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig }) => {
         errors, setErrors,
         showSummary, setShowSummary,
         linkInput, setLinkInput,
-        duplicates, filteredParts,
+        duplicates, filteredParts, entrySearch,
         vendorOptions, locationOptions,
         currentConfig,
         handleChange, preventNonNumeric,

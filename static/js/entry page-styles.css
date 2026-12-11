@@ -190,3 +190,20 @@
     background: rgba(255, 255, 255, 0.1); cursor: pointer; transition: all 0.2s;
 }
 .filter-chip button:hover { background: rgba(239, 68, 68, 0.8); color: white; }
+/* جستجوی مستقل قطعات */
+.entry-search-panel { padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); color: #cbd5e1; }
+.entry-search-heading, .entry-search-inputs, .entry-search-actions, .entry-search-expression { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.entry-search-heading { justify-content:space-between; margin-bottom:8px; color:#67e8f9; font-size:13px; }
+.entry-search-panel button, .entry-search-panel select, .entry-search-panel input { background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:7px; padding:6px 9px; font-size:12px; }
+.entry-search-panel button { cursor:pointer; }
+.entry-search-panel button:hover { border-color:#818cf8; }
+.entry-search-panel input { flex:1; min-width:150px; }
+.entry-search-actions, .entry-search-expression { margin-top:8px; }
+.entry-search-actions span, .entry-search-hint { color:#a5b4c9; font-size:11px; }
+.entry-search-expression { direction:rtl; }
+.entry-search-token { display:inline-flex; align-items:center; border:1px solid #6366f1; border-radius:7px; overflow:hidden; }
+.entry-search-token button { border:0; border-radius:0; }
+.entry-search-panel .entry-search-operator { color:#a5b4fc; font-weight:bold; }
+.entry-search-panel .entry-search-paren { color:#67e8f9; }
+.entry-search-error { color:#fca5a5; margin-top:8px; font-size:12px; }
+.entry-search-hint { margin-top:7px; }

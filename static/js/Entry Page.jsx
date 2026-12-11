@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.27
+// نسخه: 0.66
 // فایل: EntryPage.jsx
 // تغییرات: 
 // - اضافه شدن حالت Empty State برای جلوگیری از بریده شدن پاپ‌آپ فیلتر در زمان نبود نتیجه.
@@ -13,7 +13,8 @@ const { useEntryPageLogic, getPartCode, DYNAMIC_FIELDS_MAP } = window;
 // [تگ: کامپوننت اصلی]
 // ----------------------------------------------------------------------------------------------------
 const EntryPage = (props) => {
-    const logic = useEntryPageLogic(props);
+    const [entrySearchTokens, setEntrySearchTokens] = useState([]);
+    const logic = useEntryPageLogic({...props, entrySearchTokens});
     const { 
         formData, setFormData, partsList, 
         codeFilter, setCodeFilter,
@@ -22,7 +23,7 @@ const EntryPage = (props) => {
         errors, setErrors,
         showSummary, setShowSummary,
         linkInput, setLinkInput,
-        duplicates, filteredParts,
+        duplicates, filteredParts, entrySearch,
         vendorOptions, locationOptions, currentConfig,
         handleChange, preventNonNumeric, handleAddLink, handleRemoveLink,
         handleSubmit, handleFinalSubmit, handleEdit, handleDelete, getLabel, isVisible
@@ -46,6 +47,9 @@ const EntryPage = (props) => {
                         <div className="col-span-12 lg:col-span-8 flex flex-col order-2 lg:order-1">
                             <div className="glass-panel rounded-2xl flex flex-col relative min-h-[450px]">
                                 
+                                <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error}
+                                    oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} />
+
                                 {/* نوار فیلترهای فعال */}
                                 <ActiveFiltersBar 
                                     codeFilter={codeFilter} 
