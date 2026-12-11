@@ -23,5 +23,5 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const fileInput=d.querySelector('input[type=file]');const file=new w.File(['SELECT 1;'],'flash_backup.sql',{type:'application/sql'});
  Object.defineProperty(fileInput,'files',{configurable:true,value:[file]});fileInput.dispatchEvent(new w.Event('change',{bubbles:true}));await wait(300);
  if(!confirm())throw Error('upload confirmation missing');confirm().click();await wait(400);
- console.log(JSON.stringify({deleted,uploaded:w.__uploaded||null}));w.close();
+ console.log(JSON.stringify({deleted,uploaded:w.__uploaded||null}));process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

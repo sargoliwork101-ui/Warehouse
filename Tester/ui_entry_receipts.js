@@ -21,25 +21,25 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  async function add(qty,price){
   const plus=d.querySelector('[aria-label="افزودن موجودی"]');assert(plus);plus.click();await wait(200);
   const form=d.querySelector('[aria-label="افزودن موجودی"][role=dialog]');assert(form,'entry dialog');
-  if(qty===5){assert(form.textContent.includes('https://example.test/old'),'old link must load');click('بررسی و تأیید قطعه',form);await wait(100);assert(d.querySelector('[aria-label="افزودن موجودی"][role=dialog]'),'invalid input must retain form');assert.equal(submits,0);}
-  set(form.querySelector('[data-entry-field="qty"] input'),String(qty));
+  if(qty===5){assert(form.textContent.includes('https://example.test/old'),'old link must load');click('بررسی و تأیید قطعه',form);await wait(100);assert(d.querySelector('[aria-label="افزودن موجودی"][role=dialog]'),'invalid input must retain form');for(const name of ['qty','price','usd_rate','vendor'])assert(form.querySelector(`[data-entry-field="${name}"] .nexus-input`).className.includes('border-red-500'),name+' not marked invalid');assert.equal(submits,0);}
+  set(form.querySelector('[data-entry-field="qty"] input'),String(qty));await wait(50);if(qty===5){assert(!form.querySelector('[data-entry-field="qty"] input').className.includes('border-red-500'));assert(form.querySelector('[data-entry-field="price"] input').className.includes('border-red-500'));}
   set(form.querySelector('[data-entry-field="price"] input'),String(price));
   set(form.querySelector('[data-entry-field="usd_rate"] input'),'100000');assert.equal(form.querySelector('[data-entry-field="usd_rate"] input').value,'100,000');
   const vendor=form.querySelector('[data-entry-field="vendor"] select');assert([...vendor.options].some(o=>o.value==='فروشنده تست'));selectValue(vendor,'فروشنده تست');
   const date=form.querySelector('[data-entry-field="date"]');date.querySelector('.nexus-input').click();await wait(100);
   let selects=date.querySelectorAll('select');assert.equal(selects.length,3);selectValue(selects[0],'1405');await wait(50);selects=date.querySelectorAll('select');selectValue(selects[1],'9');await wait(50);selects=date.querySelectorAll('select');selectValue(selects[2],'10');await wait(50);click('تایید',date);
-  if(qty===5){set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/item');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(100);assert(form.textContent.includes('https://example.test/item'));set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/remove');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(50);const removeLinks=form.querySelectorAll('[aria-label="حذف لینک خرید"]');assert.equal(removeLinks.length,3);removeLinks[2].click();await wait(50);assert(!form.textContent.includes('https://example.test/remove'));}
+  if(qty===5){set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/item');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(100);assert(form.textContent.includes('https://example.test/item'));set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/remove');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(50);const removeLinks=form.querySelectorAll('[aria-label="حذف لینک خرید"]');assert.equal(removeLinks.length,3);assert(removeLinks[0].querySelector('svg'));removeLinks[2].click();await wait(50);assert(!form.textContent.includes('https://example.test/remove'));}
   click('بررسی و تأیید قطعه',form);await confirm();
   assert(d.querySelector('[aria-label="سبد ورود"]'),'basket missing after add');
  }
  await add(5,1200);
  let basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5'));
- click('ویرایش',basket);await wait(300);let editForm=d.querySelector('[aria-label="افزودن موجودی"][role=dialog]');assert(editForm);set(editForm.querySelector('[data-entry-field="qty"] input'),'5');assert(editForm.textContent.includes('https://example.test/item'),'link must survive editing');click('بررسی و تأیید قطعه',editForm);await confirm();
+ assert(basket.querySelector('[aria-label="ویرایش"] svg')&&basket.querySelector('[aria-label="حذف"] svg'));basket.querySelector('[aria-label="ویرایش"]').click();await wait(300);let editForm=d.querySelector('[aria-label="افزودن موجودی"][role=dialog]');assert(editForm);set(editForm.querySelector('[data-entry-field="qty"] input'),'5');assert(editForm.textContent.includes('https://example.test/item'),'link must survive editing');click('بررسی و تأیید قطعه',editForm);await confirm();
  basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5'));
  click('ادامه کار',basket);await wait(100);await add(7,1700);
  basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5')&&basket.textContent.includes('تعداد: 7'));
  click('ادامه کار',basket);await wait(100);await add(9,1500);basket=d.querySelector('[aria-label="سبد ورود"]');
- const removes=[...basket.querySelectorAll('button')].filter(x=>x.textContent.trim()==='حذف');assert.equal(removes.length,3);removes[2].click();await wait(150);assert(!basket.textContent.includes('تعداد: 9'));
+ const removes=[...basket.querySelectorAll('button[aria-label="حذف"]')];assert.equal(removes.length,3);removes[2].click();await wait(150);assert(!basket.textContent.includes('تعداد: 9'));
  assert.equal(submits,0,'basket should not submit before final confirmation');
  const finalButton=[...basket.querySelectorAll('button')].find(b=>b.textContent.trim()==='تأیید و ثبت نهایی');assert(!finalButton.disabled,'nonempty basket must allow confirmation');
  const beforePrint=await (await w.fetch('/api/parts')).json();
@@ -52,6 +52,6 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  click('بررسی دوباره ثبت',basket);await wait(800);
  assert.equal(submits,2);assert(!d.querySelector('[aria-label="سبد ورود"]'));assert(printed.includes('حواله ورود به انبار'));assert(printed.includes('RES000000001'));assert(!printed.includes('1700'));
  assert(d.body.textContent.includes('چاپ مجدد آخرین برگه'));
- printed='';click('برگه‌های ورود و چاپ مجدد');await wait(350);const history=d.querySelector('[aria-label="برگه‌های ورود"]');assert(history,'saved receipt list missing');click('چاپ مجدد',history);await wait(350);assert(printed.includes('حواله ورود به انبار'),'saved receipt failed to reprint');assert.equal(submits,2);
- assert(!errors.some(x=>/Uncaught/.test(x)),errors.join('\n'));console.log(JSON.stringify({ok:true,submits}));w.close();
+ printed='';click('برگه‌های ورود و چاپ مجدد');await wait(350);const history=d.querySelector('[aria-label="برگه‌های ورود"]');assert(history,'saved receipt list missing');assert(history.querySelector('[title]') && /…/.test(history.querySelector('[title]').textContent));assert(/[۰-۹]/.test(history.textContent),'jalali date must use Persian digits');set(history.querySelector('[aria-label="جستجوی برگه"]'),'no-match-user');click('جستجو',history);await wait(350);assert(history.textContent.includes('برگه‌ای یافت نشد'));click('پاک کردن',history);await wait(350);click('چاپ مجدد',history);await wait(350);assert(printed.includes('حواله ورود به انبار'),'saved receipt failed to reprint');assert.equal(submits,2);
+ assert(!errors.some(x=>/Uncaught/.test(x)),errors.join('\n'));await wait(1000);console.log(JSON.stringify({ok:true,submits}));process.exit(0);
 })().catch(e=>{console.error(e.stack);process.exit(1)});

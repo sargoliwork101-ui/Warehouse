@@ -83,7 +83,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const inventoryManual = content();
   const storedAfterManual = w.localStorage.getItem('hy_selected_usd_source');
   const statsRequests = w.__statsRequests;
-  dom.window.close();
+  // Keep the first jsdom alive until both snapshots have been checked; closing it
+  // while Tailwind has pending mutation callbacks can crash Node during teardown.
   const dom2 = await JSDOM.fromURL(url, {
     runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(window) {
@@ -110,7 +111,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(3000);
   const restored = (d2.body.textContent || '').replace(/\s+/g, ' ');
   console.log(JSON.stringify({status, enabled, inputValue, hasOtherNames, manualApplied: inventory.includes('110,000.00'), inventory, projects, stored, projectManual, inventoryManual, storedAfterManual, restored, statsRequests}));
-  dom2.window.close();
   process.exit(0);
 })().catch(error => {
   console.log(JSON.stringify({ fatal: String(error.message || error) }));

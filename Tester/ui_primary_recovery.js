@@ -12,5 +12,5 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  [...d.querySelectorAll('button')].find(x=>x.textContent.trim()==='تعیین ادمین اصلی').click();await wait(350);
  const dialogText=d.body.textContent.includes('آیا حساب «manager» ادمین اصلی است؟');
  const buttons=[...d.querySelectorAll('button')];const confirm=buttons.find(x=>x.textContent.trim()==='تایید' || x.textContent.trim()==='تأیید'); if(!confirm)throw Error('confirm missing '+buttons.map(x=>x.textContent.trim()).join('|'));confirm.click();await wait(1000);
- console.log(JSON.stringify({alert:!!alert,dialogText,cleared:!d.querySelector('select[aria-label="انتخاب ادمین اصلی"]')}));w.close();
+ console.log(JSON.stringify({alert:!!alert,dialogText,cleared:!d.querySelector('select[aria-label="انتخاب ادمین اصلی"]')}));process.exit(0);
 })().catch(e=>{console.error(e);process.exitCode=1});

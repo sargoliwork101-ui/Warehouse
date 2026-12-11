@@ -28,5 +28,5 @@ const wait = ms => new Promise(r=>setTimeout(r,ms));
   if(!back.ok)throw Error('rename back failed');
   [...d.querySelectorAll('button')].find(b=>b.textContent.trim()==='انصراف')?.click();await wait(400);
   const newBoxes=[...d.querySelectorAll('input[type=checkbox]')];
-  console.log(JSON.stringify({main, renameAllowed, renamedProtected, renamedLocked, normal:newBoxes.length===10&&newBoxes.every(x=>!x.disabled)}));dom.window.close();
+  console.log(JSON.stringify({main, renameAllowed, renamedProtected, renamedLocked, normal:newBoxes.length===10&&newBoxes.every(x=>!x.disabled)}));process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -21,6 +21,28 @@ class EntryReceiptsTest(FlowBase):
     def submit(self, rows, key=None):
         return self.post('/api/entry-receipts', {'request_id': key or self.key, 'items': rows})
 
+    def test_receipt_history_search_and_pagination_beyond_first_hundred(self):
+        import json
+        for i in range(135):
+            key = str(uuid.UUID(int=i+1000))
+            self.db.raw.execute('INSERT INTO entry_receipts(request_id,username,payload_hash,receipt_json,created_at) VALUES (?,?,?,?,?)',
+                (key, 'کاربر ویژه' if i == 0 else 'admin', 'hash', json.dumps({'id':key,'items':[]}), '2025-03-21 12:00:00' if i == 0 else '2026-11-11 12:00:00'))
+        self.db.commit()
+        first=self.get('/api/entry-receipts?page=1').get_json()
+        self.assertEqual(first['total'],135)
+        self.assertEqual(len(first['items']),20)
+        last=self.get('/api/entry-receipts?page=7').get_json()
+        self.assertEqual(len(last['items']),15)
+        target=str(uuid.UUID(int=1000))
+        by_id=self.get('/api/entry-receipts?page=1&q='+target[-8:]).get_json()
+        self.assertEqual([x['id'] for x in by_id['items']], [target])
+        by_name=self.get('/api/entry-receipts?page=1&q=کاربر ویژه').get_json()
+        self.assertEqual(by_name['total'],1)
+        by_date=self.get('/api/entry-receipts?page=1&date=۱۴۰۴/۰۱/۰۱').get_json()
+        self.assertEqual([x['id'] for x in by_date['items']], [target])
+        self.assertEqual(self.get('/api/entry-receipts?page=0').status_code,400)
+        self.assertEqual(self.get('/api/entry-receipts?page=1&date=invalid').status_code,400)
+
     def test_batch_commit_and_reprint_preserve_old_logs(self):
         old = self.get('/api/log').get_json()
         res = self.submit([self.row(p) for p in self.parts])

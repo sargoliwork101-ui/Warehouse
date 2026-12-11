@@ -1,4 +1,4 @@
-# نسخه: 0.72
+# نسخه: 0.73
 """ثبت یکجای ورود قطعات، شناسه ضدتکرار و نگهداری برگه انباردار."""
 import hashlib
 import json
@@ -132,10 +132,46 @@ def register_entry_receipts_routes(app, server_state):
     @app.route('/api/entry-receipts', methods=['GET'])
     def list_entry_receipts():
         if not allowed(): return jsonify({'error': 'دسترسی ورود ندارید.'}), 403
+        # رابط قدیمی همچنان فهرست ۱۰۰ مورد آخر را دریافت می‌کند.
+        paginated = 'page' in request.args
+        if paginated:
+            try:
+                page = int(request.args.get('page', '1'))
+                if page < 1 or page > 1000000: raise ValueError()
+                q = request.args.get('q', '').strip()
+                if len(q) > 200: raise ValueError()
+                selected_date = request.args.get('date', '').strip()
+                day = None
+                if selected_date:
+                    normalized = normalize_purchase_date(selected_date)
+                    y = int(normalized[:4])
+                    # تبدیل بدون وابستگی جدید، با همان تقویم موجود برنامه.
+                    if not 1 <= y <= 9377: raise ValueError()
+                    start = date(y + 621, 1, 1)
+                    day = next((start + timedelta(days=i) for i in range(730)
+                                if tuple(map(int, gregorian_to_jalali(*(start + timedelta(days=i)).timetuple()[:3]).split('/'))) == tuple(map(int, normalized.split('/')))), None)
+                    if day is None: raise ValueError()
+            except (ValueError, OverflowError):
+                return jsonify({'error':'شماره صفحه یا تاریخ جستجو معتبر نیست.'}), 400
         conn = database.get_db_connection(); cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute('SELECT request_id, username, created_at FROM entry_receipts ORDER BY created_at DESC LIMIT 100')
-            return jsonify([{'id': x['request_id'], 'username': x['username'], 'timestamp': str(x['created_at'])} for x in cursor.fetchall()])
+            if not paginated:
+                cursor.execute('SELECT request_id, username, created_at FROM entry_receipts ORDER BY created_at DESC LIMIT 100')
+                return jsonify([{'id': x['request_id'], 'username': x['username'], 'timestamp': str(x['created_at'])} for x in cursor.fetchall()])
+            where=[]; params=[]
+            if q:
+                escaped = q.replace('!', '!!').replace('%', '!%').replace('_', '!_')
+                where.append("(request_id LIKE %s ESCAPE '!' OR username LIKE %s ESCAPE '!')")
+                params.extend(['%' + escaped + '%'] * 2)
+            if day:
+                where.append('created_at >= %s AND created_at < %s')
+                params.extend([day.isoformat() + ' 00:00:00', (day + timedelta(days=1)).isoformat() + ' 00:00:00'])
+            condition = ' WHERE ' + ' AND '.join(where) if where else ''
+            cursor.execute('SELECT COUNT(*) AS total FROM entry_receipts' + condition, params)
+            total = cursor.fetchone()['total']
+            cursor.execute('SELECT request_id, username, created_at FROM entry_receipts' + condition + ' ORDER BY created_at DESC, request_id DESC LIMIT %s OFFSET %s', params + [20, (page-1)*20])
+            items = [{'id': x['request_id'], 'username': x['username'], 'timestamp': str(x['created_at'])} for x in cursor.fetchall()]
+            return jsonify({'items': items, 'total': total, 'page': page, 'page_size': 20})
         finally:
             cursor.close(); conn.close()
 

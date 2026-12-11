@@ -36,6 +36,9 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   const dateConfirm=await page.evaluateHandle(()=>[...document.querySelectorAll('[data-entry-field="date"] button')].find(b=>b.textContent.trim()==='تایید'));
   await dateConfirm.asElement().click();
   assert(!(await page.$('[data-entry-field="date"] select')),'calendar confirmation was not clickable');
+  await page.click('[data-entry-field="date"] .nexus-input');
+  const clearDate=await page.evaluateHandle(()=>[...document.querySelectorAll('[data-entry-field="date"] button')].find(b=>b.textContent.trim()==='پاک کردن'));
+  await clearDate.asElement().click();
   const incomplete=await page.evaluateHandle(()=>[...document.querySelectorAll('[role="dialog"][aria-label="افزودن موجودی"] button')].find(b=>b.textContent.trim()==='بررسی و تأیید قطعه'));
   await incomplete.asElement().click();
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='متوجه شدم'),{timeout:10000});
@@ -43,6 +46,12 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   const toastVisible=await page.evaluate(b=>{const r=b.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return top===b||b.contains(top)},acknowledge);
   assert(toastVisible,'validation error must be visible and clickable above modal');
   await acknowledge.asElement().click();
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-entry-field="qty"] input')).borderTopColor==='rgb(239, 68, 68)',{timeout:10000});
+  for(const field of ['qty','price','usd_rate']) {const color=await page.$eval(`[data-entry-field="${field}"] input`,el=>getComputedStyle(el).borderTopColor);assert.equal(color,'rgb(239, 68, 68)',field+' must be visibly red');}
+  const dateOutline=await page.$eval('[data-entry-field="date"] > div',el=>getComputedStyle(el).outlineColor);assert.equal(dateOutline,'rgb(239, 68, 68)','empty date must be visibly red');
+  await page.click('[data-entry-field="date"] .nexus-input');
+  const restoreDate=await page.evaluateHandle(()=>[...document.querySelectorAll('[data-entry-field="date"] button')].find(b=>b.textContent.trim()==='تایید'));
+  await restoreDate.asElement().click();
   assert.equal(await page.$eval('[data-entry-field="vendor"] select', el=>el.value),'فروشنده تست');
   await page.type('[data-entry-field="qty"] input','5');
   await page.type('[data-entry-field="price"] input','1200');
@@ -55,6 +64,7 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   const confirm=await page.evaluateHandle(()=>{const h=[...document.querySelectorAll('h3')].find(x=>x.textContent.trim()==='تأیید قطعه');return [...h.closest('.glass-panel').querySelectorAll('button')].find(b=>b.textContent.trim()==='تایید')});
   await confirm.asElement().click();await page.waitForSelector('[role="dialog"][aria-label="سبد ورود"]');
   assert(await page.$('[data-entry-basket-row]'),'basket item card missing');
+  assert(await page.$('[data-entry-basket-row] button[aria-label="ویرایش"] svg') && await page.$('[data-entry-basket-row] button[aria-label="حذف"] svg'),'basket icon buttons missing');
   await page.setViewport({width:420,height:600});
   const fits=await page.evaluate(()=>{const dialog=document.querySelector('[role="dialog"][aria-label="سبد ورود"]'),r=dialog.getBoundingClientRect();return [...dialog.querySelectorAll('button')].every(b=>{const q=b.getBoundingClientRect();return q.left>=r.left && q.right<=r.right})});
   assert(fits,'basket buttons should wrap within the dialog on narrow screens');

@@ -47,5 +47,5 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  assert(result().includes('CAP000000002'));assert(!result().includes('RES000000001'));
  clear.click();await wait(150);assert(result().includes('RES000000001'));assert(!result().includes('CAP000000002'));
  assert(!errors.some(x=>/Uncaught|Error:/.test(x)),errors.join('\n'));
- console.log(JSON.stringify({ok:true}));w.close();
+ console.log(JSON.stringify({ok:true}));process.exit(0);
 })().catch(e=>{console.error(e.stack);process.exit(1)});
