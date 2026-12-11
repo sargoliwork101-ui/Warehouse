@@ -1,4 +1,4 @@
-// نسخه: 0.66
+// نسخه: 0.67
 // رابط مستقل ساخت شرط‌های جستجو، بدون تغییر فیلترهای قبلی
 (function () {
     const fields = [
@@ -41,18 +41,19 @@
         const clear = () => { setTokens([]); setValue(''); setEditing(null); };
         return (
             <section className="entry-search-panel" aria-label="جستجوی قطعات">
-                <div className="entry-search-heading"><strong>جستجوی قطعه</strong><button type="button" onClick={clear}>پاک کردن جستجو</button></div>
+                <div className="entry-search-heading"><strong>جستجوی قطعه</strong></div>
                 <div className="entry-search-inputs">
                     <select aria-label="نوع شرط جستجو" value={field} onChange={e => setField(e.target.value)}>
                         {fields.map(([key, text]) => <option value={key} key={key}>{text}</option>)}
                     </select>
                     <input aria-label="عبارت جستجو" placeholder="عبارت جستجو را وارد کنید" value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => {if (e.key === 'Enter') {e.preventDefault(); addCondition();}}} />
                     <button type="button" onClick={addCondition}>{editing !== null ? 'ذخیره شرط' : 'افزودن شرط'}</button>
+                    <button type="button" className="entry-search-clear" onClick={clear} title="پاک کردن جستجو" aria-label="پاک کردن جستجو">×</button>
                     {editing !== null && <button type="button" onClick={() => {setEditing(null); setValue('');}}>انصراف</button>}
-                </div>
-                <div className="entry-search-actions">
                     <button type="button" onClick={() => append({type:'('})}>باز کردن پرانتز (</button>
                     <button type="button" onClick={() => append({type:')'})}>بستن پرانتز )</button>
+                </div>
+                <div className="entry-search-actions">
                     <span>روی AND یا OR کلیک کنید تا تغییر کند. شرط‌ها به ترتیب نمایش بررسی می‌شوند؛ پرانتز اولویت دارد.</span>
                 </div>
                 {tokens.length > 0 && <div className="entry-search-expression" aria-label="شرط‌های جستجو">

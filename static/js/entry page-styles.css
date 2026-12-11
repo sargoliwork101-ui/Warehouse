@@ -196,6 +196,7 @@
 .entry-search-heading { justify-content:space-between; margin-bottom:8px; color:#67e8f9; font-size:13px; }
 .entry-search-panel button, .entry-search-panel select, .entry-search-panel input { background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:7px; padding:6px 9px; font-size:12px; }
 .entry-search-panel button { cursor:pointer; }
+.entry-search-panel .entry-search-clear { min-width:32px; font-size:16px; line-height:1.1; }
 .entry-search-panel button:hover { border-color:#818cf8; }
 .entry-search-panel input { flex:1; min-width:150px; }
 .entry-search-actions, .entry-search-expression { margin-top:8px; }

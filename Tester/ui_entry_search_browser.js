@@ -15,12 +15,26 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const result=()=>[...d.querySelectorAll('.entry-page-container .grid.grid-cols-12.gap-2.items-center.p-3')].map(x=>x.textContent).join(' ');
  assert(result().includes('RES000000001'));assert(!result().includes('CAP000000002'));
  const box=panel.querySelector('[aria-label="عبارت جستجو"]');
+ const row=panel.querySelector('.entry-search-inputs');
+ const clear=panel.querySelector('button[aria-label="پاک کردن جستجو"]');
+ assert(clear && clear.title==='پاک کردن جستجو' && clear.textContent.trim()==='×', 'clear button should be icon with tooltip');
+ assert.strictEqual(clear.parentElement,row,'clear button should be beside search input');
+ const add=[...row.querySelectorAll('button')].find(b=>b.textContent.trim()==='افزودن شرط');
+ assert(add && (clear.previousElementSibling===add || clear.nextElementSibling===add),'clear should be adjacent to add');
+ for (const label of ['باز کردن پرانتز (','بستن پرانتز )']) {
+   const b=[...row.querySelectorAll('button')].find(x=>x.textContent.trim()===label);
+   assert(b, 'parentheses must be in the search input row: '+label);
+ }
+
  input(box,'CAP000000002');const select=panel.querySelector('select');select.value='code';select.dispatchEvent(new w.Event('change',{bubbles:true}));click('افزودن شرط');await wait(300);
  assert(result().includes('CAP000000002'),'search must find another category');assert(!result().includes('RES000000001'));
  const codeFilter=d.querySelector('.filter-icon-btn');assert(codeFilter);codeFilter.click();await wait(100);input(d.querySelector('.filter-popup input'),'RES');await wait(200);
  assert(panel.textContent.includes('فیلترهای قدیمی نیز فعال'));assert(!result().includes('CAP000000002'));
+ clear.click();await wait(150);assert(panel.textContent.includes('فیلترهای قدیمی نیز فعال'),'clear must retain old filter');
+ assert(d.querySelector('.active-filters-bar .filter-chip'),'old filter unexpectedly removed');
+ input(box,'CAP000000002');click('افزودن شرط');await wait(150);
  const chip=d.querySelector('.active-filters-bar .filter-chip button');assert(chip);chip.click();await wait(200);assert(result().includes('CAP000000002'));
- click('پاک کردن جستجو');await wait(200);assert(result().includes('RES000000001'));assert(!result().includes('CAP000000002'));
+ clear.click();await wait(200);assert(result().includes('RES000000001'));assert(!result().includes('CAP000000002'));
  click('باز کردن پرانتز (');await wait(100);assert(panel.querySelector('[role=alert]'));
  input(box,'CAP000000002');click('افزودن شرط');await wait(100);
  input(box,'RES000000001');click('افزودن شرط');await wait(100);
@@ -30,7 +44,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  assert(!panel.querySelector('[role=alert]'));assert(!result().includes('CAP000000002'));assert(result().includes('RES000000001'));
  const edit=panel.querySelector('[title="ویرایش شرط"]');assert(edit);edit.click();await wait(100);input(box,'CAP000000002');click('ذخیره شرط');await wait(200);
  assert(result().includes('CAP000000002'));assert(!result().includes('RES000000001'));
- click('پاک کردن جستجو');await wait(150);assert(result().includes('RES000000001'));assert(!result().includes('CAP000000002'));
+ clear.click();await wait(150);assert(result().includes('RES000000001'));assert(!result().includes('CAP000000002'));
  assert(!errors.some(x=>/Uncaught|Error:/.test(x)),errors.join('\n'));
  console.log(JSON.stringify({ok:true}));w.close();
 })().catch(e=>{console.error(e.stack);process.exit(1)});
