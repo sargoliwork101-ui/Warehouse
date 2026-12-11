@@ -15,6 +15,8 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='سبد ورود (0)').click());
   const disabledStyle=await page.evaluate(()=>{const b=[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(x=>x.textContent.trim()==='تأیید و ثبت نهایی');return {disabled:b.disabled,opacity:Number(getComputedStyle(b).opacity),cursor:getComputedStyle(b).cursor}});
   assert(disabledStyle.disabled && disabledStyle.opacity<0.6 && disabledStyle.cursor==='not-allowed', 'empty button must appear disabled: '+JSON.stringify(disabledStyle));
+  const continueColor=await page.evaluate(()=>{const b=[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(x=>x.textContent.trim()==='ادامه کار');return getComputedStyle(b).backgroundColor});
+  assert.equal(continueColor,'rgb(251, 191, 36)','continue button should be amber and readable');
   await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(b=>b.textContent.trim()==='ادامه کار').click());
   const plus=await page.evaluate(()=>{const b=document.querySelector('button[aria-label="افزودن موجودی"]'),svg=b.querySelector('svg');if(!svg)return null;const a=b.getBoundingClientRect(),c=svg.getBoundingClientRect();return {dx:Math.abs(a.x+a.width/2-c.x-c.width/2),dy:Math.abs(a.y+a.height/2-c.y-c.height/2)}});
   if(!process.env.V70_SKIP_PLUS) assert(plus && plus.dx<1.5 && plus.dy<1.5, 'plus icon must be centered: '+JSON.stringify(plus));
@@ -52,6 +54,11 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   assert(visible.ok,'confirmation must be clickable above the entry dialog: '+JSON.stringify(visible));
   const confirm=await page.evaluateHandle(()=>{const h=[...document.querySelectorAll('h3')].find(x=>x.textContent.trim()==='تأیید قطعه');return [...h.closest('.glass-panel').querySelectorAll('button')].find(b=>b.textContent.trim()==='تایید')});
   await confirm.asElement().click();await page.waitForSelector('[role="dialog"][aria-label="سبد ورود"]');
+  assert(await page.$('[data-entry-basket-row]'),'basket item card missing');
+  await page.setViewport({width:420,height:600});
+  const fits=await page.evaluate(()=>{const dialog=document.querySelector('[role="dialog"][aria-label="سبد ورود"]'),r=dialog.getBoundingClientRect();return [...dialog.querySelectorAll('button')].every(b=>{const q=b.getBoundingClientRect();return q.left>=r.left && q.right<=r.right})});
+  assert(fits,'basket buttons should wrap within the dialog on narrow screens');
+  await page.setViewport({width:1280,height:720});
   await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(b=>b.textContent.trim()==='ادامه کار').click());
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('سبد ورود (')).click());
   await center('سبد ورود');

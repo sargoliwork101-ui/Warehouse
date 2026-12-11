@@ -1,4 +1,4 @@
-// نسخه: 0.71 — سبد ورود قطعات و برگه انباردار
+// نسخه: 0.72 — سبد ورود قطعات و برگه انباردار
 (function () {
     const snapKeys = ['val','part_code','package','storage_location','type','watt','tolerance','tech'];
     const snapshot = part => Object.fromEntries(snapKeys.map(key => [key, part[key] == null ? null : String(part[key])]));
@@ -170,15 +170,18 @@
                 </div>
                 <div className="flex gap-2 mt-4"><button type="button" disabled={busy} className="bg-indigo-600 text-white rounded-lg px-3 py-2" onClick={add}>بررسی و تأیید قطعه</button><button type="button" disabled={busy} className="bg-slate-700 text-white rounded-lg px-3 py-2" onClick={()=>setDraft(null)}>انصراف</button></div>
             </div></ModalOverlay>}
-            {basketOpen && <ModalOverlay><div className="glass-panel border border-white/10 p-5 rounded-xl max-w-3xl w-full max-h-[85vh] overflow-auto" role="dialog" aria-label="سبد ورود">
-                <h2 className="font-bold text-white">سبد ورود قطعات</h2>
-                {pending && <p className="text-amber-300 text-sm">نتیجه ثبت قبلی نامشخص است؛ برای جلوگیری از تکرار، ابتدا همان ثبت را دوباره بررسی کنید.</p>}
-                {!items.length && <p className="text-slate-300 p-3">سبد ورود خالی است.</p>}
-                {items.map((item,i)=><div className="border-b border-white/10 p-3 text-sm text-white" key={i}>
-                    <span>{item.snapshot.val} — {item.snapshot.part_code || item.part_id} — محل: {item.snapshot.storage_location || 'ثبت نشده'} — تعداد: {item.qty} — قیمت هر عدد: {item.price} — دلار: {item.usd_rate} — فروشنده: {item.vendor_name} — تاریخ: {item.date}</span>
-                    <div className="flex gap-2 mt-2"><button type="button" disabled={busy||!!pending} className="bg-slate-700 rounded px-2 py-1" onClick={()=>edit(i)}>ویرایش</button><button type="button" disabled={busy||!!pending} className="bg-red-900 rounded px-2 py-1" onClick={()=>setItems(old=>old.filter((_,n)=>n!==i))}>حذف</button></div>
-                </div>)}
-                <div className="flex gap-2 mt-4"><button type="button" disabled={busy||!items.length||!serverStatus} className="bg-indigo-600 text-white rounded-lg px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed" onClick={submit}>{pending?'بررسی دوباره ثبت':'تأیید و ثبت نهایی'}</button><button type="button" disabled={busy||!items.length||!!pending} className="bg-slate-700 text-white rounded-lg px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed" onClick={printDraft}>چاپ پیش‌نویس</button><button type="button" disabled={busy} className="bg-slate-700 text-white rounded-lg px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed" onClick={()=>setBasketOpen(false)}>ادامه کار</button></div>
+            {basketOpen && <ModalOverlay><div className="glass-panel border border-white/10 p-5 rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-auto shadow-2xl" role="dialog" aria-label="سبد ورود">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+                    <h2 className="font-bold text-white text-lg">سبد ورود قطعات</h2>
+                    <span className="text-xs text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 rounded-full px-3 py-1">{items.length} ردیف</span>
+                </div>
+                {pending && <p className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-sm">نتیجه ثبت قبلی نامشخص است؛ برای جلوگیری از تکرار، ابتدا همان ثبت را دوباره بررسی کنید.</p>}
+                {!items.length && <p className="text-slate-300 text-sm text-center p-6 mt-4 rounded-xl border border-white/10 bg-white/5">سبد ورود خالی است.</p>}
+                <div className="space-y-3 mt-4">{items.map((item,i)=><div data-entry-basket-row className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-white" key={i}>
+                    <span className="leading-7 break-words">{item.snapshot.val} — {item.snapshot.part_code || item.part_id} — محل: {item.snapshot.storage_location || 'ثبت نشده'} — تعداد: {item.qty} — قیمت هر عدد: {item.price} — دلار: {item.usd_rate} — فروشنده: {item.vendor_name} — تاریخ: {item.date}</span>
+                    <div className="flex flex-wrap gap-2 mt-3"><button type="button" disabled={busy||!!pending} className="bg-slate-700 hover:bg-slate-600 rounded-lg px-3 py-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={()=>edit(i)}>ویرایش</button><button type="button" disabled={busy||!!pending} className="bg-red-900 hover:bg-red-800 rounded-lg px-3 py-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={()=>setItems(old=>old.filter((_,n)=>n!==i))}>حذف</button></div>
+                </div>)}</div>
+                <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-white/10"><button type="button" disabled={busy||!items.length||!serverStatus} className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl px-4 py-2.5 transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={submit}>{pending?'بررسی دوباره ثبت':'تأیید و ثبت نهایی'}</button><button type="button" disabled={busy||!items.length||!!pending} className="bg-slate-700 hover:bg-slate-600 text-white rounded-xl px-4 py-2.5 transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={printDraft}>چاپ پیش‌نویس</button><button type="button" disabled={busy} className="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold rounded-xl px-4 py-2.5 transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={()=>setBasketOpen(false)}>ادامه کار</button></div>
             </div></ModalOverlay>}
             {recentOpen && <ModalOverlay><div className="glass-panel p-5 rounded-xl max-w-2xl w-full max-h-[80vh] overflow-auto" role="dialog" aria-label="برگه‌های ورود"><h2 className="text-white font-bold">برگه‌های ورود</h2>
                 {!recent.length && <p className="text-slate-300">برگه‌ای ثبت نشده است.</p>}
