@@ -177,17 +177,41 @@ class DataIntegrityProbeTest(FlowBase):
         self.add_part()
         self.part = self.get("/api/parts").get_json()[0]
 
-    @unittest.expectedFailure
     def test_edit_cannot_make_stock_negative(self):
-        """ایراد: ویرایش قطعه موجودی را بدون بررسی منفی می‌پذیرد."""
+        """ویرایش منفی نباید موجودی، مشخصات یا تاریخچه را تغییر دهد."""
         part = self.part
-        self.post("/api/save", {"id": part["id"], "val": part["val"], "watt": part["watt"],
+        before_parts = self.get("/api/parts").get_json()
+        before_logs = self.get("/api/log").get_json()
+        response = self.post("/api/save", {"id": part["id"], "val": "نام تغییر یافته", "watt": part["watt"],
                                 "tol": part["tolerance"], "pkg": part["package"], "type": part["type"],
                                 "date": "2026-12-09", "qty": -20, "price": "1000", "reason": "تست",
                                 "min_qty": 5, "vendor_name": "فروشنده",
                                 "location": part["storage_location"], "tech": part["tech"],
                                 "usd_rate": "100000"})
-        self.assertGreaterEqual(self.stock(part["id"]), 0)
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(response.get_json().get("error"))
+        self.assertEqual(self.get("/api/parts").get_json(), before_parts)
+        self.assertEqual(self.get("/api/log").get_json(), before_logs)
+
+    def test_edit_negative_fraction_is_rejected_before_rounding(self):
+        response = self.post("/api/save", {"id": self.part["id"], "qty": -0.5})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.stock(self.part["id"]), 100)
+        self.assertEqual(len(self.get("/api/log").get_json()), 1)
+
+    def test_edit_stock_to_zero_is_allowed_and_logged(self):
+        part = self.part
+        response = self.post("/api/save", {"id": part["id"], "val": part["val"], "watt": part["watt"],
+                                "tol": part["tolerance"], "pkg": part["package"], "type": part["type"],
+                                "date": "2026-12-09", "qty": 0, "price": "1000", "reason": "تست",
+                                "min_qty": 5, "vendor_name": "فروشنده",
+                                "location": part["storage_location"], "tech": part["tech"],
+                                "usd_rate": "100000"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.stock(part["id"]), 0)
+        logs = self.get("/api/log").get_json()
+        self.assertTrue(any(log["part_id"] == part["id"] and log["quantity_added"] == -100
+                            and log["operation_type"] == "UPDATE (Decrease)" for log in logs))
 
     @unittest.expectedFailure
     def test_min_quantity_zero_is_kept(self):

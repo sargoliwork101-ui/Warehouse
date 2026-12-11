@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.63
+# نسخه: 0.64
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -12,6 +12,7 @@
 import json
 import math
 from datetime import datetime
+from decimal import Decimal
 
 from flask import jsonify, request, Response
 
@@ -140,6 +141,10 @@ def register_parts_routes(app, server_state):
                 if part_id:
                     cursor.execute("SELECT id FROM parts WHERE id = %s", (part_id,))
                     if not cursor.fetchone(): part_id = None
+
+                # در ویرایش، تعداد نهایی منفی مجاز نیست؛ پیش از هر تغییر رد شود.
+                if part_id and Decimal(str(d.get("qty") or 0)) < 0:
+                    return jsonify({"success": False, "error": "موجودی قطعه نمی‌تواند منفی باشد."}), 400
 
                 # تولید کد قطعه خودکار (اگر جدید باشد)
                 part_code = d.get("part_code", "")
