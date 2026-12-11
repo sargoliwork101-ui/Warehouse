@@ -1,4 +1,4 @@
-// نسخه: 0.67
+// نسخه: 0.68
 // رابط مستقل ساخت شرط‌های جستجو، بدون تغییر فیلترهای قبلی
 (function () {
     const fields = [
@@ -50,8 +50,8 @@
                     <button type="button" onClick={addCondition}>{editing !== null ? 'ذخیره شرط' : 'افزودن شرط'}</button>
                     <button type="button" className="entry-search-clear" onClick={clear} title="پاک کردن جستجو" aria-label="پاک کردن جستجو">×</button>
                     {editing !== null && <button type="button" onClick={() => {setEditing(null); setValue('');}}>انصراف</button>}
-                    <button type="button" onClick={() => append({type:'('})}>باز کردن پرانتز (</button>
-                    <button type="button" onClick={() => append({type:')'})}>بستن پرانتز )</button>
+                    <button type="button" title="باز کردن پرانتز" aria-label="باز کردن پرانتز" onClick={() => append({type:'('})}>(</button>
+                    <button type="button" title="بستن پرانتز" aria-label="بستن پرانتز" onClick={() => append({type:')'})}>)</button>
                 </div>
                 <div className="entry-search-actions">
                     <span>روی AND یا OR کلیک کنید تا تغییر کند. شرط‌ها به ترتیب نمایش بررسی می‌شوند؛ پرانتز اولویت دارد.</span>
@@ -68,7 +68,6 @@
                 </div>}
                 {error && <div className="entry-search-error" role="alert">{error}</div>}
                 {oldFiltersActive && <div className="entry-search-hint">فیلترهای قدیمی نیز فعال‌اند و نتیجه را محدود می‌کنند؛ در نوار فیلترها می‌توانید آن‌ها را پاک کنید.</div>}
-                {tokens.length > 0 && <div className="entry-search-hint">جستجو در همه دسته‌ها انجام می‌شود؛ دسته فرم ثبت تغییر نمی‌کند.</div>}
             </section>
         );
     }
