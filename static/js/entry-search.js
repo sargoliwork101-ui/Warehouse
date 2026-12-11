@@ -1,4 +1,4 @@
-// نسخه: 0.73
+// نسخه: 0.74
 // موتور مستقل جستجوی قطعات؛ ترتیب ارزیابی در هر پرانتز از اولین شرط به بعد است.
 (function (root) {
     'use strict';
@@ -9,6 +9,7 @@
         package: p => p.package,
         location: p => p.storage_location,
         vendor: p => p.vendor_name,
+        description: p => p.part_description,
         specs: p => [p.watt, p.tolerance, p.tech, p.list5, p.list6, p.list7, p.list8, p.list9, p.list10].filter(v => v != null).join(' ')
     };
     function normalize(value) {

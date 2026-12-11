@@ -208,3 +208,14 @@
 .entry-search-panel .entry-search-paren { color:#67e8f9; }
 .entry-search-error { color:#fca5a5; margin-top:8px; font-size:12px; }
 .entry-search-hint { margin-top:7px; }
+
+/* صفحه ورود: هر ستون مستقل از دیگری پیمایش می‌شود. */
+@media (min-width: 1024px) {
+    .entry-list-scroll, .entry-form-scroll {
+        max-height: calc(100vh - 180px);
+        min-height: 0;
+        overflow-y: auto;
+        align-self: start;
+    }
+    .entry-list-scroll > .glass-panel { flex: none; }
+}

@@ -187,6 +187,8 @@ class EntryReceiptsLayoutTest(FlowBase):
         server=TestServer().start()
         try:
             server.db.raw.execute("INSERT INTO contacts(name) VALUES (?)", ('فروشنده تست',))
+            for i in range(30):
+                server.db.raw.execute("INSERT INTO parts(val,quantity,toman_price,type,part_code) VALUES (?,?,?,?,?)", ('آزمایش',1,10,'Resistor',f'ZZZ{i:09d}'))
             server.db.commit()
             root=Path(__file__).resolve().parent.parent
             result=subprocess.run(['node',str(root/'Tester/ui_entry_receipt_layout.js'),server.url],cwd=root,capture_output=True,text=True,timeout=90)

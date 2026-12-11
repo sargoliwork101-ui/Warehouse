@@ -108,6 +108,7 @@ class UiPagesTest(unittest.TestCase):
             self.assertTrue(report['ok'])
             self.assertEqual(report['submits'], 2)
             self.assertEqual(db.execute("SELECT quantity FROM parts WHERE id=?", (part['id'],)).fetchone()[0], part['quantity'] + 12)
+            self.assertEqual(db.execute("SELECT part_description FROM parts WHERE id=?", (part['id'],)).fetchone()[0], 'توضیح ویرایش خرید')
             self.assertEqual(len({r[0] for r in db.execute('SELECT request_id FROM entry_receipts')} - old_receipts), 1)
         finally:
             columns = [k for k in part if k != 'id']

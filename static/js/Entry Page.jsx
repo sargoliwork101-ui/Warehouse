@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.73
+// نسخه: 0.74
 // فایل: EntryPage.jsx
 // تغییرات: 
 // - اضافه شدن حالت Empty State برای جلوگیری از بریده شدن پاپ‌آپ فیلتر در زمان نبود نتیجه.
@@ -45,7 +45,7 @@ const EntryPage = (props) => {
                     <div className="grid grid-cols-12 gap-6">
                         
                         {/* --- ستون لیست قطعات --- */}
-                        <div className="col-span-12 lg:col-span-8 flex flex-col order-2 lg:order-1">
+                        <div className="col-span-12 lg:col-span-8 flex flex-col order-2 lg:order-1 entry-list-scroll custom-scroll">
                             <div className="glass-panel rounded-2xl flex flex-col relative min-h-[450px]">
                                 
                                 <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error}
@@ -195,10 +195,10 @@ const EntryPage = (props) => {
                         </div>
 
                         {/* --- ستون فرم ورود --- */}
-                        <div className="col-span-12 lg:col-span-4 h-full order-1 lg:order-2">
-                            <div className="glass-panel border-white/10 rounded-2xl p-5 h-full flex flex-col shadow-2xl relative">
+                        <div className="col-span-12 lg:col-span-4 order-1 lg:order-2 entry-form-scroll custom-scroll">
+                            <div className="glass-panel border-white/10 rounded-2xl p-5 flex flex-col shadow-2xl relative">
                                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-nexus-primary to-purple-600"></div>
-                                <h2 className="text-lg font-bold text-white mb-6 flex items-center justify-between"><span>{formData.id ? 'ویرایش قطعه' : 'ثبت قطعه جدید'}</span>{formData.id && <button onClick={() => setFormData({id: null, val: "", unit: (currentConfig.units && currentConfig.units[0]) || "", watt: "", tol: "", pkg: "", type: "Resistor", date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "", min_qty: "", vendor_name: "", location: "", tech: "", purchase_links: []})} className="text-xs text-gray-400 hover:text-white bg-white/5 px-2 py-1 rounded transition">انصراف</button>}</h2>
+                                <h2 className="text-lg font-bold text-white mb-6 flex items-center justify-between"><span>{formData.id ? 'ویرایش قطعه' : 'ثبت قطعه جدید'}</span>{formData.id && <button onClick={() => setFormData({id: null, val: "", unit: (currentConfig.units && currentConfig.units[0]) || "", watt: "", tol: "", pkg: "", type: "Resistor", date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "", part_description: "", min_qty: "", vendor_name: "", location: "", tech: "", purchase_links: []})} className="text-xs text-gray-400 hover:text-white bg-white/5 px-2 py-1 rounded transition">انصراف</button>}</h2>
                                 
                                 {duplicates.length > 0 && !formData.id && (
                                     <div className="mb-6 bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-4 animate-in slide-in-from-top-2">
@@ -269,6 +269,7 @@ const EntryPage = (props) => {
                                         })}
                                     </div>
                                     
+                                    <label className="block text-xs text-gray-400">توضیحات قطعه (اختیاری)<textarea aria-label="توضیحات قطعه" className="nexus-input w-full px-3 py-2 mt-1 text-sm" rows="2" maxLength="5000" value={formData.part_description || ''} onChange={e=>handleChange('part_description', e.target.value)} disabled={!serverStatus} /></label>
                                     <div className="h-px bg-white/5 my-2"></div>
                                     <div className="flex gap-3"><NexusInput label="تعداد *" type="number" value={formData.qty} onChange={e=>handleChange('qty', e.target.value)} onKeyPress={preventNonNumeric} className="flex-1" disabled={!serverStatus} error={errors.qty} /><NexusInput label="حداقل *" type="number" value={formData.min_qty} onChange={e=>handleChange('min_qty', e.target.value)} onKeyPress={preventNonNumeric} className="flex-1" disabled={!serverStatus} error={errors.min_qty} /></div>
                                     <div className="flex gap-3">

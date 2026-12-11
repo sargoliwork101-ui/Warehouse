@@ -145,7 +145,7 @@ CREATE TABLE parts (
     reason TEXT, min_quantity INTEGER DEFAULT 1, vendor_name TEXT,
     last_modified_by TEXT, storage_location TEXT, tech TEXT,
     usd_rate REAL DEFAULT 0, purchase_links TEXT, invoice_number TEXT,
-    entry_date TEXT, part_code TEXT,
+    entry_date TEXT, part_code TEXT, part_description TEXT,
     list5 TEXT, list6 TEXT, list7 TEXT, list8 TEXT, list9 TEXT, list10 TEXT
 );
 CREATE TABLE purchase_log (

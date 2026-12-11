@@ -13,6 +13,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  }});
  const w=dom.window,d=w.document;
  const set=(el,v)=>{assert(el,'missing input');Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new w.Event('input',{bubbles:true}));};
+ const setArea=(el,v)=>{assert(el);Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype,'value').set.call(el,v);el.dispatchEvent(new w.Event('input',{bubbles:true}));};
  const selectValue=(el,v)=>{assert(el,'missing select');Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype,'value').set.call(el,v);el.dispatchEvent(new w.Event('change',{bubbles:true}));};
  const click=(text,scope=d)=>{const b=[...scope.querySelectorAll('button')].find(x=>x.textContent.trim()===text);assert(b,'missing button '+text);b.click();};
  const confirm=async()=>{await wait(250);click('تایید');await wait(350)};
@@ -28,13 +29,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const vendor=form.querySelector('[data-entry-field="vendor"] select');assert([...vendor.options].some(o=>o.value==='فروشنده تست'));selectValue(vendor,'فروشنده تست');
   const date=form.querySelector('[data-entry-field="date"]');date.querySelector('.nexus-input').click();await wait(100);
   let selects=date.querySelectorAll('select');assert.equal(selects.length,3);selectValue(selects[0],'1405');await wait(50);selects=date.querySelectorAll('select');selectValue(selects[1],'9');await wait(50);selects=date.querySelectorAll('select');selectValue(selects[2],'10');await wait(50);click('تایید',date);
-  if(qty===5){set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/item');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(100);assert(form.textContent.includes('https://example.test/item'));set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/remove');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(50);const removeLinks=form.querySelectorAll('[aria-label="حذف لینک خرید"]');assert.equal(removeLinks.length,3);assert(removeLinks[0].querySelector('svg'));removeLinks[2].click();await wait(50);assert(!form.textContent.includes('https://example.test/remove'));}
+  if(qty===5){setArea(form.querySelector('textarea[aria-label="توضیحات قطعه"]'),'توضیح ویرایش خرید');set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/item');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(100);assert(form.textContent.includes('https://example.test/item'));set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/remove');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(50);const removeLinks=form.querySelectorAll('[aria-label="حذف لینک خرید"]');assert.equal(removeLinks.length,3);assert(removeLinks[0].querySelector('svg'));removeLinks[2].click();await wait(50);assert(!form.textContent.includes('https://example.test/remove'));}
   click('بررسی و تأیید قطعه',form);await confirm();
   assert(d.querySelector('[aria-label="سبد ورود"]'),'basket missing after add');
  }
  await add(5,1200);
  let basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5'));
- assert(basket.querySelector('[aria-label="ویرایش"] svg')&&basket.querySelector('[aria-label="حذف"] svg'));basket.querySelector('[aria-label="ویرایش"]').click();await wait(300);let editForm=d.querySelector('[aria-label="افزودن موجودی"][role=dialog]');assert(editForm);set(editForm.querySelector('[data-entry-field="qty"] input'),'5');assert(editForm.textContent.includes('https://example.test/item'),'link must survive editing');click('بررسی و تأیید قطعه',editForm);await confirm();
+ assert(basket.querySelector('[aria-label="ویرایش"] svg')&&basket.querySelector('[aria-label="حذف"] svg'));basket.querySelector('[aria-label="ویرایش"]').click();await wait(300);let editForm=d.querySelector('[aria-label="افزودن موجودی"][role=dialog]');assert(editForm);set(editForm.querySelector('[data-entry-field="qty"] input'),'5');assert(editForm.textContent.includes('https://example.test/item'),'link must survive editing');assert.equal(editForm.querySelector('textarea[aria-label="توضیحات قطعه"]').value,'توضیح ویرایش خرید');click('بررسی و تأیید قطعه',editForm);await confirm();
  basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5'));
  click('ادامه کار',basket);await wait(100);await add(7,1700);
  basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5')&&basket.textContent.includes('تعداد: 7'));

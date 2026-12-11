@@ -1,4 +1,4 @@
-// نسخه: 0.73 — ساخت برگه ورود از اطلاعات ثبت‌شده سرور
+// نسخه: 0.74 — ساخت برگه ورود از اطلاعات ثبت‌شده سرور
 (function () {
     const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     window.buildEntryReceiptHtml = receipt => {

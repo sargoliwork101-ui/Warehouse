@@ -46,6 +46,17 @@ class DatabaseInitTest(unittest.TestCase):
                     "migrations", "projects", "project_bom", "project_costs", "entry_receipts"}
         self.assertTrue(expected.issubset(self.tables()), f"جدول‌های ساخته‌نشده: {expected - self.tables()}")
 
+    def test_adds_part_description_to_legacy_table_without_losing_data(self):
+        self.db.raw.execute("CREATE TABLE parts(id INTEGER PRIMARY KEY, val TEXT, quantity INTEGER)")
+        self.db.raw.execute("INSERT INTO parts(id,val,quantity) VALUES (7,'old',31)")
+        self.db.commit()
+        database.init_db()
+        cols=[r[1] for r in self.db.raw.execute('PRAGMA table_info(parts)')]
+        self.assertIn('part_description',cols)
+        self.assertEqual(tuple(self.db.raw.execute('SELECT val,quantity FROM parts WHERE id=7').fetchone()),('old',31))
+        database.init_db()
+        self.assertEqual(tuple(self.db.raw.execute('SELECT val,quantity FROM parts WHERE id=7').fetchone()),('old',31))
+
     def test_receipt_table_creation_keeps_existing_inventory(self):
         database.init_db()
         self.db.raw.execute("INSERT INTO parts (val,quantity,part_code) VALUES ('test',7,'KEEP-1')")

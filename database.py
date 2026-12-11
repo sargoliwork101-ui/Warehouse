@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.73 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.74 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -107,7 +107,7 @@ def init_db():
             reason TEXT, min_quantity INT DEFAULT 1, vendor_name TEXT,
             last_modified_by TEXT, storage_location TEXT, tech TEXT,
             usd_rate DOUBLE DEFAULT 0, purchase_links TEXT, invoice_number TEXT,
-            entry_date TEXT, part_code VARCHAR(100),
+            entry_date TEXT, part_code VARCHAR(100), part_description TEXT,
             list5 TEXT, list6 TEXT, list7 TEXT, list8 TEXT, list9 TEXT, list10 TEXT
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
 
@@ -199,6 +199,8 @@ def init_db():
             add_column_safe(conn, "parts", field, "TEXT")
             add_column_safe(conn, "purchase_log", field, "TEXT")
         
+        add_column_safe(conn, "parts", "part_description", "TEXT")
+
         # اضافه کردن ستون edit_reason به لاگ اگر وجود ندارد
         add_column_safe(conn, "purchase_log", "edit_reason", "TEXT")
 

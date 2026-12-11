@@ -54,7 +54,7 @@ const ConfirmDialog = ({ isOpen, title, message, type = 'danger', onConfirm, onC
 
  return (
  <ModalOverlay>
- <div className={`glass-panel border ${config.border} p-6 rounded-2xl max-w-sm w-full shadow-2xl animate-scale-in`} onClick={e => e.stopPropagation()}>
+ <div className={`glass-panel border ${config.border} p-6 rounded-2xl max-w-sm w-full max-h-[85vh] overflow-y-auto shadow-2xl animate-scale-in`} onClick={e => e.stopPropagation()}>
  <div className="flex flex-col items-center text-center gap-4">
  <div className={`w-16 h-16 rounded-full flex items-center justify-center ${config.bg} ${config.color} mb-2`}>
  <i data-lucide={config.icon} className="w-8 h-8"></i>

@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.73
+# نسخه: 0.74
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -62,7 +62,7 @@ def register_parts_routes(app, server_state):
             'buy_date': 'تاریخ خرید',
             'purchase_links': 'لینک خرید',
             'reason': 'دلیل خرید/پروژه',
-            'description': 'توضیحات',
+            'part_description': 'توضیحات قطعه',
             'list5': 'فیلد ۵', 'list6': 'فیلد ۶', 'list7': 'فیلد ۷', 
             'list8': 'فیلد ۸', 'list9': 'فیلد ۹', 'list10': 'فیلد ۱۰'
         }
@@ -124,6 +124,9 @@ def register_parts_routes(app, server_state):
         try:
             d = request.json
             part_id = d.get('id'); username = current_username()
+            description = d.get('part_description')
+            if description is not None and (not isinstance(description, str) or len(description)>5000):
+                return jsonify({'error': 'توضیحات قطعه نامعتبر یا بیش از ۵۰۰۰ نویسه است.'}), 400
 
             # تبدیل و پاکسازی اعداد
             raw_price = str(d.get("price", "")).replace(',', ''); price = float(raw_price) if raw_price and raw_price.replace('.', '', 1).isdigit() else 0.0
@@ -174,7 +177,8 @@ def register_parts_routes(app, server_state):
                     "last_modified_by": username, "storage_location": d.get("location", ""), "tech": d.get("tech", ""), 
                     "usd_rate": usd_rate, "purchase_links": links_json, "invoice_number": inv_num, "entry_date": current_timestamp, "part_code": part_code,
                     "list5": d.get("list5", ""), "list6": d.get("list6", ""), "list7": d.get("list7", ""), 
-                    "list8": d.get("list8", ""), "list9": d.get("list9", ""), "list10": d.get("list10", "")
+                    "list8": d.get("list8", ""), "list9": d.get("list9", ""), "list10": d.get("list10", ""),
+                    "part_description": description if description is not None else ""
                 }
 
                 rid = None
@@ -188,6 +192,7 @@ def register_parts_routes(app, server_state):
                     old_data = cursor.fetchone()
 
                     if old_data:
+                        if description is None: payload['part_description'] = old_data.get('part_description') or ''
                         # محاسبه تغییر تعداد
                         old_q = old_data['quantity']
                         qty_change = payload['quantity'] - old_q
@@ -205,7 +210,7 @@ def register_parts_routes(app, server_state):
                             return jsonify({"success": True, "message": "No changes detected"})
 
                         # انجام آپدیت در جدول parts
-                        cursor.execute("""UPDATE parts SET val=%s, watt=%s, tolerance=%s, package=%s, type=%s, buy_date=%s, quantity=%s, toman_price=%s, reason=%s, min_quantity=%s, vendor_name=%s, last_modified_by=%s, storage_location=%s, tech=%s, usd_rate=%s, purchase_links=%s, invoice_number=%s, entry_date=%s, part_code=%s, list5=%s, list6=%s, list7=%s, list8=%s, list9=%s, list10=%s WHERE id=%s""", (*payload.values(), part_id))
+                        cursor.execute("""UPDATE parts SET val=%s, watt=%s, tolerance=%s, package=%s, type=%s, buy_date=%s, quantity=%s, toman_price=%s, reason=%s, min_quantity=%s, vendor_name=%s, last_modified_by=%s, storage_location=%s, tech=%s, usd_rate=%s, purchase_links=%s, invoice_number=%s, entry_date=%s, part_code=%s, list5=%s, list6=%s, list7=%s, list8=%s, list9=%s, list10=%s, part_description=%s WHERE id=%s""", (*payload.values(), part_id))
                         rid = part_id
 
                 # --- سناریوی ۲: قطعه جدید (یا ادغام) ---
@@ -229,10 +234,12 @@ def register_parts_routes(app, server_state):
                         if p_code_row and p_code_row['part_code']: payload['part_code'] = p_code_row['part_code']
 
                         cursor.execute("UPDATE parts SET quantity=%s, toman_price=%s, buy_date=%s, vendor_name=%s, last_modified_by=%s, reason=%s, usd_rate=%s, purchase_links=%s, invoice_number=%s, entry_date=%s, part_code=%s WHERE id=%s", (new_qty, payload['toman_price'], payload['buy_date'], payload['vendor_name'], username, payload['reason'], payload['usd_rate'], payload['purchase_links'], payload['invoice_number'], payload['entry_date'], payload['part_code'], rid))
+                        if description:
+                            cursor.execute("UPDATE parts SET part_description=%s WHERE id=%s", (description, rid))
                     else:
                         # کاملاً جدید
                         final_edit_report = "ثبت اولیه قطعه"
-                        cursor.execute("INSERT INTO parts (val, watt, tolerance, package, type, buy_date, quantity, toman_price, reason, min_quantity, vendor_name, last_modified_by, storage_location, tech, usd_rate, purchase_links, invoice_number, entry_date, part_code, list5, list6, list7, list8, list9, list10) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", tuple(payload.values()))
+                        cursor.execute("INSERT INTO parts (val, watt, tolerance, package, type, buy_date, quantity, toman_price, reason, min_quantity, vendor_name, last_modified_by, storage_location, tech, usd_rate, purchase_links, invoice_number, entry_date, part_code, list5, list6, list7, list8, list9, list10, part_description) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", tuple(payload.values()))
                         rid = cursor.lastrowid
 
                 # ثبت در لاگ با گزارش کامل تغییرات

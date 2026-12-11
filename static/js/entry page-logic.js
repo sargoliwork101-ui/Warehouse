@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.73
+// نسخه: 0.74
 // فایل: entry page-logic.js
 // تغییرات: 
 // - رفع خطاهای سینتکسی مربوط به کاراکترهای اسکیپ شده در نسخه قبلی.
@@ -38,7 +38,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     const [formData, setFormData] = useState({ 
         id: null, val: "", unit: "", watt: "", tol: "", pkg: "", type: "Resistor", 
         date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "", 
-        min_qty: 1, vendor_name: "", location: "", tech: "", purchase_links: [], 
+        min_qty: 1, vendor_name: "", location: "", tech: "", part_description: "", purchase_links: [],
         invoice_number: "",
         list5: "", list6: "", list7: "", list8: "", list9: "", list10: ""
     });
@@ -317,7 +317,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
                 setFormData({ 
                     id: null, val: "", unit: defUnit, watt: "", tol: "", pkg: "", type: formData.type, 
                     date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "", 
-                    min_qty: 1, vendor_name: "", location: "", tech: "", purchase_links: [],
+                    min_qty: 1, vendor_name: "", location: "", tech: "", part_description: "", purchase_links: [],
                     list5: "", list6: "", list7: "", list8: "", list9: "", list10: "" 
                 });
                 notify.show('موفقیت', 'قطعه با موفقیت در انبار ذخیره شد.', 'success');

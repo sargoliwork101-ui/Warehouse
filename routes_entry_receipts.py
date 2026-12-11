@@ -1,4 +1,4 @@
-# نسخه: 0.73
+# نسخه: 0.74
 """ثبت یکجای ورود قطعات، شناسه ضدتکرار و نگهداری برگه انباردار."""
 import hashlib
 import json
@@ -43,6 +43,7 @@ def clean_items(data):
     except (ValueError, TypeError, AttributeError):
         raise ValueError('شناسه برگه معتبر نیست.')
     clean = []
+    description_updates = {}
     for item in data['items']:
         if not isinstance(item, dict) or type(item.get('part_id')) is not int or item['part_id'] <= 0:
             raise ValueError('شناسه قطعه معتبر نیست.')
@@ -67,8 +68,19 @@ def clean_items(data):
         snapshot = item.get('snapshot')
         if not isinstance(snapshot, dict) or any(k not in snapshot or (snapshot[k] is not None and (not isinstance(snapshot[k], str) or len(snapshot[k]) > 2000)) for k in SNAPSHOT):
             raise ValueError('مشخصات قطعه کامل نیست؛ دوباره آن را انتخاب کنید.')
-        clean.append({'part_id': item['part_id'], 'qty': qty, 'price': vals[0], 'usd_rate': vals[1], **texts,
-                      'purchase_links': links, 'snapshot': {k: snapshot[k] for k in SNAPSHOT}})
+        row = {'part_id': item['part_id'], 'qty': qty, 'price': vals[0], 'usd_rate': vals[1], **texts,
+               'purchase_links': links, 'snapshot': {k: snapshot[k] for k in SNAPSHOT}}
+        # Preserve old retry payload hashes; only new clients include description fields.
+        if 'part_description' in item or 'part_description_original' in item:
+            for field in ('part_description', 'part_description_original'):
+                if not isinstance(item.get(field), str) or len(item[field]) > 5000:
+                    raise ValueError('توضیحات قطعه نامعتبر است.')
+                row[field] = item[field]
+            change = (row['part_description_original'], row['part_description'])
+            if item['part_id'] in description_updates and description_updates[item['part_id']] != change:
+                raise ValueError('توضیحات یک قطعه در ردیف‌های سبد متفاوت است؛ آن‌ها را یکسان کنید.')
+            description_updates[item['part_id']] = change
+        clean.append(row)
     return request_id, clean
 
 
@@ -104,6 +116,8 @@ def register_entry_receipts_routes(app, server_state):
                 parts[part_id] = part
             for item in items:
                 part = parts[item['part_id']]
+                if 'part_description_original' in item and (part.get('part_description') or '') != item['part_description_original']:
+                    conn.rollback(); return jsonify({'error': 'توضیحات قطعه تغییر کرده است؛ قطعه را دوباره انتخاب کنید.', 'part_id': item['part_id'], 'not_committed': True}), 409
                 if any((part.get(k) or '') != (item['snapshot'].get(k) or '') for k in SNAPSHOT):
                     conn.rollback(); return jsonify({'error': 'مشخصات یا محل قطعه تغییر کرده است؛ سبد را بررسی کنید.', 'part_id': item['part_id'], 'not_committed': True}), 409
             now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -114,6 +128,8 @@ def register_entry_receipts_routes(app, server_state):
                     conn.rollback(); return jsonify({'error': 'موجودی از حد مجاز بیشتر می‌شود.', 'part_id': item['part_id'], 'not_committed': True}), 400
                 cursor.execute('UPDATE parts SET quantity=quantity+%s, toman_price=%s, usd_rate=%s, vendor_name=%s, buy_date=%s, invoice_number=%s, reason=%s, purchase_links=%s, last_modified_by=%s, entry_date=%s WHERE id=%s',
                                (item['qty'], item['price'], item['usd_rate'], item['vendor_name'], item['date'], item['invoice_number'], item['reason'], json.dumps(item['purchase_links'], ensure_ascii=False), username, now, item['part_id']))
+                if 'part_description' in item:
+                    cursor.execute('UPDATE parts SET part_description=%s WHERE id=%s', (item['part_description'], item['part_id']))
                 part['quantity'] = (part['quantity'] or 0) + item['qty']
                 cursor.execute('''INSERT INTO purchase_log (part_id, val, quantity_added, unit_price, vendor_name, purchase_date, reason, edit_reason, operation_type, username, watt, tolerance, package, type, storage_location, tech, usd_rate, invoice_number, part_code, timestamp, list5, list6, list7, list8, list9, list10)
                                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)''',

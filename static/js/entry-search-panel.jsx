@@ -1,10 +1,10 @@
-// نسخه: 0.73
+// نسخه: 0.74
 // رابط مستقل ساخت شرط‌های جستجو، بدون تغییر فیلترهای قبلی
 (function () {
     const fields = [
         ['name', 'نام قطعه'], ['code', 'کد قطعه'], ['category', 'دسته'],
         ['package', 'بسته‌بندی'], ['specs', 'مشخصات فنی'],
-        ['location', 'محل نگهداری'], ['vendor', 'فروشنده']
+        ['location', 'محل نگهداری'], ['vendor', 'فروشنده'], ['description', 'توضیحات']
     ];
     function EntrySearchPanel({tokens, setTokens, error, oldFiltersActive}) {
         const [field, setField] = React.useState('name');
