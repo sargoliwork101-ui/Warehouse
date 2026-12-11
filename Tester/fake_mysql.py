@@ -158,6 +158,10 @@ CREATE TABLE purchase_log (
     invoice_number TEXT, part_code TEXT, edit_reason TEXT,
     list5 TEXT, list6 TEXT, list7 TEXT, list8 TEXT, list9 TEXT, list10 TEXT
 );
+CREATE TABLE entry_receipts (
+    request_id TEXT PRIMARY KEY, username TEXT NOT NULL, payload_hash TEXT NOT NULL,
+    receipt_json TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE contacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL, phone TEXT, mobile TEXT, fax TEXT,

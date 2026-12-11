@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.68
+# نسخه: 0.69
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -25,6 +25,7 @@ from routes_common import (
 )
 from routes_auth import register_auth_routes
 from routes_parts import register_parts_routes
+from routes_entry_receipts import register_entry_receipts_routes
 from routes_projects import register_projects_routes
 from routes_admin import register_admin_routes
 from routes_backup import register_backup_routes
@@ -51,6 +52,7 @@ __all__ = [
 def register_routes(app, server_state):
     register_auth_routes(app, server_state)
     register_parts_routes(app, server_state)
+    register_entry_receipts_routes(app, server_state)
     register_projects_routes(app, server_state)
     register_admin_routes(app, server_state)
     register_backup_routes(app, server_state)

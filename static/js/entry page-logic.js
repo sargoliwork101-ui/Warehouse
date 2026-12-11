@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.68
+// نسخه: 0.69
 // فایل: entry page-logic.js
 // تغییرات: 
 // - رفع خطاهای سینتکسی مربوط به کاراکترهای اسکیپ شده در نسخه قبلی.
@@ -417,7 +417,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         errors, setErrors,
         showSummary, setShowSummary,
         linkInput, setLinkInput,
-        duplicates, filteredParts, entrySearch,
+        duplicates, filteredParts, entrySearch, loadData,
         vendorOptions, locationOptions,
         currentConfig,
         handleChange, preventNonNumeric,

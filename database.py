@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.68 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.69 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -121,6 +121,13 @@ def init_db():
             storage_location TEXT, tech TEXT, usd_rate DOUBLE,
             invoice_number TEXT, part_code VARCHAR(100), edit_reason TEXT,
             list5 TEXT, list6 TEXT, list7 TEXT, list8 TEXT, list9 TEXT, list10 TEXT
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
+        # رسیدهای ورود برای چاپ مجدد و پیشگیری از ثبت تکراری.
+        cursor.execute('''CREATE TABLE IF NOT EXISTS entry_receipts (
+            request_id VARCHAR(36) PRIMARY KEY, username VARCHAR(255) NOT NULL,
+            payload_hash VARCHAR(64) NOT NULL, receipt_json LONGTEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
 
         # ۴. ایجاد جدول مخاطبین (تامین‌کنندگان و مشتریان)

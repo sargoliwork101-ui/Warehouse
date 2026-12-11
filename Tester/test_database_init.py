@@ -43,8 +43,16 @@ class DatabaseInitTest(unittest.TestCase):
     def test_all_tables_are_created(self):
         database.init_db()
         expected = {"users", "parts", "purchase_log", "contacts", "app_config",
-                    "migrations", "projects", "project_bom", "project_costs"}
+                    "migrations", "projects", "project_bom", "project_costs", "entry_receipts"}
         self.assertTrue(expected.issubset(self.tables()), f"جدول‌های ساخته‌نشده: {expected - self.tables()}")
+
+    def test_receipt_table_creation_keeps_existing_inventory(self):
+        database.init_db()
+        self.db.raw.execute("INSERT INTO parts (val,quantity,part_code) VALUES ('test',7,'KEEP-1')")
+        self.db.commit()
+        database.init_db()
+        self.assertEqual(self.db.raw.execute("SELECT quantity FROM parts WHERE part_code='KEEP-1'").fetchone()[0], 7)
+        self.assertIn('entry_receipts', self.tables())
 
     def test_default_admin_created_with_hashed_password(self):
         database.init_db()

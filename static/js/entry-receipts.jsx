@@ -1,0 +1,155 @@
+// نسخه: 0.69 — سبد ورود قطعات و برگه انباردار
+(function () {
+    const snapKeys = ['val','part_code','package','storage_location','type','watt','tolerance','tech'];
+    const snapshot = part => Object.fromEntries(snapKeys.map(key => [key, part[key] == null ? null : String(part[key])]));
+    const newId = () => {
+        if (window.crypto.randomUUID) return window.crypto.randomUUID();
+        const b = new Uint8Array(16); window.crypto.getRandomValues(b); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+        const hex=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+        return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+    };
+    const num = value => Number(String(value).replace(/,/g,'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    const validDate = value => {
+        const text=String(value).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+        const match=/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(text.trim());
+        if(!match) return false;
+        const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]);
+        if(y<1||y>9377||m<1||m>12||d<1||d>(m<=6?31:30)) return false;
+        if(m===12&&d===30){
+            const formatter=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+            return Array.from({length:5},(_,i)=>formatter.format(new Date(Date.UTC(y+622,2,18+i)))).some(x=>x.split('/').map(Number).join('/')===`${y}/12/30`);
+        }
+        return true;
+    };
+    const textInput = 'w-full rounded-lg bg-slate-900 border border-slate-600 text-white text-sm p-2';
+    function EntryReceipts({selected, setSelected, serverStatus, user, onRecorded}) {
+        const {useState, useEffect, useRef} = React;
+        const notify=window.useNotify(), dialog=window.useDialog();
+        const keyPrefix='warehouse-entry-pending:'+encodeURIComponent(user.username)+':', basketKey='warehouse-entry-basket:'+user.username;
+        const storageKey=payload=>keyPrefix+payload.request_id;
+        const readPending=()=>{try {
+            for(let i=0;i<localStorage.length;i++){
+                const key=localStorage.key(i);if(!key || !key.startsWith(keyPrefix))continue;
+                const v=JSON.parse(localStorage.getItem(key)||'null');if(v?.request_id && Array.isArray(v.items))return v;
+            }
+            return null;
+        }catch(_){return null;}};
+        const [pending,setPending]=useState(readPending);
+        const [items,setItems]=useState(()=>{try {const p=readPending();if(p)return p.items;const v=JSON.parse(sessionStorage.getItem(basketKey)||'[]');return Array.isArray(v)?v:[];}catch(_){return [];}});
+        const [draft,setDraft]=useState(null), [editing,setEditing]=useState(null);
+        const [basketOpen,setBasketOpen]=useState(()=>!!readPending()), [recentOpen,setRecentOpen]=useState(false), [recent,setRecent]=useState([]);
+        const [busy,setBusy]=useState(false), [lastReceipt,setLastReceipt]=useState(null);
+        const lock=useRef(false);
+        useEffect(()=>{try{sessionStorage.setItem(basketKey,JSON.stringify(items));}catch(_){}},[items,basketKey]);
+        useEffect(()=>{
+            if (!selected) return;
+            if (pending) { notify.show('نتیجه ثبت نامشخص','ابتدا نتیجه ثبت قبلی را در سبد بررسی کنید.','error'); setSelected(null); return; }
+            setDraft({part:selected, qty:'', price:'', usd_rate:'', vendor_name:'', date:window.getJalaliDate ? window.getJalaliDate() : getJalaliDate(), invoice_number:'',reason:'', links:''});
+            setEditing(null); setSelected(null);
+        },[selected, pending]);
+        const change=(field,value)=>setDraft(old=>({...old,[field]:value}));
+        const add=async()=>{
+            if (!draft || lock.current || pending) return;
+            const qty=num(draft.qty), price=num(draft.price), rate=num(draft.usd_rate);
+            if (!Number.isSafeInteger(qty)||qty<1||qty>2147483647||!Number.isFinite(price)||price<=0||price>1e15||!Number.isFinite(rate)||rate<=0||rate>1e15||!draft.vendor_name.trim()||!validDate(draft.date)||['vendor_name','date','invoice_number','reason'].some(k=>draft[k].length>500)) {
+                notify.show('اطلاعات ناقص','تعداد صحیح و مثبت، قیمت هر عدد، نرخ دلار، فروشنده و تاریخ شمسی معتبر (سال/ماه/روز) را وارد کنید.','error'); return;
+            }
+            const links=draft.links.split('\n').map(x=>x.trim()).filter(Boolean);
+            if(links.length>5||links.some(x=>x.length>2000)){notify.show('خطا','حداکثر پنج لینک خرید وارد کنید.','error');return;}
+            lock.current=true;setBusy(true);
+            try {
+                const res=await window.fetchAPI('/parts');
+                const fresh=res.ok&&Array.isArray(res.data) ? res.data.find(p=>p.id===draft.part.id) : null;
+                if(!fresh) {notify.show('خطا','قطعه پیدا نشد یا بررسی اطلاعات ممکن نبود.','error');return;}
+                const current=snapshot(fresh), original=snapshot(draft.part);
+                if(snapKeys.some(k=>(current[k]||'')!==(original[k]||''))) {
+                    notify.show('مشخصات تغییر کرده','مشخصات یا محل قطعه تغییر کرده است؛ پنجره را ببندید و قطعه را دوباره انتخاب کنید.','error'); return;
+                }
+                if(!await dialog.ask('تأیید قطعه',`${fresh.val} — کد ${fresh.part_code || fresh.id} — بسته‌بندی: ${fresh.package || 'ثبت نشده'}\nتعداد: ${qty}، قیمت هر عدد: ${price} تومان، نرخ دلار: ${rate}\nفروشنده: ${draft.vendor_name}، تاریخ: ${draft.date}\nمحل: ${fresh.storage_location || 'ثبت نشده'}\nفاکتور: ${draft.invoice_number || '—'}، دلیل: ${draft.reason || '—'}، تعداد لینک: ${links.length}\nبه سبد اضافه شود؟`,'warning')) return;
+                const item={part_id:fresh.id,qty,price,usd_rate:rate,vendor_name:draft.vendor_name.trim(),date:draft.date.trim(),invoice_number:draft.invoice_number.trim(),reason:draft.reason.trim(),purchase_links:links,snapshot:current};
+                setItems(old=>editing===null?[...old,item]:old.map((x,i)=>i===editing?item:x));
+                setDraft(null);setEditing(null);setBasketOpen(true);
+            } catch (_) {notify.show('خطا','بررسی قطعه ممکن نشد؛ اطلاعات حفظ شده است.','error');}
+            finally {lock.current=false;setBusy(false);}
+        };
+        const edit=async(index)=>{
+            if (pending || busy) return;
+            const item=items[index]; setBusy(true);
+            try {
+                const r=await window.fetchAPI('/parts'); const part=r.ok&&r.data.find(p=>p.id===item.part_id);
+                if(!part){notify.show('خطا','قطعه پیدا نشد. ردیف را از سبد حذف کنید.','error');return;}
+                setEditing(index);setDraft({part,qty:String(item.qty),price:String(item.price),usd_rate:String(item.usd_rate),vendor_name:item.vendor_name,date:item.date,invoice_number:item.invoice_number,reason:item.reason,links:item.purchase_links.join('\n')});setBasketOpen(false);
+            } catch(_){notify.show('خطا','خواندن قطعه ممکن نشد.','error');} finally{setBusy(false);}
+        };
+        const print=receipt=>{try {if(!window.openEntryReceiptPrint(receipt)) throw Error();} catch (_) {notify.show('چاپ باز نشد','ورود ثبت شده است؛ برای چاپ از دکمه چاپ مجدد استفاده کنید.','error');}};
+        const submit=async()=>{
+            if(lock.current || !items.length) return;
+            lock.current=true;setBusy(true);
+            let payload=pending;
+            try {
+                if (!pending && !await dialog.ask('تأیید نهایی ورود',`آیا ${items.length} ردیف سبد ثبت و به موجودی اضافه شود؟`,'warning')) return;
+                if(!payload) {
+                    payload={request_id:newId(),items};
+                    // بدون نگهداری امن شناسه، امکان بازیابی نتیجه پس از قطع ارتباط وجود ندارد.
+                    try {localStorage.setItem(storageKey(payload),JSON.stringify(payload));}
+                    catch (_) {notify.show('ثبت انجام نشد','مرورگر اجازه نگهداری شناسه امن ثبت را نمی‌دهد؛ درخواستی ارسال نشد.','error');return;}
+                    setPending(payload);
+                }
+                const res=await window.fetchAPI('/entry-receipts',{method:'POST',body:payload});
+                if(res.ok && res.data.receipt){
+                    try {sessionStorage.removeItem(basketKey);} catch (_) {}
+                    try {localStorage.removeItem(storageKey(payload));} catch (_) {}
+                    setPending(null);setItems([]);setBasketOpen(false);setLastReceipt(res.data.receipt);onRecorded();
+                    notify.show('ثبت شد','ورود ثبت شد؛ برگه انباردار آماده است.','success');print(res.data.receipt);
+                } else if((res.status===400 || res.status===409) && res.data?.not_committed===true) {
+                    try {localStorage.removeItem(storageKey(payload));setPending(null);}
+                    catch (_) {notify.show('خطا','پاک‌کردن وضعیت درخواست در مرورگر ممکن نشد؛ سبد قفل مانده است.','error');return;}
+                    notify.show('ثبت انجام نشد',(res.data?.error || 'سبد را بررسی کنید.') + (res.data?.part_id ? ` شناسه قطعه: ${res.data.part_id}` : ''),'error');
+                } else notify.show('نتیجه نامشخص','اتصال یا ثبت را دوباره با همین سبد بررسی کنید؛ تا مشخص شدن نتیجه سبد قفل است.','error');
+            } catch (_) {notify.show('نتیجه نامشخص','نتیجه ثبت مشخص نیست یا نگهداری سبد ممکن نشد؛ پیش از تلاش دوباره تاریخچه را بررسی کنید.','error');}
+            finally {lock.current=false;setBusy(false);}
+        };
+        const loadRecent=async()=>{
+            try {const r=await window.fetchAPI('/entry-receipts');if(!r.ok) throw Error();setRecent(r.data);setRecentOpen(true);}catch(_){notify.show('خطا','فهرست برگه‌ها دریافت نشد.','error');}
+        };
+        const reprint=async id=>{
+            const win=window.open('', '_blank');
+            if(!win){notify.show('چاپ باز نشد','پنجره چاپ مسدود شد.','error');return;}
+            try{const r=await window.fetchAPI('/entry-receipts/'+encodeURIComponent(id));if(!r.ok) throw Error();window.writeEntryReceiptWindow(win,r.data.receipt);}
+            catch(_){win.close();notify.show('خطا','برگه دریافت نشد.','error');}
+        };
+        return <>
+            <div className="flex flex-wrap gap-2 p-3 border-b border-white/10">
+                <button type="button" className="bg-indigo-600 text-white rounded-lg px-3 py-2 text-xs" onClick={()=>setBasketOpen(true)}>سبد ورود ({items.length})</button>
+                <button type="button" className="bg-slate-700 text-white rounded-lg px-3 py-2 text-xs" onClick={loadRecent}>برگه‌های ورود و چاپ مجدد</button>
+                {lastReceipt && <button type="button" className="bg-slate-700 text-white rounded-lg px-3 py-2 text-xs" onClick={()=>print(lastReceipt)}>چاپ مجدد آخرین برگه</button>}
+            </div>
+            {draft && <ModalOverlay><div className="glass-panel border border-white/10 p-5 rounded-xl max-w-xl w-full max-h-[85vh] overflow-auto" role="dialog" aria-label="افزودن موجودی">
+                <h2 className="font-bold text-white mb-3">افزودن موجودی قطعه</h2>
+                <p className="text-sm text-cyan-300 mb-3">{draft.part.val} — کد: {draft.part.part_code || draft.part.id} — بسته‌بندی: {draft.part.package || '—'} — محل: {draft.part.storage_location || 'ثبت نشده؛ آدرس را پیش از چیدمان بررسی کنید'} — موجودی فعلی: {draft.part.quantity}</p>
+                <p className="text-xs text-slate-300 mb-3">قیمت ثبت‌شده قطعه: {draft.part.toman_price || 'نامشخص'} تومان | نرخ ثبت‌شده: {draft.part.usd_rate || 'نامشخص'}</p>
+                <div className="grid grid-cols-2 gap-3">
+                    {[['qty','تعداد خریداری‌شده *'],['price','قیمت هر عدد (تومان) *'],['usd_rate','نرخ دلار خرید (تومان) *'],['vendor_name','فروشنده *'],['date','تاریخ خرید شمسی *'],['invoice_number','شماره فاکتور'],['reason','دلیل خرید']].map(([field,label])=><label key={field} className="text-xs text-slate-300">{label}<input className={textInput} aria-label={label} value={draft[field]} onChange={e=>change(field,e.target.value)} /></label>)}
+                    <label className="text-xs text-slate-300">لینک‌های خرید (هر خط یک لینک، اختیاری)<textarea className={textInput} value={draft.links} onChange={e=>change('links',e.target.value)} /></label>
+                </div>
+                <div className="flex gap-2 mt-4"><button type="button" disabled={busy} className="bg-indigo-600 text-white rounded-lg px-3 py-2" onClick={add}>بررسی و تأیید قطعه</button><button type="button" disabled={busy} className="bg-slate-700 text-white rounded-lg px-3 py-2" onClick={()=>setDraft(null)}>انصراف</button></div>
+            </div></ModalOverlay>}
+            {basketOpen && <ModalOverlay><div className="glass-panel border border-white/10 p-5 rounded-xl max-w-3xl w-full max-h-[85vh] overflow-auto" role="dialog" aria-label="سبد ورود">
+                <h2 className="font-bold text-white">سبد ورود قطعات</h2>
+                {pending && <p className="text-amber-300 text-sm">نتیجه ثبت قبلی نامشخص است؛ برای جلوگیری از تکرار، ابتدا همان ثبت را دوباره بررسی کنید.</p>}
+                {!items.length && <p className="text-slate-300 p-3">سبد ورود خالی است.</p>}
+                {items.map((item,i)=><div className="border-b border-white/10 p-3 text-sm text-white" key={i}>
+                    <span>{item.snapshot.val} — {item.snapshot.part_code || item.part_id} — محل: {item.snapshot.storage_location || 'ثبت نشده'} — تعداد: {item.qty} — قیمت هر عدد: {item.price} — دلار: {item.usd_rate} — فروشنده: {item.vendor_name} — تاریخ: {item.date}</span>
+                    <div className="flex gap-2 mt-2"><button type="button" disabled={busy||!!pending} className="bg-slate-700 rounded px-2 py-1" onClick={()=>edit(i)}>ویرایش</button><button type="button" disabled={busy||!!pending} className="bg-red-900 rounded px-2 py-1" onClick={()=>setItems(old=>old.filter((_,n)=>n!==i))}>حذف</button></div>
+                </div>)}
+                <div className="flex gap-2 mt-4"><button type="button" disabled={busy||!items.length||!serverStatus} className="bg-indigo-600 text-white rounded-lg px-3 py-2" onClick={submit}>{pending?'بررسی دوباره ثبت':'تأیید و ثبت نهایی'}</button><button type="button" disabled={busy} className="bg-slate-700 text-white rounded-lg px-3 py-2" onClick={()=>setBasketOpen(false)}>بستن</button></div>
+            </div></ModalOverlay>}
+            {recentOpen && <ModalOverlay><div className="glass-panel p-5 rounded-xl max-w-2xl w-full max-h-[80vh] overflow-auto" role="dialog" aria-label="برگه‌های ورود"><h2 className="text-white font-bold">برگه‌های ورود</h2>
+                {!recent.length && <p className="text-slate-300">برگه‌ای ثبت نشده است.</p>}
+                {recent.map(r=><div key={r.id} className="flex justify-between gap-2 p-2 text-white text-xs border-b border-white/10"><span>{r.timestamp} — {r.username} — {r.id}</span><button type="button" onClick={()=>reprint(r.id)}>چاپ مجدد</button></div>)}
+                <button type="button" className="bg-slate-700 text-white rounded px-3 py-2 mt-3" onClick={()=>setRecentOpen(false)}>بستن</button>
+            </div></ModalOverlay>}
+        </>;
+    }
+    window.EntryReceipts=EntryReceipts;
+})();

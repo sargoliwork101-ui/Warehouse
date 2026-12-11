@@ -95,6 +95,26 @@ class UiPagesTest(unittest.TestCase):
             finally:
                 config.BACKUP_FOLDER = original
 
+    def test_entry_receipt_cart_and_lost_response_retry(self):
+        db = self.server.db.raw
+        part = dict(db.execute("SELECT * FROM parts WHERE part_code='RES000000001'").fetchone())
+        old_log_ids = {r[0] for r in db.execute('SELECT log_id FROM purchase_log')}
+        old_receipts = {r[0] for r in db.execute('SELECT request_id FROM entry_receipts')}
+        try:
+            report = self._report('ui_entry_receipts.js')
+            self.assertTrue(report['ok'])
+            self.assertEqual(report['submits'], 2)
+            self.assertEqual(db.execute("SELECT quantity FROM parts WHERE id=?", (part['id'],)).fetchone()[0], part['quantity'] + 12)
+            self.assertEqual(len({r[0] for r in db.execute('SELECT request_id FROM entry_receipts')} - old_receipts), 1)
+        finally:
+            columns = [k for k in part if k != 'id']
+            db.execute('UPDATE parts SET ' + ','.join('`' + k + '`=?' for k in columns) + ' WHERE id=?', [part[k] for k in columns] + [part['id']])
+            for log_id in {r[0] for r in db.execute('SELECT log_id FROM purchase_log')} - old_log_ids:
+                db.execute('DELETE FROM purchase_log WHERE log_id=?', (log_id,))
+            for receipt_id in {r[0] for r in db.execute('SELECT request_id FROM entry_receipts')} - old_receipts:
+                db.execute('DELETE FROM entry_receipts WHERE request_id=?', (receipt_id,))
+            db.commit()
+
     def test_inventory_renders_while_dollar_request_is_delayed(self):
         report = self._report("ui_inventory_delayed.js")
         self.assertIn('ارزش کل انبار', report['early']['text'])
