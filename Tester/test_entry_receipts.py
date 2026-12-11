@@ -155,3 +155,19 @@ class EntryReceiptsUiTest(FlowBase):
         for bad in ('1405/12/30', '1405/13/01', '1405/07/31', 'wrong'):
             with self.subTest(bad=bad):
                 with self.assertRaises(ValueError): normalize_purchase_date(bad)
+
+class EntryReceiptsLayoutTest(FlowBase):
+    def test_real_browser_layout_and_form_controls(self):
+        import os, subprocess
+        from pathlib import Path
+        if os.environ.get('RUN_PRINT_BROWSER_TEST') != '1': self.skipTest('optional real Chromium test')
+        from flask_test_server import TestServer
+        server=TestServer().start()
+        try:
+            server.db.raw.execute("INSERT INTO contacts(name) VALUES (?)", ('فروشنده تست',))
+            server.db.commit()
+            root=Path(__file__).resolve().parent.parent
+            result=subprocess.run(['node',str(root/'Tester/ui_entry_receipt_layout.js'),server.url],cwd=root,capture_output=True,text=True,timeout=90)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        finally:
+            server.stop()

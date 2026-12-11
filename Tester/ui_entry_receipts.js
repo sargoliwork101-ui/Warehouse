@@ -13,6 +13,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  }});
  const w=dom.window,d=w.document;
  const set=(el,v)=>{assert(el,'missing input');Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new w.Event('input',{bubbles:true}));};
+ const selectValue=(el,v)=>{assert(el,'missing select');Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype,'value').set.call(el,v);el.dispatchEvent(new w.Event('change',{bubbles:true}));};
  const click=(text,scope=d)=>{const b=[...scope.querySelectorAll('button')].find(x=>x.textContent.trim()===text);assert(b,'missing button '+text);b.click();};
  const confirm=async()=>{await wait(250);click('تایید');await wait(350)};
  await wait(7000);const inputs=[...d.querySelectorAll('input')];set(inputs[0],'admin');set(inputs[1],'admin');[...d.querySelectorAll('button')].find(b=>b.textContent.includes('ورود')).click();await wait(4500);click('ورود قطعه');await wait(1500);
@@ -20,17 +21,19 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const plus=d.querySelector('[aria-label="افزودن موجودی"]');assert(plus);plus.click();await wait(200);
   const form=d.querySelector('[aria-label="افزودن موجودی"][role=dialog]');assert(form,'entry dialog');
   if(qty===5){click('بررسی و تأیید قطعه',form);await wait(100);assert(d.querySelector('[aria-label="افزودن موجودی"][role=dialog]'),'invalid input must retain form');assert.equal(submits,0);}
-  set(form.querySelector('[aria-label="تعداد خریداری‌شده *"]'),String(qty));
-  set(form.querySelector('[aria-label="قیمت هر عدد (تومان) *"]'),String(price));
-  set(form.querySelector('[aria-label="نرخ دلار خرید (تومان) *"]'),'100000');
-  set(form.querySelector('[aria-label="فروشنده *"]'),'فروشنده تست');
-  set(form.querySelector('[aria-label="تاریخ خرید شمسی *"]'),'1405/09/10');
+  set(form.querySelector('[data-entry-field="qty"] input'),String(qty));
+  set(form.querySelector('[data-entry-field="price"] input'),String(price));
+  set(form.querySelector('[data-entry-field="usd_rate"] input'),'100000');assert.equal(form.querySelector('[data-entry-field="usd_rate"] input').value,'100,000');
+  const vendor=form.querySelector('[data-entry-field="vendor"] select');assert([...vendor.options].some(o=>o.value==='فروشنده تست'));selectValue(vendor,'فروشنده تست');
+  const date=form.querySelector('[data-entry-field="date"]');date.querySelector('.nexus-input').click();await wait(100);
+  let selects=date.querySelectorAll('select');assert.equal(selects.length,3);selectValue(selects[0],'1405');await wait(50);selects=date.querySelectorAll('select');selectValue(selects[1],'9');await wait(50);selects=date.querySelectorAll('select');selectValue(selects[2],'10');await wait(50);click('تایید',date);
+  if(qty===5){set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/item');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(100);assert(form.textContent.includes('https://example.test/item'));set(form.querySelector('[aria-label="لینک خرید"]'),'https://example.test/remove');form.querySelector('[aria-label="افزودن لینک خرید"]').click();await wait(50);const removeLinks=form.querySelectorAll('[aria-label="حذف لینک خرید"]');assert.equal(removeLinks.length,2);removeLinks[1].click();await wait(50);assert(!form.textContent.includes('https://example.test/remove'));}
   click('بررسی و تأیید قطعه',form);await confirm();
   assert(d.querySelector('[aria-label="سبد ورود"]'),'basket missing after add');
  }
  await add(5,1200);
  let basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5'));
- click('ویرایش',basket);await wait(300);let editForm=d.querySelector('[aria-label="افزودن موجودی"][role=dialog]');assert(editForm);set(editForm.querySelector('[aria-label="تعداد خریداری‌شده *"]'),'5');click('بررسی و تأیید قطعه',editForm);await confirm();
+ click('ویرایش',basket);await wait(300);let editForm=d.querySelector('[aria-label="افزودن موجودی"][role=dialog]');assert(editForm);set(editForm.querySelector('[data-entry-field="qty"] input'),'5');assert(editForm.textContent.includes('https://example.test/item'),'link must survive editing');click('بررسی و تأیید قطعه',editForm);await confirm();
  basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5'));
  click('بستن',basket);await wait(100);await add(7,1700);
  basket=d.querySelector('[aria-label="سبد ورود"]');assert(basket.textContent.includes('تعداد: 5')&&basket.textContent.includes('تعداد: 7'));

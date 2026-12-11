@@ -100,6 +100,8 @@ class UiPagesTest(unittest.TestCase):
         part = dict(db.execute("SELECT * FROM parts WHERE part_code='RES000000001'").fetchone())
         old_log_ids = {r[0] for r in db.execute('SELECT log_id FROM purchase_log')}
         old_receipts = {r[0] for r in db.execute('SELECT request_id FROM entry_receipts')}
+        vendor_id = db.execute("INSERT INTO contacts(name) VALUES (?)", ('فروشنده تست',)).lastrowid
+        db.commit()
         try:
             report = self._report('ui_entry_receipts.js')
             self.assertTrue(report['ok'])
@@ -113,6 +115,7 @@ class UiPagesTest(unittest.TestCase):
                 db.execute('DELETE FROM purchase_log WHERE log_id=?', (log_id,))
             for receipt_id in {r[0] for r in db.execute('SELECT request_id FROM entry_receipts')} - old_receipts:
                 db.execute('DELETE FROM entry_receipts WHERE request_id=?', (receipt_id,))
+            db.execute('DELETE FROM contacts WHERE id=?', (vendor_id,))
             db.commit()
 
     def test_inventory_renders_while_dollar_request_is_delayed(self):
