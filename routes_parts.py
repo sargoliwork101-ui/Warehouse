@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.64
+# نسخه: 0.65
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -137,14 +137,16 @@ def register_parts_routes(app, server_state):
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
-                # بررسی وجود ID
+                conn.start_transaction()
+                # بررسی و قفل قطعه پیش از محاسبه تغییرات
                 if part_id:
-                    cursor.execute("SELECT id FROM parts WHERE id = %s", (part_id,))
+                    cursor.execute("SELECT id FROM parts WHERE id = %s FOR UPDATE", (part_id,))
                     if not cursor.fetchone(): part_id = None
 
-                # در ویرایش، تعداد نهایی منفی مجاز نیست؛ پیش از هر تغییر رد شود.
-                if part_id and Decimal(str(d.get("qty") or 0)) < 0:
-                    return jsonify({"success": False, "error": "موجودی قطعه نمی‌تواند منفی باشد."}), 400
+                # تعداد منفی در ثبت، ادغام و ویرایش مجاز نیست.
+                if Decimal(str(d.get("qty") or 0)) < 0:
+                    conn.rollback()
+                    return jsonify({"success": False, "error": "تعداد یا موجودی قطعه نمی‌تواند منفی باشد."}), 400
 
                 # تولید کد قطعه خودکار (اگر جدید باشد)
                 part_code = d.get("part_code", "")
@@ -199,6 +201,7 @@ def register_parts_routes(app, server_state):
 
                         # قانون مهم: اگر هیچ چیزی تغییر نکرده، عملیات را کنسل کن
                         if qty_change == 0 and not final_edit_report:
+                            conn.rollback()
                             return jsonify({"success": True, "message": "No changes detected"})
 
                         # انجام آپدیت در جدول parts
@@ -208,7 +211,7 @@ def register_parts_routes(app, server_state):
                 # --- سناریوی ۲: قطعه جدید (یا ادغام) ---
                 if not rid:
                     # چک کردن تکراری بودن
-                    dup_sql = "SELECT id, quantity FROM parts WHERE val=%s AND watt=%s AND tolerance=%s AND package=%s AND type=%s AND tech=%s AND storage_location=%s"
+                    dup_sql = "SELECT id, quantity FROM parts WHERE val=%s AND watt=%s AND tolerance=%s AND package=%s AND type=%s AND tech=%s AND storage_location=%s FOR UPDATE"
                     dup_params = (payload['val'], payload['watt'], payload['tolerance'], payload['package'], payload['type'], payload['tech'], payload['storage_location'])
                     cursor.execute(dup_sql, dup_params)
                     existing = cursor.fetchone()
@@ -251,6 +254,9 @@ def register_parts_routes(app, server_state):
                 cursor.execute(log_sql, log_params)
                 conn.commit()
                 return jsonify({"success": True})
+            except Exception:
+                conn.rollback()
+                raise
             finally:
                 cursor.close()
                 conn.close()
@@ -525,52 +531,66 @@ def register_parts_routes(app, server_state):
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
-                cursor.execute("SELECT * FROM purchase_log WHERE log_id = %s", (log_id,))
+                conn.start_transaction()
+                cursor.execute("SELECT * FROM purchase_log WHERE log_id = %s FOR UPDATE", (log_id,))
                 log = cursor.fetchone()
-                if not log: return jsonify({"ok": False, "error": "Log not found"}), 404
+                if not log:
+                    conn.rollback()
+                    return jsonify({"ok": False, "error": "گزارش پیدا نشد"}), 404
+                cursor.execute("SELECT quantity FROM parts WHERE id = %s FOR UPDATE", (log['part_id'],))
+                part = cursor.fetchone()
+                if part and (part['quantity'] or 0) - log['quantity_added'] < 0:
+                    conn.rollback()
+                    return jsonify({"ok": False, "error": "حذف این گزارش موجودی قطعه را منفی می‌کند؛ ابتدا برداشت‌های مرتبط را بررسی کنید."}), 400
                 cursor.execute("UPDATE parts SET quantity = quantity - %s WHERE id = %s", (log['quantity_added'], log['part_id']))
                 cursor.execute("DELETE FROM purchase_log WHERE log_id = %s", (log_id,))
                 conn.commit()
                 return jsonify({"ok": True})
+            except Exception:
+                conn.rollback()
+                raise
             finally:
                 cursor.close()
                 conn.close()
         except Exception as e: return jsonify({"error": str(e)}), 500
 
-    # ------------------------------------------------------------------------------
-    # ویرایش لاگ: تغییر اطلاعات یک تراکنش و اصلاح مابه‌تفاوت روی انبار
-    # ------------------------------------------------------------------------------
-    # ------------------------------------------------------------------------------
-    # ویرایش لاگ: اصلاح شده برای ثبت "دلیل ویرایش" در ستون جداگانه
-    # ------------------------------------------------------------------------------
-
+    # ویرایش گزارش و تغییر موجودی در یک تراکنش
     @app.route('/api/log/update', methods=['POST'])
     def update_log_entry() -> Response:
         try:
             data = request.get_json()
             log_id = data.get('log_id')
             new_qty = float(data.get('quantity_added', 0))
-            new_reason = data.get('reason', '') # دلیل اصلی (مثلا نام پروژه)
-            edit_note = data.get('edit_reason', '') # دلیل ویرایش (مثلا اشتباه تایپی) - ستون جدید
+            if not math.isfinite(new_qty):
+                return jsonify({"ok": False, "error": "تعداد واردشده معتبر نیست."}), 400
+            new_reason = data.get('reason', '')
+            edit_note = data.get('edit_reason', '')
 
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
-                cursor.execute("SELECT * FROM purchase_log WHERE log_id = %s", (log_id,))
+                conn.start_transaction()
+                cursor.execute("SELECT * FROM purchase_log WHERE log_id = %s FOR UPDATE", (log_id,))
                 old_log = cursor.fetchone()
-                if not old_log: return jsonify({"ok": False, "error": "Log not found"}), 404
-
-                # اصلاح موجودی انبار
+                if not old_log:
+                    conn.rollback()
+                    return jsonify({"ok": False, "error": "گزارش پیدا نشد"}), 404
                 diff = new_qty - old_log['quantity_added']
+                cursor.execute("SELECT quantity FROM parts WHERE id = %s FOR UPDATE", (old_log['part_id'],))
+                part = cursor.fetchone()
+                if part and (part['quantity'] or 0) + diff < 0:
+                    conn.rollback()
+                    return jsonify({"ok": False, "error": "این تغییر موجودی قطعه را منفی می‌کند؛ ابتدا برداشت‌های مرتبط را بررسی کنید."}), 400
                 cursor.execute("UPDATE parts SET quantity = quantity + %s WHERE id = %s", (diff, old_log['part_id']))
-
-                # بروزرسانی لاگ: ثبت دلیل اصلی و دلیل ویرایش در ستون‌های جداگانه
                 cursor.execute(
-                    "UPDATE purchase_log SET quantity_added = %s, reason = %s, edit_reason = %s WHERE log_id = %s", 
+                    "UPDATE purchase_log SET quantity_added = %s, reason = %s, edit_reason = %s WHERE log_id = %s",
                     (new_qty, new_reason, edit_note, log_id)
                 )
                 conn.commit()
                 return jsonify({"ok": True})
+            except Exception:
+                conn.rollback()
+                raise
             finally:
                 cursor.close()
                 conn.close()

@@ -1,7 +1,7 @@
 /**
  * ====================================================================================================
  * فایل: log page-logic.js
- * نسخه: 0.25 (Logic Layer - مغز متفکر صفحه لاگ)
+ * نسخه: 0.65 (Logic Layer - مغز متفکر صفحه لاگ)
  * توضیحات:
  * این فایل تمامی محاسبات، ارتباط با سرور و مدیریت وضعیت (State) صفحه تاریخچه را بر عهده دارد.
  * هیچ کد UI (تگ‌های HTML/JSX) در این فایل وجود ندارد.
@@ -82,10 +82,12 @@ window.useLogLogic = () => {
         const text = `آیا از حذف این تراکنش و اصلاح "معکوس" موجودی انبار اطمینان دارید؟\nمقدار: ${log.quantity_added} عدد`;
         if (await dialog.ask("حذف و واگردانی تراکنش", text, "danger")) {
             try {
-                const { ok } = await fetchAPI(`/log/delete/${log.log_id}`, { method: 'DELETE' });
+                const { ok, data } = await fetchAPI(`/log/delete/${log.log_id}`, { method: 'DELETE' });
                 if (ok) {
                     notify.show('تراکنش حذف شد', 'موجودی انبار به صورت خودکار اصلاح گردید.', 'success');
                     loadLogs();
+                } else {
+                    notify.show('خطا', data?.error || 'خطا در حذف گزارش', 'error');
                 }
             } catch (e) { notify.show('خطا', 'مشکل در ارتباط با سرور', 'error'); }
         }
@@ -106,7 +108,7 @@ window.useLogLogic = () => {
                 setEditModal({ open: false, log: null });
                 loadLogs();
             } else {
-                notify.show('خطا', result.error || 'خطای ناشناخته در ذخیره‌سازی', 'error');
+                notify.show('خطا', result.data?.error || 'خطای ناشناخته در ذخیره‌سازی', 'error');
             }
         } catch (e) { notify.show('خطا', 'مشکل در ارتباط با سرور', 'error'); }
     };

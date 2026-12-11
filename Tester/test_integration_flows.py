@@ -240,7 +240,6 @@ class DataIntegrityProbeTest(FlowBase):
                                 "usd_rate": "100000"})
         self.assertEqual(self.part_row(part["id"])["entry_date"], original)
 
-    @unittest.expectedFailure
     def test_log_update_cannot_make_stock_negative(self):
         """ایراد: ویرایش لاگ به‌تنهایی می‌تواند موجودی را منفی کند."""
         log = self.get("/api/log").get_json()[0]
