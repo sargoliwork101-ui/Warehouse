@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.20
+// نسخه: 0.63
 // فایل: admin_backup.js
 // تهیه کننده: ------
 // 
@@ -141,7 +141,7 @@ const BackupPage = () => {
         if(await dialog.ask("بازگردانی", "با بازگردانی، اطلاعات فعلی MySQL جایگزین می‌شود. ادامه می‌دهید؟", "warning")) {
             setLoading(true);
             try {
-                const { ok, data } = await fetchAPI(`/backup/restore/${filename}`, { method: 'POST' });
+                const { ok, data } = await fetchAPI(`/backup/restore/${encodeURIComponent(filename)}`, { method: 'POST' });
                 if(ok) { 
                     notify.show('موفقیت', "اطلاعات با موفقیت بازیابی شد. صفحه رفرش می‌شود.", 'success'); 
                     setTimeout(() => window.location.reload(), 2000); 
@@ -163,12 +163,12 @@ const BackupPage = () => {
     const handleDelete = async (filename) => {
         if(await dialog.ask("حذف بک‌آپ", "این فایل غیرقابل بازگشت است. حذف شود؟", "danger")) {
             try {
-                const { ok } = await fetchAPI(`/backup/delete/${filename}`, { method: 'DELETE' });
-                if(ok) { 
-                    loadBackups(); 
-                    notify.show('حذف شد', "فایل بک‌آپ حذف گردید", 'info'); 
-                }
-            } catch(e){}
+                const { ok, data } = await fetchAPI(`/backup/delete/${encodeURIComponent(filename)}`, { method: 'DELETE' });
+                if(ok) {
+                    loadBackups();
+                    notify.show('حذف شد', "فایل بک‌آپ حذف گردید", 'info');
+                } else notify.show('خطا', data.error || 'حذف بک‌آپ انجام نشد.', 'error');
+            } catch(e) { notify.show('خطا', 'ارتباط با سرور برقرار نشد.', 'error'); }
         }
     };
 

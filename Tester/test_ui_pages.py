@@ -77,6 +77,24 @@ class UiPagesTest(unittest.TestCase):
             db.raw.execute("INSERT INTO app_config (`key`,`value`) VALUES ('primary_admin_id', ?)", (str(original),))
             db.commit()
 
+    def test_backup_ui_deletes_legacy_name_and_uploads_sql_with_token(self):
+        import tempfile
+        from pathlib import Path
+        import config
+        original = config.BACKUP_FOLDER
+        with tempfile.TemporaryDirectory() as folder:
+            config.BACKUP_FOLDER = folder
+            try:
+                path = Path(folder) / 'پشتیبان #.db'
+                path.write_text('sample', encoding='utf8')
+                report = self._report('ui_backup_filename_and_upload.js')
+                self.assertTrue(report['deleted'])
+                self.assertFalse(path.exists())
+                self.assertEqual(report['uploaded']['name'], 'flash_backup.sql')
+                self.assertTrue(report['uploaded']['authorization'].startswith('Bearer '))
+            finally:
+                config.BACKUP_FOLDER = original
+
     def test_inventory_renders_while_dollar_request_is_delayed(self):
         report = self._report("ui_inventory_delayed.js")
         self.assertIn('ارزش کل انبار', report['early']['text'])

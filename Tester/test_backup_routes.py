@@ -170,6 +170,127 @@ class BackupRoutesTest(unittest.TestCase):
     def test_download_missing_backup_is_404(self):
         self.assertEqual(self.client.get("/api/backup/download/nope.sql", headers=self.headers).status_code, 404)
 
+    def test_valid_legacy_sql_and_db_with_persian_and_symbols(self):
+        from urllib.parse import quote
+        for name in ('پشتیبان قدیمی #1.sql', 'backup 2.db'):
+            with self.subTest(name=name):
+                path = os.path.join(self.backup_dir, name)
+                with open(path, 'w', encoding='utf-8') as fh:
+                    fh.write('safe backup')
+                listed = self.client.get('/api/backup/list', headers=self.headers).get_json()
+                self.assertIn(name, [item['name'] for item in listed])
+                response = self.client.get('/api/backup/download/' + quote(name, safe=''), headers=self.headers)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data, b'safe backup')
+                response.close()
+                deleted = self.client.delete('/api/backup/delete/' + quote(name, safe=''), headers=self.headers)
+                self.assertEqual(deleted.status_code, 200)
+                self.assertFalse(os.path.exists(path))
+
+    def test_reject_windows_backslash_name_without_touching_file(self):
+        from urllib.parse import quote
+        name = r'..\outside.sql'
+        path = os.path.join(self.backup_dir, name)
+        if os.name == 'nt':
+            self.skipTest('این شبیه‌سازی نام لینوکسی فقط برای مسیر ویندوز در تست لینوکس است')
+        with open(path, 'w', encoding='utf8') as fh: fh.write('harmless')
+        for method, op in (('get','download'), ('post','restore'), ('delete','delete')):
+            with self.subTest(op=op):
+                response = getattr(self.client, method)('/api/backup/' + op + '/' + quote(name, safe=''), headers=self.headers)
+                self.assertIn(response.status_code, (400, 403, 404))
+                self.assertTrue(os.path.exists(path))
+
+    def test_reject_direct_paths_and_windows_drive_names(self):
+        from routes_backup import _resolve_stored_backup
+        for name in ('../outside.sql', r'..\outside.sql', r'C:\outside.sql', 'C:outside.sql', '/tmp/outside.sql', r'outside.sql\x', '.', '..', 'file.txt'):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError): _resolve_stored_backup(name)
+
+    def test_frontend_encodes_legacy_backup_filenames(self):
+        from pathlib import Path
+        source = (Path(ROOT) / 'static/js/admin_backup.js').read_text(encoding='utf8')
+        self.assertIn('/backup/delete/${encodeURIComponent(filename)}', source)
+        self.assertIn('/backup/restore/${encodeURIComponent(filename)}', source)
+        self.assertIn('authHeaderOnly()', source)
+
+    def test_symbolic_link_outside_backup_is_not_downloaded_restored_or_deleted(self):
+        name = 'linked.sql'
+        outside = os.path.join(self.tmp, 'outside.sql')
+        with open(outside, 'w', encoding='utf8') as fh: fh.write('harmless external file')
+        link = os.path.join(self.backup_dir, name)
+        try:
+            os.symlink(outside, link)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest('ایجاد پیوند نمادین در این محیط ممکن نیست: ' + str(exc))
+        for method, op in (('get','download'), ('post','restore'), ('delete','delete')):
+            with self.subTest(op=op), mock.patch.object(subprocess, 'run') as run:
+                response = getattr(self.client, method)(f'/api/backup/{op}/{name}', headers=self.headers)
+                self.assertIn(response.status_code, (400, 403, 404))
+                self.assertTrue(os.path.islink(link))
+                self.assertTrue(os.path.isfile(outside))
+                run.assert_not_called()
+        with open(outside, encoding='utf8') as fh: self.assertEqual(fh.read(), 'harmless external file')
+
+    @unittest.skipUnless(hasattr(os, 'O_NOFOLLOW'), 'این سیستم امکان O_NOFOLLOW ندارد')
+    def test_download_rejects_link_swapped_during_open(self):
+        import errno
+        path = os.path.join(self.backup_dir, 'normal.sql')
+        outside = os.path.join(self.tmp, 'outside.sql')
+        with open(path, 'w', encoding='utf8') as fh: fh.write('inside')
+        with open(outside, 'w', encoding='utf8') as fh: fh.write('outside secret')
+        original = os.open
+        def swap_before_open(filename, flags, *args, **kwargs):
+            if filename == path:
+                os.unlink(path)
+                os.symlink(outside, path)
+            return original(filename, flags, *args, **kwargs)
+        with mock.patch('routes_backup.os.open', side_effect=swap_before_open):
+            response = self.client.get('/api/backup/download/normal.sql', headers=self.headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn(b'outside secret', response.data)
+        self.assertTrue(os.path.islink(path))
+
+    def test_list_ignores_external_and_broken_symlinks_without_hiding_normal_backups(self):
+        normal = os.path.join(self.backup_dir, 'normal.sql')
+        with open(normal, 'w', encoding='utf8') as fh: fh.write('SELECT 1;')
+        outside = os.path.join(self.tmp, 'outside.sql')
+        with open(outside, 'w', encoding='utf8') as fh: fh.write('outside')
+        try:
+            os.symlink(outside, os.path.join(self.backup_dir, 'external.sql'))
+            os.symlink(os.path.join(self.tmp, 'nonexistent.sql'), os.path.join(self.backup_dir, 'broken.sql'))
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest('ایجاد پیوند نمادین در این محیط ممکن نیست: ' + str(exc))
+        response = self.client.get('/api/backup/list', headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['name'] for item in response.get_json()], ['normal.sql'])
+
+    def test_restore_uploaded_sql_still_reaches_mysql_client(self):
+        import io
+        payload = {'file': (io.BytesIO(b'SELECT 1;'), 'flash_backup.sql')}
+        with mock.patch.object(subprocess, 'run', return_value=FakeCompleted()) as run:
+            response = self.client.post('/api/backup/restore_upload', data=payload, headers=self.headers, content_type='multipart/form-data')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json()['success'])
+        run.assert_called_once()
+
+    def test_restore_upload_existing_db_format_is_not_currently_supported(self):
+        import io
+        payload = {'file': (io.BytesIO(b'SQLite format 3'), 'flash_backup.db')}
+        with mock.patch.object(subprocess, 'run') as run:
+            response = self.client.post('/api/backup/restore_upload', data=payload, headers=self.headers, content_type='multipart/form-data')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('.sql', response.get_json()['error'])
+        run.assert_not_called()
+
+    def test_restore_stored_valid_sql_is_still_accepted(self):
+        name = 'پشتیبان قدیمی.sql'
+        from urllib.parse import quote
+        with open(os.path.join(self.backup_dir, name), 'w', encoding='utf8') as fh: fh.write('SELECT 1;')
+        with mock.patch.object(subprocess, 'run', return_value=FakeCompleted()) as run:
+            response = self.client.post('/api/backup/restore/' + quote(name, safe=''), headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        run.assert_called_once()
+
     # ------------------------------------------------------------------ بازگردانی
     def test_restore_rejects_empty_sql(self):
         import io

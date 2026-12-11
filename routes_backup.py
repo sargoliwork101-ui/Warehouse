@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.62
+# نسخه: 0.63
 # فایل: routes_backup.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -12,6 +12,8 @@
 import os
 import json
 import subprocess
+import stat
+import errno
 from datetime import datetime
 
 from flask import jsonify, request, send_file
@@ -19,6 +21,43 @@ from flask import jsonify, request, send_file
 import config
 import database
 from routes_common import current_username, remove_empty_file
+
+
+def _resolve_stored_backup(filename):
+    """فقط فایل عادی داخل پوشه بک‌آپ پذیرفته می‌شود؛ نام مسیر اصلاح نمی‌شود."""
+    if (not isinstance(filename, str) or not filename or filename in ('.', '..')
+            or any(c in filename for c in ('/', '\\', ':', '\x00'))
+            or not filename.endswith(('.sql', '.db'))):
+        raise ValueError('نام فایل پشتیبان نامعتبر است')
+    root = os.path.realpath(config.BACKUP_FOLDER)
+    path = os.path.join(root, filename)
+    resolved = os.path.realpath(path)
+    try:
+        if os.path.normcase(os.path.commonpath((root, resolved))) != os.path.normcase(root):
+            raise ValueError('فایل خارج از پوشه پشتیبان است')
+    except ValueError:
+        raise ValueError('فایل خارج از پوشه پشتیبان است') from None
+    if not stat.S_ISREG(os.lstat(path).st_mode):
+        raise ValueError('فایل پشتیبان باید فایل عادی باشد')
+    return path
+
+
+def _open_stored_backup(path, mode='rb'):
+    # O_NOFOLLOW در سیستم‌های پشتیبان تعویض فایل با پیوند هنگام بازکردن را رد می‌کند.
+    flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError('فایل پشتیبان نباید پیوند نمادین باشد') from exc
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError('فایل پشتیبان باید فایل عادی باشد')
+        return os.fdopen(fd, mode, **({'encoding': 'utf-8'} if mode == 'r' else {}))
+    except Exception:
+        os.close(fd)
+        raise
 
 
 def register_backup_routes(app, server_state):
@@ -87,10 +126,19 @@ def register_backup_routes(app, server_state):
     @app.route('/api/backup/download/<filename>', methods=['GET'])
     def download_backup(filename: str):
         try:
-            path = os.path.join(config.BACKUP_FOLDER, filename)
-            if not os.path.exists(path):
-                return jsonify({"error": "فایل یافت نشد"}), 404
-            return send_file(path, as_attachment=True)
+            path = _resolve_stored_backup(filename)
+            stream = _open_stored_backup(path)
+            try:
+                response = send_file(stream, as_attachment=True, download_name=filename)
+            except Exception:
+                stream.close()
+                raise
+            response.call_on_close(stream.close)
+            return response
+        except FileNotFoundError:
+            return jsonify({"error": "فایل یافت نشد"}), 404
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
@@ -102,12 +150,18 @@ def register_backup_routes(app, server_state):
     def list_backups():
         try:
             # جستجو برای هر دو فرمت .sql و .db جهت سازگاری با فایل‌های قدیمی
-            files = [f for f in os.listdir(config.BACKUP_FOLDER) if f.endswith('.sql') or f.endswith('.db')]
-            files.sort(key=lambda x: os.path.getmtime(os.path.join(config.BACKUP_FOLDER, x)), reverse=True)
+            files = []
+            for f in os.listdir(config.BACKUP_FOLDER):
+                try:
+                    path = _resolve_stored_backup(f)
+                    info = os.stat(path)
+                    files.append((f, info.st_mtime, info.st_size))
+                except (OSError, ValueError):
+                    continue
+            files.sort(key=lambda item: item[1], reverse=True)
             backups = []
-            for f in files:
-                path = os.path.join(config.BACKUP_FOLDER, f)
-                size = os.path.getsize(path) / 1024
+            for f, _mtime, file_size in files:
+                size = file_size / 1024
                 ext = ".sql" if f.endswith('.sql') else ".db"
                 name_part = f.replace("HY_backup_", "").replace(ext, "")
                 creator = "سیستم"
@@ -181,11 +235,7 @@ def register_backup_routes(app, server_state):
     @app.route('/api/backup/restore/<filename>', methods=['POST'])
     def restore_backup(filename):
         try:
-            safe_filename = os.path.basename(filename)
-            file_path = os.path.join(config.BACKUP_FOLDER, safe_filename)
-
-            if not os.path.exists(file_path):
-                return jsonify({"error": "File not found"}), 404
+            file_path = _resolve_stored_backup(filename)
             if os.path.getsize(file_path) == 0:
                 return jsonify({"success": False, "error": "فایل پشتیبان خالی است و بازگردانی نمی‌شود"}), 400
 
@@ -210,10 +260,14 @@ def register_backup_routes(app, server_state):
                 current_conf["database"]
             ]
 
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with _open_stored_backup(file_path, 'r') as f:
                 subprocess.run(restore_cmd, stdin=f, check=True)
 
             return jsonify({"success": True, "message": "Database restored successfully"})
+        except FileNotFoundError:
+            return jsonify({"error": "فایل یافت نشد"}), 404
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
@@ -224,10 +278,13 @@ def register_backup_routes(app, server_state):
     @app.route('/api/backup/delete/<filename>', methods=['DELETE'])
     def delete_backup(filename: str):
         try:
-            src = os.path.join(config.BACKUP_FOLDER, filename)
-            if not os.path.exists(src): return jsonify({"error": "فایل پیدا نشد"}), 404
+            src = _resolve_stored_backup(filename)
             os.remove(src)
             return jsonify({"success": True})
+        except FileNotFoundError:
+            return jsonify({"error": "فایل پیدا نشد"}), 404
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
         except Exception as e: return jsonify({"error": str(e)}), 500
 
     # ------------------------------------------------------------------------------

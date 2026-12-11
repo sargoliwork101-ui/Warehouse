@@ -58,16 +58,15 @@ class SecurityAuditTest(unittest.TestCase):
         self.assertEqual(find_lines("warehouse_app.py", r"CORS\(app\)"), [],
                          "CORS(app) بدون محدودیت مبدا در warehouse_app.py")
 
-    @unittest.expectedFailure  # ریسک شناخته‌شده؛ اصلاح آن به تصمیم جداگانه نیاز دارد.
     def test_backup_routes_sanitize_filename(self):
-        """مسیر ورودی بک‌آپ باید basename شود (جلوگیری از Path Traversal)."""
+        """هر عملیات روی فایل ذخیره‌شده باید اعتبارسنج مشترک را فراخوانی کند."""
         source = read_all_routes()
         unsafe = []
-        for func in ("download_backup", "delete_backup"):
+        for func in ("download_backup", "restore_backup", "delete_backup"):
             block = re.search(rf"def {func}\(.*?(?=\n    @app\.route|\Z)", source, re.DOTALL)
-            if block and "basename" not in block.group(0):
+            if not block or "_resolve_stored_backup" not in block.group(0):
                 unsafe.append(func)
-        self.assertEqual(unsafe, [], f"مسیر فایل بک‌آپ بدون پاکسازی: {unsafe}")
+        self.assertEqual(unsafe, [], f"مسیر فایل بک‌آپ بدون اعتبارسنجی: {unsafe}")
 
     def test_restore_upload_validates_content(self):
         """آپلود بازگردانی فقط پسوند را چک می‌کند؛ محتوا بدون اعتبارسنجی روی دیتابیس اجرا می‌شود."""
