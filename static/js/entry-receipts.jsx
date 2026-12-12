@@ -1,4 +1,4 @@
-// نسخه: 0.74 — سبد ورود قطعات و برگه انباردار
+// نسخه: 0.75 — سبد ورود قطعات و برگه انباردار
 (function () {
     const snapKeys = ['val','part_code','package','storage_location','type','watt','tolerance','tech'];
     const snapshot = part => Object.fromEntries(snapKeys.map(key => [key, part[key] == null ? null : String(part[key])]));

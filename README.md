@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.74-blue)
+![Version](https://img.shields.io/badge/Version-0.75-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)

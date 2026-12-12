@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.74
+# نسخه: 0.75
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -173,7 +173,7 @@ def register_parts_routes(app, server_state):
                 payload = {
                     "val": d.get("val", ""), "watt": d.get("watt", ""), "tolerance": d.get("tol", ""), "package": d.get("pkg", ""), "type": d.get("type", ""), 
                     "buy_date": d.get("date", ""), "quantity": int(d.get("qty") or 0), "toman_price": price, 
-                    "reason": d.get("reason", ""), "min_quantity": int(d.get("min_qty") or 1), "vendor_name": d.get("vendor_name", ""),
+                    "reason": d.get("reason", ""), "min_quantity": int(1 if d.get("min_qty") is None or d.get("min_qty") == "" else d.get("min_qty")), "vendor_name": d.get("vendor_name", ""),
                     "last_modified_by": username, "storage_location": d.get("location", ""), "tech": d.get("tech", ""), 
                     "usd_rate": usd_rate, "purchase_links": links_json, "invoice_number": inv_num, "entry_date": current_timestamp, "part_code": part_code,
                     "list5": d.get("list5", ""), "list6": d.get("list6", ""), "list7": d.get("list7", ""), 
@@ -512,12 +512,14 @@ def register_parts_routes(app, server_state):
                     if u > 0: current_part_value_toman = (p / u) * q * calculation_usd_price
                     else: current_part_value_toman = p * q
                     total_value_toman_calculated += current_part_value_toman
-                    if q <= min_q:
+                    # صفرِ صریح یعنی هشدار سفارش برای این قطعه خاموش است.
+                    # مقدار NULL قدیمی همچنان رفتار قبلی را دارد.
+                    if row['min_quantity'] != 0 and q <= min_q:
                         links = []
                         try: 
                             if row['purchase_links']: links = json.loads(row['purchase_links'])
                         except: pass
-                        shortages.append({"id": row['id'], "val": row['val'], "pkg": row['package'], "qty": q, "min": min_q, "loc": row['storage_location'], "type": row['type'], "watt": row['watt'], "tolerance": row['tolerance'], "tech": row['tech'], "vendor": row['vendor_name'], "links": links, "invoice_number": row['invoice_number'], "part_code": row['part_code']})
+                        shortages.append({"id": row['id'], "val": row['val'], "pkg": row['package'], "qty": q, "min": row['min_quantity'] if row['min_quantity'] is None else min_q, "loc": row['storage_location'], "type": row['type'], "watt": row['watt'], "tolerance": row['tolerance'], "tech": row['tech'], "vendor": row['vendor_name'], "links": links, "invoice_number": row['invoice_number'], "part_code": row['part_code']})
                     if cat not in categories: categories[cat] = {"count": 0, "value": 0}
                     categories[cat]["count"] += q; categories[cat]["value"] += current_part_value_toman
                 total_value_usd_live = total_value_toman_calculated / calculation_usd_price

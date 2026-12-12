@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.74
+// نسخه: 0.75
 // فایل: EntryPage.jsx
 // تغییرات: 
 // - اضافه شدن حالت Empty State برای جلوگیری از بریده شدن پاپ‌آپ فیلتر در زمان نبود نتیجه.
@@ -271,7 +271,7 @@ const EntryPage = (props) => {
                                     
                                     <label className="block text-xs text-gray-400">توضیحات قطعه (اختیاری)<textarea aria-label="توضیحات قطعه" className="nexus-input w-full px-3 py-2 mt-1 text-sm" rows="2" maxLength="5000" value={formData.part_description || ''} onChange={e=>handleChange('part_description', e.target.value)} disabled={!serverStatus} /></label>
                                     <div className="h-px bg-white/5 my-2"></div>
-                                    <div className="flex gap-3"><NexusInput label="تعداد *" type="number" value={formData.qty} onChange={e=>handleChange('qty', e.target.value)} onKeyPress={preventNonNumeric} className="flex-1" disabled={!serverStatus} error={errors.qty} /><NexusInput label="حداقل *" type="number" value={formData.min_qty} onChange={e=>handleChange('min_qty', e.target.value)} onKeyPress={preventNonNumeric} className="flex-1" disabled={!serverStatus} error={errors.min_qty} /></div>
+                                    <div className="flex gap-3"><NexusInput label="تعداد *" type="number" value={formData.qty} onChange={e=>handleChange('qty', e.target.value)} onKeyPress={preventNonNumeric} className="flex-1" disabled={!serverStatus} error={errors.qty} /><div className="flex-1 relative"><NexusInput label="حداقل *" type="number" value={formData.min_qty} onChange={e=>handleChange('min_qty', e.target.value)} onKeyPress={preventNonNumeric} disabled={!serverStatus} error={errors.min_qty} /><span className="absolute left-0 top-0"><window.MinimumStockGuide /></span></div></div>
                                     <div className="flex gap-3">
                                         <NexusInput label="قیمت قطعه *" value={formData.price_toman} onChange={e=>handleChange('price_toman', e.target.value)} disabled={!serverStatus} error={errors.price_toman} className="flex-1" />
                                         <NexusInput label="قیمت دلار (تومان) *" value={formData.usd_rate} onChange={e=>handleChange('usd_rate', e.target.value)} disabled={!serverStatus} error={errors.usd_rate} className="flex-1" />

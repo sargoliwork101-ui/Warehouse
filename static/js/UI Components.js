@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.20
+// نسخه: 0.75
 // فایل: UI Components.js
 // تهیه کننده: ------
 //
@@ -195,10 +195,32 @@ const NexusSelect = memo(({ label, options, value, onChange, className="", disab
  </div>
 ));
 
+// راهنمای مشترک نقطه سفارش؛ پورتال مانع بریده شدن در نواحی قابل اسکرول می‌شود.
+const MinimumStockGuide = () => {
+ const [open, setOpen] = React.useState(false);
+ React.useEffect(() => {
+   if (!open) return;
+   const onKey = event => { if (event.key === 'Escape') setOpen(false); };
+   document.addEventListener('keydown', onKey);
+   return () => document.removeEventListener('keydown', onKey);
+ }, [open]);
+ return <>
+   <button type="button" aria-label="راهنمای حداقل موجودی" title="راهنمای حداقل موجودی" onClick={event => {event.preventDefault();event.stopPropagation();setOpen(true);}} className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/20 text-xs font-bold">؟</button>
+   {open && ReactDOM.createPortal(<ModalOverlay><div role="dialog" aria-modal="true" aria-label="راهنمای حداقل موجودی" className="glass-panel border border-white/10 p-6 rounded-2xl max-w-md w-full max-h-[85vh] overflow-y-auto shadow-2xl text-right" dir="rtl">
+     <h3 className="text-lg font-bold text-white mb-4">راهنمای حداقل موجودی و نقطه سفارش</h3>
+     <p className="text-sm text-gray-200 leading-7">اگر حداقل موجودی صفر باشد، هشدار کسری برای آن قطعه خاموش است و حتی با موجودی صفر در فهرست و چاپ کسری نمی‌آید.</p>
+     <p className="text-sm text-gray-200 leading-7 mt-2">برای حداقل بزرگ‌تر از صفر، وقتی موجودی کمتر یا مساوی حداقل شود، قطعه در فهرست کسری قرار می‌گیرد.</p>
+     <p className="text-sm text-gray-200 leading-7 mt-2">خاموش کردن هشدار، اجازه برداشت یا مصرف بیشتر از موجودی واقعی را نمی‌دهد.</p>
+     <button type="button" onClick={()=>setOpen(false)} className="mt-5 bg-slate-700 hover:bg-slate-600 text-white rounded-xl px-4 py-2">بستن</button>
+   </div></ModalOverlay>, document.body)}
+ </>;
+};
+
 // ----------------------------------------------------------------------------------------------------
 // [تگ: صادرات جهانی]
 // اتصال کامپوننت‌ها به شیء window جهت دسترسی در سایر فایل‌ها (بدون نیاز به ماژول لودر).
 // ----------------------------------------------------------------------------------------------------
+window.MinimumStockGuide = MinimumStockGuide;
 window.ModalOverlay = ModalOverlay;
 window.ConfirmDialog = ConfirmDialog;
 window.NotificationModal = NotificationModal;

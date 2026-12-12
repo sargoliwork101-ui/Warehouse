@@ -213,9 +213,8 @@ class DataIntegrityProbeTest(FlowBase):
         self.assertTrue(any(log["part_id"] == part["id"] and log["quantity_added"] == -100
                             and log["operation_type"] == "UPDATE (Decrease)" for log in logs))
 
-    @unittest.expectedFailure
     def test_min_quantity_zero_is_kept(self):
-        """ایراد: حداقل موجودی صفر با `or 1` به ۱ تبدیل می‌شود."""
+        """حداقل صفر در ویرایش باید صفر بماند."""
         part = self.part
         self.post("/api/save", {"id": part["id"], "val": part["val"], "watt": part["watt"],
                                 "tol": part["tolerance"], "pkg": part["package"], "type": part["type"],

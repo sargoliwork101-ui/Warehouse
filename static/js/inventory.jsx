@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.20
+// نسخه: 0.75
 // فایل: inventory.jsx
 // تهیه کننده: ------
 //
@@ -253,7 +253,7 @@ const InventoryPage = () => {
                                             <th className="px-4 py-3 text-right">قطعه</th>
                                             <th className="px-4 py-3 text-right">مشخصات فنی</th>
                                             <th className="px-4 py-3 text-center">موجودی</th>
-                                            <th className="px-4 py-3 text-center">نقطه سفارش</th>
+                                            <th className="px-4 py-3 text-center"><span className="inline-flex items-center gap-2">نقطه سفارش <window.MinimumStockGuide /></span></th>
                                             <th className="px-4 py-3 text-center">وضعیت</th>
                                             <th className="px-4 py-3 text-right">فروشنده</th>
                                             <th className="px-4 py-3 text-right">خرید آنلاین</th>
@@ -261,7 +261,7 @@ const InventoryPage = () => {
                                     </thead>
                                     <tbody className="divide-y divide-white/5">
                                         {stats.shortages.map((item, idx) => {
-                                            const criticalRatio = item.qty / item.min;
+                                            const criticalRatio = item.min > 0 ? item.qty / item.min : 0;
                                             // حالا item.id در دسترس است و کد به درستی تولید می‌شود
                                             const pCode = getPartCodeInv(item, config);
                                             return (
@@ -270,7 +270,7 @@ const InventoryPage = () => {
                                                     <td className="px-4 py-3"><div className="flex flex-col"><span className="font-bold text-white ltr font-mono text-right">{item.val}</span><span className="text-[10px] text-gray-500">{item.pkg || '-'} | {item.type}</span></div></td>
                                                     <td className="px-4 py-3 text-xs text-gray-400"><div className="flex flex-wrap gap-1">{item.watt && <span className="bg-white/5 px-1 rounded">{item.watt}</span>}{item.tolerance && <span className="text-purple-400 font-bold bg-purple-500/5 px-1.5 rounded">{item.tolerance}</span>}{item.tech && <span className="text-gray-500 block w-full truncate max-w-[100px]">{item.tech}</span>}</div></td>
                                                     <td className="px-4 py-3 text-center font-bold text-rose-400 font-mono">{formatInteger(item.qty)}</td>
-                                                    <td className="px-4 py-3 text-center text-gray-500 font-mono">{formatInteger(item.min)}</td>
+                                                    <td className="px-4 py-3 text-center text-gray-500 font-mono">{item.min == null ? 'نامشخص' : formatInteger(item.min)}</td>
                                                     <td className="px-4 py-3"><div className="w-20 h-1.5 bg-gray-800 rounded-full overflow-hidden mx-auto"><div className={`h-full rounded-full ${criticalRatio === 0 ? 'bg-rose-600' : 'bg-orange-500'}`} style={{ width: `${Math.min(criticalRatio * 100, 100)}%` }}></div></div></td>
                                                     <td className="px-4 py-3 text-right text-xs text-blue-300 truncate max-w-[100px]">{item.vendor || '-'}</td>
                                                     <td className="px-4 py-3 text-right">
