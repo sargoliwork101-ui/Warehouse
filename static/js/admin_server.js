@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.20
+// نسخه: 0.77
 // فایل: admin_server.js
 // تهیه کننده: ------
 //
@@ -37,6 +37,9 @@ const ServerSettingsPage = ({ serverStatus }) => {
     });
     const [showPass, setShowPass] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [originsText, setOriginsText] = useState('');
+    const [originsLoading, setOriginsLoading] = useState(false);
+    const [originsReady, setOriginsReady] = useState(false);
     
     // استفاده از توابع کمکی سراسری برای اعلان و دیالوگ (تعریف شده در Main Application)
     const notify = useNotify();
@@ -58,6 +61,10 @@ const ServerSettingsPage = ({ serverStatus }) => {
             }
         };
         loadSettings();
+        fetchAPI('/admin/allowed-origins').then(({ok, data}) => {
+            if (!ok || !Array.isArray(data.origins)) throw new Error('load failed');
+            setOriginsText(data.origins.join('\n')); setOriginsReady(true);
+        }).catch(() => notify.show('خطا', 'دریافت آدرس‌های مجاز ممکن نشد؛ ذخیره غیرفعال است.', 'error'));
     }, []);
 
     // رفرش آیکون‌های Lucide در صورت تغییر وضعیت لودینگ
@@ -95,6 +102,19 @@ const ServerSettingsPage = ({ serverStatus }) => {
                 setLoading(false);
             }
         }
+    };
+
+    const saveOrigins = async () => {
+        const origins = originsText.split('\n').map(value => value.trim()).filter(Boolean);
+        if (!await dialog.ask('دسترسی سایت‌ها', 'فقط آدرس سایت مورد اعتماد را وارد کنید. آدرس اشتباه می‌تواند دسترسی را قطع یا امنیت را کاهش دهد. ادامه می‌دهید؟', 'warning')) return;
+        setOriginsLoading(true);
+        try {
+            const {ok, data} = await fetchAPI('/admin/allowed-origins', {method:'POST', body:{origins}});
+            if (!ok) { notify.show('خطا', data.error || 'ذخیره آدرس‌ها ممکن نشد.', 'error'); return; }
+            setOriginsText(data.origins.join('\n'));
+            notify.show('موفقیت', 'آدرس‌های مجاز ذخیره شدند.', 'success');
+        } catch (_) { notify.show('خطا', 'ارتباط با سرور برقرار نشد؛ نتیجه را دوباره بررسی کنید.', 'error'); }
+        finally { setOriginsLoading(false); }
     };
 
     // ------------------------------------------------------------------------------------------------
@@ -201,6 +221,14 @@ const ServerSettingsPage = ({ serverStatus }) => {
                     </div>
                 </div>
 
+                <div className="glass-panel p-6 rounded-[2rem] border border-white/10 my-6" dir="rtl">
+                    <h3 className="text-lg font-bold text-white mb-3">دسترسی سایت‌ها</h3>
+                    <p className="text-sm text-gray-300 leading-7">برنامه از آدرس خودش استفاده می‌کند. فقط اگر سایت جداگانه و مورد اعتمادی باید به سرور وصل شود، آدرس دقیق آن را با HTTPS وارد کنید؛ هر آدرس در یک خط. خالی بودن فهرست دسترسی سایت جداگانه را مجاز نمی‌کند.</p>
+                    <p className="text-xs text-orange-300 leading-6 mt-2">آدرس اشتباه ممکن است ارتباط را قطع یا امنیت را کم کند. این تنظیم به‌تنهایی برنامه را روی اینترنت منتشر نمی‌کند.</p>
+                    <label htmlFor="allowed-origins" className="block text-sm text-gray-200 mt-4 mb-2">آدرس سایت‌های مجاز</label>
+                    <textarea id="allowed-origins" dir="ltr" rows="3" value={originsText} onChange={e=>setOriginsText(e.target.value)} disabled={!originsReady} placeholder="https://example.com" className="w-full bg-slate-900 border border-white/10 rounded-xl p-3 text-white text-left" />
+                    <button type="button" disabled={!originsReady || originsLoading || !serverStatus} onClick={saveOrigins} className="mt-3 rounded-xl bg-blue-700 hover:bg-blue-600 text-white px-4 py-2 disabled:opacity-50">ذخیره آدرس‌های مجاز</button>
+                </div>
                 {/* راهنمای انتهایی */}
                 <div className="bg-blue-500/5 border border-blue-500/20 p-5 rounded-2xl flex items-start gap-4 mb-8">
                     <div className="p-2 bg-blue-500/20 rounded-lg text-blue-400">

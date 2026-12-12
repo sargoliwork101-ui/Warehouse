@@ -6,6 +6,9 @@ __pycache__/
 htmlcov/
 .pytest_cache/
 
+# آدرس‌های مجاز متعلق به نصب محلی هستند
+allowed_origins.json
+
 # فایل‌های بک‌آپ دیتابیس: خروجی محلی است و نباید در گیت بیاید
 backups/*.sql
 

@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.76
+# نسخه: 0.77
 # فایل: routes_admin.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -17,6 +17,7 @@ from flask import g, jsonify, request
 
 import config
 import database
+import cors_policy
 from auth_utils import hash_password, parse_permissions_recursive
 from auth_session import rename_user_sessions
 
@@ -357,6 +358,25 @@ def register_admin_routes(app, server_state):
     # ------------------------------------------------------------------------------
     # دریافت لاگ: اصلاح شده برای تبدیل فرمت زمان و جلوگیری از خطای JSON
     # ------------------------------------------------------------------------------
+
+    @app.route('/api/admin/allowed-origins', methods=['GET', 'POST'])
+    def allowed_origins():
+        user = g.current_user
+        if user.get('role') != 'admin' and not user.get('permissions', {}).get('server'):
+            return jsonify({'error': 'دسترسی تنظیمات سرور لازم است.'}), 403
+        if request.method == 'GET':
+            return jsonify({'origins': cors_policy.load_origins()})
+        data = request.get_json(silent=True)
+        try:
+            if not isinstance(data, dict):
+                raise ValueError('فهرست آدرس‌ها لازم است.')
+            origins = cors_policy.save_origins(data.get('origins'))
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+        except OSError:
+            app.logger.exception('Unable to save allowed origins')
+            return jsonify({'error': 'ذخیره آدرس‌ها ممکن نشد؛ تنظیم قبلی حفظ شده است.'}), 500
+        return jsonify({'success': True, 'origins': origins})
 
     @app.route('/api/admin/server-settings', methods=['GET', 'POST'])
     def server_settings():

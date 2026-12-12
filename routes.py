@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.76
+# نسخه: 0.77
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -29,6 +29,7 @@ from routes_entry_receipts import register_entry_receipts_routes
 from routes_projects import register_projects_routes
 from routes_admin import register_admin_routes
 from routes_backup import register_backup_routes
+from cors_policy import install_cors
 
 # این نام‌ها برای سازگاری با کد و تست‌های قبلی از routes قابل دسترسی می‌مانند
 __all__ = [
@@ -50,6 +51,7 @@ __all__ = [
 # این تابع فقط ماژول‌های موضوعی را به هم وصل می‌کند؛ هیچ اندپوینتی اینجا تعریف نمی‌شود.
 # ------------------------------------------------------------------------------
 def register_routes(app, server_state):
+    install_cors(app)
     register_auth_routes(app, server_state)
     register_parts_routes(app, server_state)
     register_entry_receipts_routes(app, server_state)

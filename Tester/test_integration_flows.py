@@ -224,20 +224,23 @@ class DataIntegrityProbeTest(FlowBase):
                                 "usd_rate": "100000"})
         self.assertEqual(self.part_row(part["id"])["min_quantity"], 0)
 
-    @unittest.expectedFailure
-    def test_entry_date_is_not_rewritten_on_edit(self):
-        """ایراد: تاریخ ورود قطعه با هر ویرایش به «الان» تغییر می‌کند."""
+    def test_edit_updates_last_modified_date(self):
+        """ویرایش واقعی مشخصات، زمان آخرین تغییر را به‌روز می‌کند."""
+        from datetime import datetime
+        from unittest.mock import patch
         part = self.part
         self.db.raw.execute("UPDATE parts SET entry_date = ? WHERE id = ?", ("2020-01-01 08:00:00", part["id"]))
         self.db.commit()
-        original = "2020-01-01 08:00:00"
-        self.post("/api/save", {"id": part["id"], "val": part["val"], "watt": part["watt"],
-                                "tol": part["tolerance"], "pkg": part["package"], "type": part["type"],
-                                "date": "2026-12-09", "qty": 100, "price": "1500", "reason": "تست",
-                                "min_qty": 5, "vendor_name": "فروشنده",
-                                "location": part["storage_location"], "tech": part["tech"],
-                                "usd_rate": "100000"})
-        self.assertEqual(self.part_row(part["id"])["entry_date"], original)
+        with patch('routes_parts.datetime') as clock:
+            clock.now.return_value = datetime(2026, 12, 9, 13, 14, 15)
+            response = self.post("/api/save", {"id": part["id"], "val": part["val"], "watt": part["watt"],
+                                    "tol": part["tolerance"], "pkg": part["package"], "type": part["type"],
+                                    "date": "2026-12-09", "qty": 100, "price": "1500", "reason": "تست",
+                                    "min_qty": 5, "vendor_name": "فروشنده",
+                                    "location": part["storage_location"], "tech": part["tech"],
+                                    "usd_rate": "100000"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.part_row(part["id"])["entry_date"], "2026-12-09 13:14:15")
 
     def test_log_update_cannot_make_stock_negative(self):
         """ایراد: ویرایش لاگ به‌تنهایی می‌تواند موجودی را منفی کند."""

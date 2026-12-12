@@ -52,7 +52,6 @@ class SecurityAuditTest(unittest.TestCase):
             self.skipTest("git در دسترس نیست")
         self.assertEqual(tracked, [], "server_config.json (با رمز خام) در گیت کامیت شده است")
 
-    @unittest.expectedFailure  # ریسک شناخته‌شده؛ اصلاح آن به تصمیم جداگانه نیاز دارد.
     def test_cors_is_restricted(self):
         """CORS باز روی سرور لوکال = هر سایت باز می‌تواند به انبار دست بزند."""
         self.assertEqual(find_lines("warehouse_app.py", r"CORS\(app\)"), [],

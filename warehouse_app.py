@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.76
+# نسخه: 0.77
 # فایل: warehouse_app.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -15,7 +15,6 @@ import time
 import threading
 import webbrowser
 from flask import Flask
-from flask_cors import CORS
 
 # ایمپورت ماژول‌های داخلی پروژه جهت پیکربندی و اجرا
 from config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT
@@ -25,11 +24,10 @@ from services import watchdog_service
 
 # ------------------------------------------------------------------------------
 # [تگ: پیکربندی اپلیکیشن Flask]
-# تنظیم مسیر فایل‌های استاتیک و فعال‌سازی قابلیت CORS برای دسترسی‌های بین دامنه.
+# تنظیم مسیر فایل‌های استاتیک؛ سیاست دسترسی سایت‌ها هنگام ثبت مسیرها فعال می‌شود.
 # ------------------------------------------------------------------------------
 app = Flask(__name__, static_folder='static', static_url_path='/static')
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-CORS(app)
 
 # تنظیمات لاگ سرور: جهت کاهش شلوغی کنسول، فقط خطاهای سطح ERROR نمایش داده می‌شوند.
 log = logging.getLogger('werkzeug')
