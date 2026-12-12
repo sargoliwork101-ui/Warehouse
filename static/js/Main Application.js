@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.75
+// نسخه: 0.76
 // فایل: Main Application.js
 // تهیه کننده: ------
 //
@@ -36,6 +36,12 @@ const App = () => {
   const [notifyState, setNotifyState] = useState({ isOpen: false, title: '', message: '', type: 'success' });
   const [dialogConfig, setDialogConfig] = useState({ isOpen: false, title: "", message: "", type: "danger", resolve: null });
   const [activeTab, setActiveTab] = useState('dashboard'); // تب فعال فعلی (صفحه‌ای که کاربر می‌بیند)
+  const [guideSection, setGuideSection] = useState(null);
+  useEffect(() => {
+    const openGuide = event => { setGuideSection(event.detail || null); setActiveTab('guide'); };
+    window.addEventListener('open-user-guide', openGuide);
+    return () => window.removeEventListener('open-user-guide', openGuide);
+  }, []);
   const [serverStatus, setServerStatus] = useState(false); // وضعیت اتصال به سرور (آنلاین/آفلاین)
   const [user, setUser] = useState(null); // اطلاعات کاربر لاگین شده
   const [globalConfig, setGlobalConfig] = useState(null); // تنظیمات دریافتی از سرور
@@ -203,6 +209,7 @@ const App = () => {
                 <i data-lucide="layout-grid" className="w-5 h-5"></i> <span className="font-bold">داشبورد</span>
               </button>
               
+              <button onClick={() => {setGuideSection(null); setActiveTab('guide');}} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'guide' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="book-open" className="w-5 h-5"></i> <span className="font-bold">راهنمای برنامه</span></button>
               {/* نمایش منوها بر اساس سطح دسترسی کاربر */}
               {hasPerm('entry') && <button onClick={() => setActiveTab('entry')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'entry' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="package-plus" className="w-5 h-5"></i> <span className="font-bold">ورود قطعه</span></button>}
               {hasPerm('withdraw') && <button onClick={() => setActiveTab('withdraw')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'withdraw' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="arrow-down-circle" className="w-5 h-5"></i> <span className="font-bold">برداشت قطعه</span></button>}
@@ -297,6 +304,7 @@ const App = () => {
             <div className="flex-1 p-10 overflow-y-auto custom-scroll relative">
               <ErrorBoundary>
                 {activeTab === 'dashboard' && <DashboardPage setView={setActiveTab} user={user} hasPerm={hasPerm} />}
+                {activeTab === 'guide' && <UserGuidePage initialSection={guideSection} />}
                 {activeTab === 'entry' && hasPerm('entry') && <EntryPage setView={setActiveTab} serverStatus={serverStatus} user={user} globalConfig={globalConfig} />}
                 {activeTab === 'withdraw' && hasPerm('withdraw') && <WithdrawPage user={user} serverStatus={serverStatus} />}
                 {activeTab === 'inventory' && hasPerm('inventory') && <InventoryPage />} 

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.75
+// نسخه: 0.76
 // فایل: UI Components.js
 // تهیه کننده: ------
 //
@@ -211,7 +211,7 @@ const MinimumStockGuide = () => {
      <p className="text-sm text-gray-200 leading-7">اگر حداقل موجودی صفر باشد، هشدار کسری برای آن قطعه خاموش است و حتی با موجودی صفر در فهرست و چاپ کسری نمی‌آید.</p>
      <p className="text-sm text-gray-200 leading-7 mt-2">برای حداقل بزرگ‌تر از صفر، وقتی موجودی کمتر یا مساوی حداقل شود، قطعه در فهرست کسری قرار می‌گیرد.</p>
      <p className="text-sm text-gray-200 leading-7 mt-2">خاموش کردن هشدار، اجازه برداشت یا مصرف بیشتر از موجودی واقعی را نمی‌دهد.</p>
-     <button type="button" onClick={()=>setOpen(false)} className="mt-5 bg-slate-700 hover:bg-slate-600 text-white rounded-xl px-4 py-2">بستن</button>
+     <div className="flex gap-3 mt-5"><button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new CustomEvent('open-user-guide',{detail:'minimum'}));}} className="bg-blue-700 hover:bg-blue-600 text-white rounded-xl px-4 py-2">راهنمای کامل</button><button type="button" onClick={()=>setOpen(false)} className="bg-slate-700 hover:bg-slate-600 text-white rounded-xl px-4 py-2">بستن</button></div>
    </div></ModalOverlay>, document.body)}
  </>;
 };
