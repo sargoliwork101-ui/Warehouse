@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.88-blue)
+![Version](https://img.shields.io/badge/Version-0.89-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)
@@ -64,7 +64,7 @@
 
 ### پیش‌نیازها و اجرای آفلاین در ویندوز
 - ویندوز ۶۴ بیتی، **Python 3.13 شصت‌وچهار بیتی** همراه `pip` و نصب و راه‌اندازی جداگانه MySQL لازم‌اند. این بسته خود Python یا MySQL را نصب نمی‌کند.
-- همه فایل‌های پروژه، پوشه `vendor/app-wheels` و فایل‌های requirements باید کنار هم باشند. بسته‌های همراه برای ویندوز x64 با Python 3.13 و لینوکس x64 با Python 3.11 و glibc نسخه 2.28 یا جدیدتر هستند؛ برای سایر محیط‌ها بسته سازگار لازم است.
+- همه فایل‌های پروژه، پوشه `vendor/app-wheels` و فایل‌های requirements باید کنار هم باشند. بسته‌های همراه برای ویندوز x64 با Python 3.12 و 3.13، و لینوکس x64 با Python 3.11 و glibc نسخه 2.28 یا جدیدتر هستند؛ برای سایر محیط‌ها بسته سازگار لازم است.
 - یک بانک MySQL با نام `HY` ایجاد کنید. پیش از به‌روزرسانی از بانک و تنظیمات پشتیبان امن تهیه کنید. تنظیم رمز اتصال طبق بخش زیر انجام می‌شود.
 - روی `run_warehouse.bat` دوبار کلیک کنید. فایل‌ها از نظر هش بررسی و کتابخانه‌ها فقط از بسته همراه در محیط اختصاصی `.warehouse-venv` نصب می‌شوند؛ اتصال به مخزن اینترنتی انجام نمی‌شود. اگر Python یا بسته سازگار در دسترس نباشد، پیام خطا نمایش داده می‌شود. فایل `warehouse_app.py` نیز در اجرای مستقیم، ابتدا این محیط را آماده می‌کند.
 - در لینوکس پشتیبانی‌شده پس از تنظیم MySQL می‌توان `python3 warehouse_app.py` را اجرا کرد؛ آماده‌سازی کتابخانه‌ها به همان شیوه آفلاین انجام می‌شود.

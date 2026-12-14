@@ -33,3 +33,7 @@ dc826c879da19a5f4bac5bc326dbf02972eaae9fb63da33737ffa176112e073e  soupsieve-4.1.
 481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8  typing_extensions-4.16.0-py3-none-any.whl
 0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3  urllib3-2.8.0-py3-none-any.whl
 6392e50c78460ba618e5b21f08a71f59c99ce99cdc6cf6e3dd7e6ccca8754fab  werkzeug-3.1.9-py3-none-any.whl
+f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a  cffi-2.1.1-cp312-cp312-win_amd64.whl
+40b2ba91f0851aa864994b3c7022e4d96d09026717e6a72e44410d6fb3a74a13  charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl
+11935df9bf455ed0c04eb87bcd720f02b1fe5e02128a9430f23aed6f93336fc7  markupsafe-3.0.4-cp312-cp312-win_amd64.whl
+b6c69cb37600b7e22f476150034e2afbd53342a175e20aea887f8158fc5e3ff6  mysql_connector_python-9.5.0-cp312-cp312-win_amd64.whl
