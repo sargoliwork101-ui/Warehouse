@@ -1,0 +1,500 @@
+/**
+ * ====================================================================================================
+ * فایل: projects page-logic.js
+ * نسخه: 0.88 (کامل و بدون حذفیات)
+ * * توضیحات:
+ * این فایل "مغز" صفحه پروژه‌ها است. تمامی محاسبات، ارتباط با سرور و مدیریت وضعیت (State) در اینجا
+ * انجام می‌شود.
+ * ====================================================================================================
+ */
+
+window.useProjectsLogic = (user, serverStatus) => {
+    // وارد کردن توابع React از محیط سراسری
+    const { useState, useEffect, useCallback, useMemo } = React;
+
+    // ================================================================================================
+    // [SECTION 1] ابزارها و توابع کمکی سراسری
+    // ================================================================================================
+    const fetchAPI = window.fetchAPI;
+    const toShamsi = window.toShamsi;
+    const notify = window.useNotify ? window.useNotify() : { show: (t, m) => console.log(t, m) };
+    const dialog = window.useDialog ? window.useDialog() : { ask: () => Promise.resolve(true) };
+
+    // ================================================================================================
+    // [SECTION 2] تعریف وضعیت‌ها (State Definitions)
+    // ================================================================================================
+    
+    // --- وضعیت‌های کلی صفحه ---
+    const [view, setView] = useState('list'); 
+    const [projects, setProjects] = useState([]); 
+    const [searchTerm, setSearchTerm] = useState(""); 
+    const [loading, setLoading] = useState(true); 
+    const [baseLiveUsdRate, setLiveUsdRate] = useState(100);
+    const manualUsd = window.useManualUsd(price => setLiveUsdRate(price));
+    const liveUsdRate = manualUsd.selection ? manualUsd.selection.price : baseLiveUsdRate;
+    // وضعیت نرخ دلار برای نشان کنار قیمت (تیک سبز / دایرهٔ گردان / ضربدر قرمز)
+    const [usdStatus, setUsdStatus] = useState('init');
+    const [usdErrorCode, setUsdErrorCode] = useState('');
+    const [usdUpdatedAt, setUsdUpdatedAt] = useState(0);
+    const [usdLoading, setUsdLoading] = useState(true);
+    // آخرین نرخ ذخیره‌شده در مرورگر: صفحه بلافاصله با همان عدد بالا می‌آید
+    const [lastUsd] = useState(() => (window.readLastUsdInfo ? window.readLastUsdInfo() : null));
+    
+    // --- وضعیت‌های مربوط به فرم و مودال ---
+    const [isModalOpen, setIsModalOpen] = useState(false); 
+    const [projectForm, setProjectForm] = useState({ id: null, name: '', description: '' }); 
+
+    // --- وضعیت‌های پروژه فعال (Active Project) ---
+    const [activeProject, setActiveProject] = useState(null); 
+    const [bomItems, setBomItems] = useState([]); 
+    const [extraCosts, setExtraCosts] = useState([]); 
+    const [inventory, setInventory] = useState([]); 
+    const [searchInventory, setSearchInventory] = useState(""); 
+    const [isSaving, setIsSaving] = useState(false); 
+
+    // --- پارامترهای محاسباتی پروژه ---
+    const [productionCount, setProductionCount] = useState(1); 
+    const [shortageData, setShortageData] = useState(null);
+    const [shortageInfo, setShortageInfo] = useState(null);
+    const [finalQuantities, setFinalQuantities] = useState({});
+    const [isDeducting, setIsDeducting] = useState(false); 
+
+    const [conversionRate, setConversionRate] = useState(0); 
+    const [partProfit, setPartProfit] = useState(0); 
+
+    // --- وضعیت برای Drag & Drop ---
+    const [draggedIndex, setDraggedIndex] = useState(null); 
+
+    // ================================================================================================
+    // [SECTION 3] اثرات جانبی (Side Effects / useEffects)
+    // ================================================================================================
+
+    // 1. دریافت نرخ دلار زنده
+    const fetchLiveRate = useCallback(async () => {
+        setUsdLoading(true);
+        try {
+            const { ok, data } = await fetchAPI('/inventory/stats');
+            if (ok) {
+                if (data.live_usd_price) {
+                    if (manualUsd.manualRef.current && data.usd_status === 'online') {
+                        manualUsd.offer(data.live_usd_price, () => setLiveUsdRate(data.live_usd_price));
+                    } else if (!manualUsd.manualRef.current) setLiveUsdRate(data.live_usd_price);
+                    setUsdUpdatedAt(data.usd_updated_at || 0);
+                    if (window.saveLastUsdInfo) {
+                        window.saveLastUsdInfo(data.live_usd_price, data.usd_date, data.usd_updated_at);
+                    }
+                }
+                setUsdErrorCode(data.usd_error_code || '');
+                setUsdStatus(window.resolveUsdStatus ? window.resolveUsdStatus(data.usd_status, false) : 'offline');
+            } else {
+                setUsdStatus('offline');
+            }
+        } catch (e) {
+            setUsdStatus('offline');
+            console.error("H&Y System: Rate fetch failed");
+        } finally {
+            setUsdLoading(false);
+        }
+    }, [fetchAPI]);
+
+    // 2. به‌روزرسانی آیکون‌های Lucide
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        }, 50);
+        return () => clearTimeout(timer);
+    }, [view, projects, isModalOpen, bomItems, extraCosts, shortageData, searchInventory, loading, isSaving, isDeducting]);
+
+    // 3. لود کردن لیست پروژه‌ها
+    const loadProjects = useCallback(async () => {
+        if (!fetchAPI) return;
+        setLoading(true);
+        try {
+            const { ok, data } = await fetchAPI('/projects');
+            if (ok) setProjects(data || []);
+        } catch (e) { 
+            notify.show('خطا', 'عدم برقراری ارتباط با سرور H&Y', 'error');
+        } finally {
+            setLoading(false);
+        }
+    }, [fetchAPI, notify]);
+
+    // 4. لود کردن لیست موجودی انبار
+    const loadInventory = useCallback(async () => {
+        if (!fetchAPI) return;
+        try {
+            const { ok, data } = await fetchAPI('/parts');
+            if (ok) setInventory(data || []);
+        } catch (e) { console.error("Inventory Load Error"); }
+    }, [fetchAPI]);
+
+    // 5. اجرای اولیه
+    useEffect(() => { 
+        loadProjects(); 
+        loadInventory();
+        fetchLiveRate();
+        const timer = setInterval(fetchLiveRate, 600000);
+        return () => clearInterval(timer);
+    }, [loadProjects, loadInventory, fetchLiveRate]);
+
+    // ================================================================================================
+    // [SECTION 4] هندلرهای Drag & Drop
+    // ================================================================================================
+    const onDragStart = (e, index) => {
+        setDraggedIndex(index);
+        e.dataTransfer.effectAllowed = "move";
+    };
+
+    const onDragOver = (e, index) => {
+        e.preventDefault(); 
+    };
+
+    const onDrop = (e, index) => {
+        e.preventDefault();
+        if (draggedIndex === null || draggedIndex === index) return;
+        
+        const newItems = [...bomItems];
+        const itemToMove = newItems[draggedIndex];
+        newItems.splice(draggedIndex, 1);
+        newItems.splice(index, 0, itemToMove);
+        
+        setBomItems(newItems);
+        setDraggedIndex(null);
+    };
+
+    // ================================================================================================
+    // [SECTION 5] کامپوننت‌های کمکی داخلی
+    // ================================================================================================
+    const SpecBadges = ({ item }) => {
+        return (
+            <div className="flex flex-wrap gap-1 mt-1">
+                {item.package && <span className="px-1.5 py-0.5 bg-blue-500/10 text-blue-400 rounded text-[9px] font-bold border border-blue-500/10">{item.package}</span>}
+                {item.watt && <span className="px-1.5 py-0.5 bg-amber-500/10 text-amber-400 rounded text-[9px] font-bold border border-amber-500/10">{item.watt}</span>}
+                {item.tolerance && <span className="px-1.5 py-0.5 bg-purple-500/10 text-purple-400 rounded text-[9px] font-bold border border-purple-500/10">{item.tolerance}</span>}
+                {item.tech && <span className="px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 rounded text-[9px] font-bold border border-emerald-500/10">{item.tech}</span>}
+            </div>
+        );
+    };
+
+    // ================================================================================================
+    // [SECTION 6] سیستم چاپ
+    // ================================================================================================
+    const handlePrintBOM = () => {
+        const printWindow = window.open('', '_blank');
+        const htmlContent = window.buildBOMPrintHtml({ bomItems, productionCount, activeProject, liveUsdRate, totals });
+        printWindow.document.write(htmlContent);
+        printWindow.document.close();
+    };
+
+    // ================================================================================================
+    // [SECTION 7] توابع مدیریت پروژه و عملیات
+    // ================================================================================================
+
+    const handleOpenBOM = async (project) => {
+        if (!fetchAPI || !project?.id) return;
+        
+        setLoading(true);
+        try {
+            const result = await fetchAPI(`/projects/${project.id}/details`);
+            if (result && result.ok && result.data) {
+                const { data } = result;
+                setActiveProject(data.project || project);
+                setBomItems(data.bom || []);
+                setExtraCosts(data.costs || []);
+                // بازیابی نرخ تسعیر و سود از دیتابیس
+                setConversionRate(data.project.conversion_rate || 0);
+                setPartProfit(data.project.part_profit || 0);
+                
+                setView('editor');
+                setProductionCount(1);
+            } else {
+                notify.show('خطا در بارگذاری', 'پاسخ سرور نامعتبر بود. سیستم H&Y را بررسی کنید.', 'error');
+            }
+        } catch (e) {
+            notify.show('خطای بحرانی', 'خطا در خواندن جزئیات BOM از دیتابیس', 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleSaveProject = async () => {
+        if (!projectForm.name.trim()) return notify.show('خطا', 'نام پروژه الزامی است', 'error');
+        try {
+            const { ok } = await fetchAPI('/projects/save', { method: 'POST', body: projectForm });
+            if (ok) {
+                setIsModalOpen(false);
+                loadProjects();
+                notify.show('موفقیت', 'پروژه با موفقیت در سیستم H&Y ثبت شد.', 'success');
+            }
+        } catch (e) { notify.show('خطا', 'خطای شبکه در ذخیره پروژه', 'error'); }
+    };
+
+    const handleDeleteProject = async (e, id) => {
+        e.stopPropagation();
+        if (await dialog.ask("حذف پروژه", "آیا از حذف پروژه و لیست BOM آن مطمئن هستید؟", "danger")) {
+            try {
+                const { ok } = await fetchAPI(`/projects/delete/${id}`, { method: 'DELETE' });
+                if (ok) { loadProjects(); notify.show('حذف شد', 'پروژه حذف گردید.', 'success'); }
+            } catch (e) { notify.show('خطا', 'خطا در حذف پروژه', 'error'); }
+        }
+    };
+
+    const handleDuplicateProject = async (e, id) => {
+        e.stopPropagation();
+        if (await dialog.ask("کپی پروژه", "آیا از ایجاد نسخه کپی اطمینان دارید؟")) {
+            setLoading(true); // نمایش لودینگ
+            try {
+                const { ok } = await fetchAPI(`/projects/duplicate/${id}`, { method: 'POST' });
+                if (ok) { 
+                    await loadProjects(); // حتما صبر میکنیم تا لیست دوباره لود شود
+                    notify.show('موفقیت', 'پروژه کپی شد.', 'success'); 
+                }
+            } catch (e) { notify.show('خطا', 'خطا در کپی پروژه', 'error'); }
+            finally { setLoading(false); }
+        }
+    };
+
+    const saveBOMDetails = async () => {
+        setIsSaving(true);
+        try {
+            // ۱. محاسبه دستی با محافظت در برابر تقسیم بر صفر
+            const bomTotalUSD = bomItems.reduce((sum, item) => {
+                const price = parseFloat(item.toman_price || 0);
+                let rate = parseFloat(item.usd_rate);
+                if (!rate || rate <= 0) rate = 1; 
+                
+                const qty = parseFloat(item.required_qty || 0);
+                return sum + ((price / rate) * qty);
+            }, 0);
+            
+            const extraTotalUSD = extraCosts.reduce((sum, item) => sum + (parseFloat(item.cost) || 0), 0);
+            const unitTotalUSD = bomTotalUSD + extraTotalUSD;
+            
+            // قیمت کل پارت
+            const totalBatchUSD = unitTotalUSD * productionCount;
+            const totalCount = bomItems.reduce((sum, item) => sum + (parseFloat(item.required_qty) || 0), 0) * productionCount;
+
+            const { ok, data } = await fetchAPI('/projects/save_details', {
+                method: 'POST',
+                body: {
+                    project_id: activeProject.id,
+                    bom: bomItems,
+                    costs: extraCosts,
+                    conversion_rate: parseFloat(conversionRate) || 0,
+                    part_profit: parseFloat(partProfit) || 0,
+                    total_price_usd: totalBatchUSD || 0,
+                    total_count: totalCount || 0
+                }
+            });
+
+            if (ok) {
+                notify.show('موفقیت', 'پروژه با موفقیت ذخیره شد.', 'success');
+                await loadProjects(); // رفرش لیست
+                setView('list'); // بازگشت قطعی به لیست
+            } else {
+                console.error('Server Save Error:', data);
+                notify.show('خطا', (data && data.error) || 'سرور خطا داد اما پیامی نفرستاد.', 'error');
+            }
+        } catch (e) { 
+            console.error('Network Error:', e);
+            notify.show('خطا', 'مشکل در ارتباط با سرور (کنسول را چک کنید)', 'error'); 
+        } finally { 
+            setIsSaving(false); 
+        }
+    };
+
+    // --- توابع کمکی لیست BOM ---
+
+    const addPartToBOM = (part) => {
+        const exists = bomItems.find(item => item.part_id === part.id);
+        if (exists) return notify.show('تکراری', 'این قطعه قبلا در لیست موجود است', 'info');
+        
+        const newItem = {
+            part_id: part.id,
+            val: part.val,
+            part_code: part.part_code,
+            unit: part.unit || 'عدد',
+            package: part.package,
+            watt: part.watt,
+            tolerance: part.tolerance,
+            tech: part.tech,
+            storage_location: part.storage_location,
+            vendor_name: part.vendor_name,
+            required_qty: 1,
+            toman_price: parseFloat(part.toman_price || 0),
+            usd_rate: parseFloat(part.usd_rate || 1),
+            inventory_qty: part.quantity
+        };
+        setBomItems([...bomItems, newItem]);
+        setSearchInventory("");
+    };
+
+    const updateBOMQty = (partId, qty) => {
+        setBomItems(bomItems.map(item => 
+            item.part_id === partId ? { ...item, required_qty: Math.max(1, parseInt(qty) || 0) } : item
+        ));
+    };
+
+    const removeBOMItem = (partId) => {
+        setBomItems(bomItems.filter(item => item.part_id !== partId));
+    };
+
+    const addExtraCost = () => {
+        setExtraCosts([...extraCosts, { description: '', cost: 0 }]);
+    };
+
+    const updateExtraCost = (index, field, value) => {
+        const newCosts = [...extraCosts];
+        newCosts[index][field] = value;
+        setExtraCosts(newCosts);
+    };
+
+    // --- تابع کسر موجودی (Deduct) ---
+    
+    const handleDeduct = async () => {
+        const requestedCount = productionCount;
+        const requestedProject = activeProject.name;
+        setIsDeducting(true);
+        try {
+            const { ok, data } = await fetchAPI('/projects/deduct', {
+                method: 'POST',
+                body: {
+                    project_id: activeProject.id,
+                    count: productionCount,
+                    expected_bom: bomItems.map(item => ({ part_id: item.part_id, quantity: Number(item.required_qty) })),
+                    username: user?.username || 'Admin'
+                }
+            });
+
+            if (ok && data.success) {
+                notify.show('موفقیت', `موجودی انبار برای تولید ${productionCount} واحد کسر شد.`, 'success');
+                setShortageData(null);
+                loadInventory();
+                handleOpenBOM(activeProject);
+            } else if (data && data.status === 'shortage') {
+                setShortageInfo({ projectName: requestedProject, count: requestedCount, checkedAt: Number(data.checked_at) || 0 });
+                setFinalQuantities({});
+                setShortageData(data.shortages);
+            } else {
+                notify.show('خطا', (data && data.error) || 'خطا در انجام عملیات برداشت', 'error');
+            }
+        } catch (e) {
+            notify.show('خطا', 'مشکل در ارتباط با سرور هنگام کسر موجودی', 'error');
+        } finally {
+            setIsDeducting(false);
+        }
+    };
+
+    const updateFinalQuantity = (id, value) => {
+        const normalized = window.normalizePurchaseQuantity(value);
+        if (normalized === null) return notify.show('تعداد نامعتبر', 'تعداد نهایی باید عدد صحیح و نامنفی باشد.', 'info');
+        setFinalQuantities(previous => ({ ...previous, [id]: normalized }));
+    };
+    const handlePrintShortages = () => {
+        if (!shortageData || !shortageInfo) return;
+        try { window.openShortagePrint({ items: shortageData, ...shortageInfo, finalQuantities, liveUsdRate }); }
+        catch (error) { notify.show('خطا', 'پنجره چاپ باز نشد؛ اجازه باز شدن پنجره چاپ را بررسی کنید.', 'error'); }
+    };
+    const handleExportShortages = async () => {
+        if (!shortageData || !shortageInfo) return;
+        try { await window.downloadPurchaseXlsx({items: shortageData, info: shortageInfo, finalQuantities, liveUsdRate, apiUrl: API_URL, token: getAuthToken()}); }
+        catch (error) { notify.show('خطا', 'ساخت فایل اکسل انجام نشد؛ دوباره تلاش کنید.', 'error'); }
+    };
+    // [SECTION 8] محاسبات
+    const totals = useMemo(() => {
+        const bomUnitUSD = bomItems.reduce((sum, item) => {
+            const unitPriceUSD = parseFloat(item.toman_price || 0) / parseFloat(item.usd_rate || 1);
+            return sum + (unitPriceUSD * parseFloat(item.required_qty || 0));
+        }, 0);
+
+        const extraUnitUSD = extraCosts.reduce((sum, item) => sum + (parseFloat(item.cost) || 0), 0);
+        const totalUnitUSD = bomUnitUSD + extraUnitUSD;
+        const unitBaseToman = totalUnitUSD * liveUsdRate;
+        const afterConversionToman = unitBaseToman * (1 + (parseFloat(conversionRate) || 0) / 100);
+        const finalUnitToman = afterConversionToman * (1 + (parseFloat(partProfit) || 0) / 100);
+        const totalProfitToman = (finalUnitToman - afterConversionToman) * productionCount;
+        const totalProfitUSD = totalProfitToman / liveUsdRate;
+
+        return { 
+            usdUnit: bomUnitUSD,
+            usdBatch: bomUnitUSD * productionCount, 
+            extraUSD: extraUnitUSD,
+            variety: bomItems.length,
+            totalParts: bomItems.reduce((sum, item) => sum + (parseFloat(item.required_qty) || 0), 0) * productionCount,
+            totalProductionUSD: totalUnitUSD * productionCount, 
+            totalProductionToman: finalUnitToman * productionCount,
+            unitFinalToman: finalUnitToman,
+            profitBatchUSD: totalProfitUSD,
+            profitBatchToman: totalProfitToman
+        };
+    }, [bomItems, extraCosts, productionCount, conversionRate, partProfit, liveUsdRate]);
+
+    // فیلتر جستجو
+    const filteredInventory = inventory.filter(p => 
+        p.val.toLowerCase().includes(searchInventory.toLowerCase()) || 
+        p.part_code.toLowerCase().includes(searchInventory.toLowerCase())
+    ).slice(0, 10);
+
+    const filteredProjects = projects.filter(p => 
+        p.name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    // ================================================================================================
+    // [SECTION 9] خروجی نهایی هوک
+    // ================================================================================================
+    return {
+        view, setView,
+        projects, setProjects,
+        searchTerm, setSearchTerm,
+        loading, setLoading,
+        liveUsdRate, setLiveUsdRate,
+        usdStatus, usdUpdatedAt, usdLoading, manualUsd,
+        usdDisplay: {
+            price: liveUsdRate && liveUsdRate > 0 ? liveUsdRate : ((lastUsd && lastUsd.price) || 0),
+            status: usdLoading ? 'fetching' : usdStatus,
+            errorCode: usdErrorCode,
+            updatedAt: usdUpdatedAt || (lastUsd && lastUsd.updatedAt) || 0
+        },
+        isModalOpen, setIsModalOpen,
+        projectForm, setProjectForm,
+        activeProject, setActiveProject,
+        bomItems, setBomItems,
+        extraCosts, setExtraCosts,
+        inventory, setInventory,
+        searchInventory, setSearchInventory,
+        isSaving, setIsSaving,
+        productionCount, setProductionCount,
+        shortageData, setShortageData, shortageInfo, finalQuantities, updateFinalQuantity, handlePrintShortages, handleExportShortages,
+        isDeducting, setIsDeducting,
+        conversionRate, setConversionRate,
+        partProfit, setPartProfit,
+        draggedIndex, setDraggedIndex,
+        
+        fetchLiveRate,
+        loadProjects,
+        loadInventory,
+        onDragStart,
+        onDragOver,
+        onDrop,
+        SpecBadges,
+        handlePrintBOM,
+        handleOpenBOM,
+        handleSaveProject,
+        handleDeleteProject,
+        handleDuplicateProject,
+        saveBOMDetails,
+        addPartToBOM,
+        updateBOMQty,
+        removeBOMItem,
+        addExtraCost,
+        updateExtraCost,
+        handleDeduct,
+        
+        totals,
+        filteredInventory,
+        filteredProjects,
+        toShamsi
+    };
+};

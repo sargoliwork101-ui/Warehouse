@@ -1,0 +1,62 @@
+# ==============================================================================
+# نسخه: 0.88
+# فایل: routes.py
+# تهیه کننده: ------
+# توضیحات کلی فایل:
+# این فایل فقط «سیم‌کشی» مسیرها است. تا نسخهٔ ۰.۲۷ همهٔ ۳۸ اندپوینت داخل همین فایل
+# و داخل یک تابع ۱۳۰۰ خطی بودند؛ از ۰.۲۸ به پنج ماژول موضوعی شکسته شدند:
+#   routes_auth.py      → دروازهٔ احراز هویت، ورود/خروج، صفحهٔ ریشه، ضربان و خروج برنامه
+#   routes_parts.py     → قطعات، ثبت ورود، برداشت، حذف، لاگ و آمار موجودی
+#   routes_projects.py  → پروژه‌ها و BOM
+#   routes_admin.py     → کاربران، تنظیمات، مخاطبین و تنظیمات سرور
+#   routes_backup.py    → پشتیبان‌گیری و بازیابی
+# ابزارهای مشترک در routes_common.py هستند. هیچ مسیر و هیچ منطقی حذف یا تغییر نکرده؛
+# تست test_endpoint_inventory فهرست ۳۸ اندپوینت را قفل می‌کند.
+# ==============================================================================
+
+from routes_common import (
+    GLOBAL_INDEX_CACHE,
+    PUBLIC_API_PATHS,
+    current_username,
+    extract_request_token,
+    get_current_jalali_date,
+    gregorian_to_jalali,
+    remove_empty_file,
+)
+from routes_auth import register_auth_routes
+from routes_parts import register_parts_routes
+from routes_entry_receipts import register_entry_receipts_routes
+from routes_projects import register_projects_routes
+from routes_admin import register_admin_routes
+from routes_backup import register_backup_routes
+from routes_print_settings import register_print_settings_routes
+from cors_policy import install_cors
+
+# این نام‌ها برای سازگاری با کد و تست‌های قبلی از routes قابل دسترسی می‌مانند
+__all__ = [
+    "GLOBAL_INDEX_CACHE",
+    "PUBLIC_API_PATHS",
+    "current_username",
+    "extract_request_token",
+    "get_current_jalali_date",
+    "gregorian_to_jalali",
+    "remove_empty_file",
+    "register_routes",
+]
+
+
+# ------------------------------------------------------------------------------
+# [تگ: ثبت مسیرهای اصلی برنامه]
+# @param app نمونهٔ Flask
+# @param server_state دیکشنری وضعیت سرور (زمان ضربان و پرچم خاموشی)
+# این تابع فقط ماژول‌های موضوعی را به هم وصل می‌کند؛ هیچ اندپوینتی اینجا تعریف نمی‌شود.
+# ------------------------------------------------------------------------------
+def register_routes(app, server_state):
+    install_cors(app)
+    register_auth_routes(app, server_state)
+    register_parts_routes(app, server_state)
+    register_entry_receipts_routes(app, server_state)
+    register_projects_routes(app, server_state)
+    register_admin_routes(app, server_state)
+    register_backup_routes(app, server_state)
+    register_print_settings_routes(app, server_state)
