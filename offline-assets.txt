@@ -1,0 +1,54 @@
+index.html
+static/fonts/BNazanin.TTF
+static/fonts/Vazirmatn-Bold.ttf
+static/fonts/Vazirmatn-Regular.ttf
+static/fonts/Yekan.ttf
+static/js/Contacts Page.js
+static/js/Core Logic&Utils.js
+static/js/Dashboard Page.js
+static/js/Entry Page.jsx
+static/js/Log Page-Logic.js
+static/js/Log Page-Styles.css
+static/js/Log Page.js
+static/js/Main Application.js
+static/js/Projects Page.js
+static/js/UI Components.js
+static/js/Withdraw Page.js
+static/js/admin management-logic.js
+static/js/admin management-styles.css
+static/js/admin management.jsx
+static/js/admin_backup.js
+static/js/admin_main.js
+static/js/admin_server.js
+static/js/admin_users.js
+static/js/contacts page-logic.js
+static/js/contacts page-styles.css
+static/js/entry page-logic.js
+static/js/entry page-parts.js
+static/js/entry page-styles.css
+static/js/entry-receipts-print.js
+static/js/entry-receipts.jsx
+static/js/entry-search-panel.jsx
+static/js/entry-search.js
+static/js/inventory-logic.js
+static/js/inventory-styles.css
+static/js/inventory.jsx
+static/js/main shell.js
+static/js/print-preview.js
+static/js/projects page-bom.js
+static/js/projects page-list.js
+static/js/projects page-logic.js
+static/js/projects page-print.js
+static/js/projects page-styles.css
+static/js/usd status.js
+static/js/user-guide.jsx
+static/js/withdraw page-print.js
+static/libs/axios.min.js
+static/libs/babel.min.js
+static/libs/framer-motion.js
+static/libs/lucide.min.js
+static/libs/react-dom.production.min.js
+static/libs/react.production.min.js
+static/libs/sweetalert2.all.min.js
+static/libs/tailwind.js
+static/logo.png

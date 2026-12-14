@@ -1,0 +1,39 @@
+# کش پایتون و ابزارهای تست
+__pycache__/
+*.py[cod]
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+
+# آدرس‌های مجاز متعلق به نصب محلی هستند
+allowed_origins.json
+server_config.secure.json
+server_config.json
+
+# فایل‌های بک‌آپ دیتابیس: خروجی محلی است و نباید در گیت بیاید
+backups/*.sql
+
+# لاگ‌ها و فایل‌های موقت
+*.log
+*.tmp
+
+# محیط مجازی و ماژول‌های نود
+.warehouse-venv/
+release/
+.venv/
+venv/
+node_modules/
+
+# فایل‌های موقت SQLite قدیمی ممکن است داده کاربر داشته باشند
+nexus_warehouse.db-shm
+nexus_warehouse.db-wal
+
+# فایل‌های محرمانه و بانک SQLite شوند (پاک‌سازی ۰.۸۸)
+server_config.json
+server_config.secure.json
+nexus_warehouse.db
+nexus_warehouse.db-shm
+nexus_warehouse.db-wal
+installer_config/build/
+__pycache__/

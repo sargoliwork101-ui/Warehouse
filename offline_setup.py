@@ -1,0 +1,197 @@
+"""Offline dependency preparation and portable build; no network fallback."""
+from __future__ import annotations
+
+import ast
+import hashlib
+import importlib
+import importlib.metadata
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+
+ROOT = Path(__file__).resolve().parent
+WHEELS = ROOT / 'vendor' / 'app-wheels'
+VENV = ROOT / '.warehouse-venv'
+PORTABLE_ASSETS = ('index.html', 'static')
+SOURCE_FILES = ('warehouse_app.py', 'offline_setup.py', 'config.py', 'database.py',
+                'auth_session.py', 'auth_utils.py', 'cors_policy.py', 'db_secrets.py', 'purchase_excel.py',
+                'routes.py', 'routes_admin.py', 'routes_auth.py', 'routes_backup.py',
+                'routes_common.py', 'routes_entry_receipts.py', 'routes_parts.py',
+                'routes_projects.py', 'reset_users.py', 'services.py', 'usd_sources.py')
+CLEAN_DB_CONFIG = "DB_CONFIG = {'host': '127.0.0.1', 'user': 'root', " \
+                  "'database': 'HY', 'port': 3306, 'charset': 'utf8mb4', " \
+                  "'collation': 'utf8mb4_unicode_ci'}\n"
+RUNTIME_MODULES = ('flask', 'mysql.connector', 'requests', 'bs4', 'argon2', '_argon2_cffi_bindings')
+
+
+def verify_wheels():
+    manifest = WHEELS / 'SHA256SUMS'
+    expected = {}
+    for line in manifest.read_text(encoding='utf-8').splitlines():
+        digest, name = line.split(maxsplit=1)
+        name = name.strip()
+        if Path(name).name != name or name in expected or not name.endswith('.whl'):
+            raise RuntimeError('Invalid offline wheel manifest')
+        expected[name] = digest
+    if not expected or {p.name for p in WHEELS.glob('*.whl')} != set(expected):
+        raise RuntimeError('Offline wheel set is incomplete or contains unexpected files')
+    for name, digest in expected.items():
+        if hashlib.sha256((WHEELS / name).read_bytes()).hexdigest() != digest:
+            raise RuntimeError('Offline package verification failed: ' + name)
+
+
+def python_in_venv():
+    return VENV / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+
+
+def runtime_ready():
+    try:
+        for line in (ROOT / 'requirements-offline.txt').read_text(encoding='utf-8').splitlines():
+            if not line or line.startswith('#'):
+                continue
+            name, version = line.split('==', 1)
+            if importlib.metadata.version(name) != version:
+                return False
+        for name in RUNTIME_MODULES:
+            importlib.import_module(name)
+        return True
+    except (ImportError, OSError, ValueError, importlib.metadata.PackageNotFoundError):
+        return False
+
+
+def prepare_venv(build=False):
+    """Create only our own environment and install exclusively from local wheels."""
+    verify_wheels()
+    marker = VENV / '.warehouse-managed'
+    if VENV.exists() and not marker.is_file():
+        raise RuntimeError('Existing .warehouse-venv is not managed by this program; it was not modified')
+    if not VENV.exists():
+        subprocess.run([sys.executable, '-m', 'venv', str(VENV)], check=True)
+        marker.write_text('Managed by H&Y Warehouse\n', encoding='utf-8')
+    py = python_in_venv()
+    if not py.is_file():
+        raise RuntimeError('Offline environment is incomplete; fix or remove .warehouse-venv and try again')
+    req = ROOT / ('requirements-build-offline.txt' if build else 'requirements-offline.txt')
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith('PIP_')}
+    env['PIP_CONFIG_FILE'] = os.devnull
+    subprocess.run([str(py), '-m', 'pip', 'install', '--no-index', '--only-binary=:all:',
+                    '--disable-pip-version-check', '--find-links', str(WHEELS), '-r', str(req)],
+                   check=True, cwd=str(ROOT), env=env)
+    return py
+
+
+def ensure_runtime_for_script():
+    """When invoked directly, use existing imports or restart in the local offline environment."""
+    if Path(sys.prefix).resolve() == VENV.resolve():
+        if not runtime_ready():
+            prepare_venv()
+            if not runtime_ready():
+                raise RuntimeError('Offline packages failed to import after installation')
+        return
+    py = prepare_venv()
+    raise SystemExit(subprocess.call([str(py), str(ROOT / 'warehouse_app.py'), *sys.argv[1:]], cwd=str(ROOT)))
+
+
+def stage_sources(stage):
+    """Only explicit program files are staged; local DB credentials never enter the executable."""
+    stage.mkdir(parents=True)
+    for name in SOURCE_FILES:
+        source = ROOT / name
+        if source.is_symlink() or not source.is_file():
+            raise RuntimeError('Missing or unsafe source file: ' + name)
+        if name != 'config.py':
+            shutil.copy2(source, stage / name)
+            continue
+        text = source.read_text(encoding='utf-8')
+        tree = ast.parse(text)
+        assignments = [node for node in tree.body if isinstance(node, ast.Assign)
+                       and any(isinstance(t, ast.Name) and t.id == 'DB_CONFIG' for t in node.targets)]
+        if len(assignments) != 1 or len(assignments[0].targets) != 1:
+            raise RuntimeError('Cannot safely remove local database settings from config.py')
+        node = assignments[0]
+        lines = text.splitlines(keepends=True)
+        lines[node.lineno - 1:node.end_lineno] = [CLEAN_DB_CONFIG]
+        (stage / name).write_text(''.join(lines), encoding='utf-8')
+
+
+def copy_portable_assets(destination):
+    """Copy only shipped frontend files, not arbitrary user files in the static tree."""
+    names = (ROOT / 'offline-assets.txt').read_text(encoding='utf-8').splitlines()
+    if not names or 'index.html' not in names or len(names) != len(set(names)):
+        raise RuntimeError('Invalid offline asset manifest')
+    for name in names:
+        relative = Path(name)
+        if relative.is_absolute() or '..' in relative.parts or not (name == 'index.html' or name.startswith('static/')):
+            raise RuntimeError('Invalid asset path: ' + name)
+        source = ROOT / relative
+        if any((ROOT.joinpath(*relative.parts[:i])).is_symlink() for i in range(1, len(relative.parts)+1)):
+            raise RuntimeError('Unsafe symbolic link: ' + name)
+        if not source.is_file():
+            raise RuntimeError('Missing frontend file: ' + name)
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+
+
+def is_windows():
+    return os.name == 'nt'
+
+
+def build_portable():
+    """Build in a temporary directory and publish to a new folder and zip, never overwrite user data."""
+    if not is_windows():
+        raise RuntimeError('Building a Windows executable requires Windows and 64-bit Python 3.13')
+    py = prepare_venv(build=True)
+    output_root = ROOT / 'release'
+    output_root.mkdir(exist_ok=True)
+    name = 'HY-Warehouse-' + uuid.uuid4().hex[:12]
+    destination = output_root / name
+    with tempfile.TemporaryDirectory(prefix='warehouse-build-') as tmp:
+        base = Path(tmp)
+        stage = base / 'source'
+        stage_sources(stage)
+        command = [str(py), '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
+                   '--name', 'HY-Warehouse', '--distpath', str(base / 'dist'),
+                   '--workpath', str(base / 'work'), '--specpath', str(base / 'spec'),
+                   '--collect-all', 'argon2', '--collect-all', '_argon2_cffi_bindings',
+                   '--collect-submodules', 'mysql.connector', str(stage / 'warehouse_app.py')]
+        subprocess.run(command, cwd=str(stage), check=True)
+        built = base / 'dist' / 'HY-Warehouse'
+        if not built.is_dir() or not any((built / x).is_file() for x in ('HY-Warehouse.exe', 'HY-Warehouse')):
+            raise RuntimeError('Portable executable was not produced')
+        copy_portable_assets(built)
+        (built / 'server_config.example.json').write_text(
+            '{\n  "host": "127.0.0.1",\n  "user": "root",\n'
+            '  "database": "HY",\n  "port": 3306\n}\n', encoding='utf-8')
+        (built / 'configure_database.bat').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\n"%~dp0HY-Warehouse.exe" --configure-db\r\npause\r\n')
+        (built / 'reset_users.bat').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\n"%~dp0HY-Warehouse.exe" --reset-users\r\npause\r\n')
+        shutil.copytree(built, destination)
+    archive = shutil.make_archive(str(destination), 'zip', root_dir=str(output_root), base_dir=name)
+    print('Portable folder:', destination)
+    print('Offline zip:', archive)
+    print('MySQL must be installed and configured separately. Existing server settings and database were not copied.')
+    return destination, Path(archive)
+
+
+def main():
+    try:
+        action = sys.argv[1] if len(sys.argv) > 1 else 'run'
+        if action == 'run':
+            py = prepare_venv()
+            return subprocess.call([str(py), str(ROOT / 'warehouse_app.py'), *sys.argv[2:]], cwd=str(ROOT))
+        if action == 'build':
+            build_portable()
+            return 0
+        raise ValueError('Use run or build')
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        print('Offline setup failed:', exc, file=sys.stderr)
+        print('No online installation was attempted. Verify Python, local packages and the installation guide.', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
