@@ -68,6 +68,28 @@ class AuthGuardTest(unittest.TestCase):
         response = self.client.get(f"/api/backup/list?token={token}")
         self.assertNotEqual(response.status_code, 401)
 
+    def test_login_db_failure_returns_real_message_for_ui(self):
+        # ۰.۱۰۱: خطای دیتابیس ورود (مثلاً «رمز اتصال بانک تنظیم نشده» در EXE تازه)
+        # نباید به‌صورت پیام دروغین «نام کاربری یا رمز عبور اشتباه» به فرانت برسد.
+        from unittest.mock import patch
+        with patch("database.get_db_connection",
+                   side_effect=RuntimeError("رمز اتصال بانک تنظیم نشده است.")):
+            response = self.client.post("/api/login", json={"username": "x", "password": "y"})
+        self.assertEqual(response.status_code, 500)
+        data = response.get_json()
+        self.assertIn("message", data,
+                      "پاسخ ۵۰۰ ورود باید message داشته باشد تا فرانت پیام واقعی را نشان دهد")
+        self.assertIn("تنظیم نشده", data["message"],
+                      "پیام واقعی خطا باید به فرانت برسد، نه متن عمومی")
+
+    def test_login_ui_falls_back_to_server_error_text(self):
+        # فرانت باید data.error را هم نشان دهد؛ وگرنه پاسخ‌های {error} با
+        # «نام کاربری یا رمز عبور اشتباه است» ماسک می‌شوند (اسکرین‌شات کاربر).
+        with open(os.path.join(ROOT, "static", "js", "main shell.js"), encoding="utf-8") as fh:
+            source = fh.read()
+        self.assertIn("data.message || data.error", source,
+                      "فرانت ورود باید بعد از message سراغ error برود")
+
     def test_logout_revokes_token(self):
         token = create_session("admin", "admin", {})
         headers = {"Authorization": f"Bearer {token}"}
