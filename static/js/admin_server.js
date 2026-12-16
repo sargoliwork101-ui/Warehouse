@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.101
+// نسخه: 0.102
 // فایل: admin_server.js
 // تهیه کننده: ------
 //
@@ -41,6 +41,22 @@ const ServerSettingsPage = ({ serverStatus }) => {
     const [originsLoading, setOriginsLoading] = useState(false);
     const [originsReady, setOriginsReady] = useState(false);
     const [protectionEnabled, setProtectionEnabled] = useState(true);
+
+    // ----------------------------------------------------------------------------------------------------
+    // [تگ: تم ظاهری]
+    // انتخاب تم از فهرست HYTheme؛ ذخیره فقط محلی در localStorage است و به سرور
+    // یا حساب کاربری وابسته نیست (کلید hy-theme — جزئیات در theme-boot.js).
+    // ----------------------------------------------------------------------------------------------------
+    const [theme, setThemeState] = useState(() => (window.HYTheme ? window.HYTheme.get() : 'default'));
+    const themeList = (window.HYTheme && window.HYTheme.list()) || [];
+    const applyTheme = (id) => {
+        if (!window.HYTheme || !window.HYTheme.set(id)) return;
+        setThemeState(id);
+        const found = themeList.find(t => t.id === id);
+        notify.show('موفقیت', `تم «${found ? found.name : id}» اعمال شد.`, 'success');
+        // رندر مجدد آیکون‌های Lucide پس از تغییر وضعیت
+        setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 50);
+    };
     
     // استفاده از توابع کمکی سراسری برای اعلان و دیالوگ (تعریف شده در Main Application)
     const notify = useNotify();
@@ -258,6 +274,36 @@ const ServerSettingsPage = ({ serverStatus }) => {
                         <p className="text-xs text-gray-400 leading-relaxed">
                             رمز ذخیره‌شده نمایش داده نمی‌شود. در صورت قطع اتصال، از ابزار تنظیم رمز بانک در رایانه سرور استفاده کنید؛ حذف فایل تنظیمات می‌تواند اتصال را قطع کند.
                         </p>
+                    </div>
+                </div>
+
+                {/* بخش ظاهر برنامه (انتخاب تم) */}
+                <div className="mb-8 relative z-10 border-t border-white/5 pt-6">
+                    <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
+                        <i data-lucide="palette" className="w-5 h-5 text-blue-400"></i>
+                        ظاهر برنامه (تم)
+                    </h3>
+                    <p className="text-xs text-gray-400 mb-4">انتخاب تم فقط روی همین رایانه ذخیره می‌شود و به حساب کاربری وابسته نیست؛ تم پیش‌فرض عین ظاهر فعلی برنامه است.</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" id="theme-list">
+                        {themeList.map(t => (
+                            <button
+                                type="button"
+                                key={t.id}
+                                onClick={() => applyTheme(t.id)}
+                                aria-pressed={theme === t.id}
+                                className={`theme-option rounded-xl border px-3 py-3 text-right transition-all ${theme === t.id ? 'border-blue-500/50 bg-blue-500/10' : 'border-white/10 bg-white/5 hover:border-white/20'}`}
+                            >
+                                <div className="flex items-center gap-2 justify-between">
+                                    <span className="text-sm font-bold text-white">{t.name}</span>
+                                    {theme === t.id && <i data-lucide="check-circle-2" className="w-4 h-4 text-blue-400"></i>}
+                                </div>
+                                <div className="flex gap-1.5 mt-2" dir="ltr">
+                                    {t.swatches.map((c, i) => (
+                                        <span key={i} className="w-4 h-4 rounded-full border border-white/10" style={{ background: c }}></span>
+                                    ))}
+                                </div>
+                            </button>
+                        ))}
                     </div>
                 </div>
 

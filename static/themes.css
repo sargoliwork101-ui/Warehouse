@@ -1,0 +1,126 @@
+/* =============================================================================
+ * نسخه: 0.102 — فایل: static/themes.css
+ * سیستم چندتمی H&Y Warehouse: بازنویسی امن رنگ‌ها برای تم‌های غیرپیش‌فرض.
+ * قانون طلایی: همه قواعد فقط با html[data-theme="..."] (به‌جز default) فعال
+ * می‌شوند؛ بدون attribute هیچ حکمی اجرا نمی‌شود و ظاهر فعلی عیناً حفظ می‌شود.
+ * انتخاب تم از «تنظیمات هسته سیستم» انجام و در localStorage (کلید hy-theme)
+ * ذخیره می‌شود؛ اعمال آن توسط static/js/theme-boot.js در <head> و قبل از رندر.
+ * ============================================================================= */
+
+/* ---------- پالت هر تم (فقط متغیرها؛ هیچ اثر بصری بدون attribute ندارند) ---------- */
+html[data-theme="violet"] {
+  --t-s0: #0a0512; --t-s1: #10071f; --t-s2: #1a1030; --t-s3: #241a3b;
+  --t-bg0: #0a0512; --t-bg1: #160e2b; --t-bg2: #2e1065;
+  --t-p500: #8b5cf6; --t-p600: #7c3aed; --t-p700: #6d28d9;
+  --t-t400: #a78bfa; --t-t300: #c4b5fd; --t-t200: #ddd6fe;
+  --t-i400: #a78bfa; --t-i500: #8b5cf6; --t-i600: #7c3aed; --t-i700: #6d28d9;
+  --t-np: #8b5cf6; --t-na: #a78bfa;
+  --t-gf: #7c3aed; --t-gf0: rgb(124 58 237 / 0); --t-gt: #6d28d9; --t-gt0: rgb(109 40 217 / 0);
+}
+html[data-theme="emerald"] {
+  --t-s0: #02100b; --t-s1: #041811; --t-s2: #0a2a20; --t-s3: #14312a;
+  --t-bg0: #02100b; --t-bg1: #06251c; --t-bg2: #064e3b;
+  --t-p500: #10b981; --t-p600: #059669; --t-p700: #047857;
+  --t-t400: #34d399; --t-t300: #6ee7b7; --t-t200: #a7f3d0;
+  --t-i400: #2dd4bf; --t-i500: #14b8a6; --t-i600: #0d9488; --t-i700: #0f766e;
+  --t-np: #10b981; --t-na: #2dd4bf;
+  --t-gf: #059669; --t-gf0: rgb(5 150 105 / 0); --t-gt: #0f766e; --t-gt0: rgb(15 118 110 / 0);
+}
+html[data-theme="rose"] {
+  --t-s0: #12040a; --t-s1: #1c0510; --t-s2: #2b0d1a; --t-s3: #3a1626;
+  --t-bg0: #12040a; --t-bg1: #240812; --t-bg2: #881337;
+  --t-p500: #f43f5e; --t-p600: #e11d48; --t-p700: #be123c;
+  --t-t400: #fb7185; --t-t300: #fda4af; --t-t200: #fecdd3;
+  --t-i400: #f472b6; --t-i500: #ec4899; --t-i600: #db2777; --t-i700: #be185d;
+  --t-np: #f43f5e; --t-na: #fb7185;
+  --t-gf: #e11d48; --t-gf0: rgb(225 29 72 / 0); --t-gt: #be185d; --t-gt0: rgb(190 24 93 / 0);
+}
+html[data-theme="amber"] {
+  --t-s0: #120c02; --t-s1: #1c1204; --t-s2: #2b1d08; --t-s3: #3a2a12;
+  --t-bg0: #120c02; --t-bg1: #241706; --t-bg2: #78350f;
+  --t-p500: #f59e0b; --t-p600: #d97706; --t-p700: #b45309;
+  --t-t400: #fbbf24; --t-t300: #fcd34d; --t-t200: #fde68a;
+  --t-i400: #fb923c; --t-i500: #f97316; --t-i600: #ea580c; --t-i700: #c2410c;
+  --t-np: #f59e0b; --t-na: #fbbf24;
+  --t-gf: #d97706; --t-gf0: rgb(217 119 6 / 0); --t-gt: #c2410c; --t-gt0: rgb(194 65 12 / 0);
+}
+
+/* ---------- قواعد بازنویسی مشترک ( فقط برای تم‌های غیرپیش‌فرض ) ---------- */
+html[data-theme]:not([data-theme="default"]) body { background: linear-gradient(135deg, var(--t-bg0) 0%, var(--t-bg1) 50%, var(--t-bg2) 100%) !important; }
+
+/* سطوح اصلی */
+html[data-theme]:not([data-theme="default"]) .bg-\[\#01040f\] { background-color: var(--t-s0) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#020617\] { background-color: var(--t-s1) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#0f172a\] { background-color: var(--t-s2) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#1e293b\] { background-color: var(--t-s3) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#020617\]\/95 { background-color: color-mix(in srgb, var(--t-s1) 95%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#020617\]\/90 { background-color: color-mix(in srgb, var(--t-s1) 90%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#020617\]\/40 { background-color: color-mix(in srgb, var(--t-s1) 40%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#020617\]\/20 { background-color: color-mix(in srgb, var(--t-s1) 20%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#0f172a\]\/95 { background-color: color-mix(in srgb, var(--t-s2) 95%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#0f172a\]\/90 { background-color: color-mix(in srgb, var(--t-s2) 90%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .to-\[\#020617\] { --tw-gradient-to: var(--t-s1) var(--tw-gradient-to-position) !important; }
+
+/* رنگ‌های nexus (پیکربندی tailwind) */
+html[data-theme]:not([data-theme="default"]) .bg-nexus-primary { background-color: var(--t-np) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-nexus-accent { background-color: var(--t-na) !important; }
+html[data-theme]:not([data-theme="default"]) .text-nexus-primary { color: var(--t-np) !important; }
+html[data-theme]:not([data-theme="default"]) .text-nexus-accent { color: var(--t-na) !important; }
+html[data-theme]:not([data-theme="default"]) .border-nexus-primary { border-color: var(--t-np) !important; }
+html[data-theme]:not([data-theme="default"]) .border-nexus-accent { border-color: var(--t-na) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:bg-nexus-primary:hover { background-color: var(--t-np) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:border-nexus-primary:hover { border-color: var(--t-np) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:text-nexus-primary:hover { color: var(--t-np) !important; }
+html[data-theme]:not([data-theme="default"]) .focus\:border-nexus-primary:focus { border-color: var(--t-np) !important; }
+html[data-theme]:not([data-theme="default"]) .focus\:border-nexus-accent:focus { border-color: var(--t-na) !important; }
+
+/* متن‌های آبی/نیلی */
+html[data-theme]:not([data-theme="default"]) .text-blue-400 { color: var(--t-t400) !important; }
+html[data-theme]:not([data-theme="default"]) .text-blue-300 { color: var(--t-t300) !important; }
+html[data-theme]:not([data-theme="default"]) .text-blue-200 { color: var(--t-t200) !important; }
+html[data-theme]:not([data-theme="default"]) .text-blue-200\/70 { color: color-mix(in srgb, var(--t-t200) 70%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .text-blue-500 { color: var(--t-p500) !important; }
+html[data-theme]:not([data-theme="default"]) .text-indigo-400 { color: var(--t-i400) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:text-blue-400:hover { color: var(--t-t400) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:text-blue-300:hover { color: var(--t-t300) !important; }
+
+/* پس‌زمینه‌های آبی/نیلی */
+html[data-theme]:not([data-theme="default"]) .bg-blue-500 { background-color: var(--t-p500) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-blue-600 { background-color: var(--t-p600) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-blue-700 { background-color: var(--t-p700) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-blue-600\/40 { background-color: color-mix(in srgb, var(--t-p600) 40%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-blue-600\/10 { background-color: color-mix(in srgb, var(--t-p600) 10%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-blue-500\/20 { background-color: color-mix(in srgb, var(--t-p500) 20%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-blue-500\/10 { background-color: color-mix(in srgb, var(--t-p500) 10%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-blue-500\/5 { background-color: color-mix(in srgb, var(--t-p500) 5%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-indigo-600 { background-color: var(--t-i600) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-indigo-500 { background-color: var(--t-i500) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-indigo-600\/10 { background-color: color-mix(in srgb, var(--t-i600) 10%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:bg-blue-500:hover { background-color: var(--t-p500) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:bg-blue-600:hover { background-color: var(--t-p600) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:bg-blue-500\/20:hover { background-color: color-mix(in srgb, var(--t-p500) 20%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:bg-indigo-600:hover { background-color: var(--t-i600) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:bg-indigo-500:hover { background-color: var(--t-i500) !important; }
+
+/* حاشیه‌ها */
+html[data-theme]:not([data-theme="default"]) .border-blue-500\/50 { border-color: color-mix(in srgb, var(--t-p500) 50%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .border-blue-500\/30 { border-color: color-mix(in srgb, var(--t-p500) 30%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .border-blue-500\/20 { border-color: color-mix(in srgb, var(--t-p500) 20%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .border-blue-500\/10 { border-color: color-mix(in srgb, var(--t-p500) 10%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .focus\:border-blue-500\/50:focus { border-color: color-mix(in srgb, var(--t-p500) 50%, transparent) !important; }
+
+/* گرادینت‌های دکمه و نوار تزئینی */
+html[data-theme]:not([data-theme="default"]) .from-blue-600 { --tw-gradient-from: var(--t-gf) var(--tw-gradient-from-position) !important; --tw-gradient-to: var(--t-gf0) var(--tw-gradient-to-position) !important; }
+html[data-theme]:not([data-theme="default"]) .from-blue-500 { --tw-gradient-from: var(--t-gf) var(--tw-gradient-from-position) !important; --tw-gradient-to: var(--t-gf0) var(--tw-gradient-to-position) !important; }
+html[data-theme]:not([data-theme="default"]) .from-blue-400 { --tw-gradient-from: var(--t-gf) var(--tw-gradient-from-position) !important; --tw-gradient-to: var(--t-gf0) var(--tw-gradient-to-position) !important; }
+html[data-theme]:not([data-theme="default"]) .to-indigo-700 { --tw-gradient-to: var(--t-gt) var(--tw-gradient-to-position) !important; }
+html[data-theme]:not([data-theme="default"]) .to-indigo-600 { --tw-gradient-to: var(--t-gt) var(--tw-gradient-to-position) !important; }
+html[data-theme]:not([data-theme="default"]) .to-indigo-500 { --tw-gradient-to: var(--t-gt) var(--tw-gradient-to-position) !important; }
+html[data-theme]:not([data-theme="default"]) .to-blue-600 { --tw-gradient-to: var(--t-gf) var(--tw-gradient-to-position) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:from-blue-500:hover { --tw-gradient-from: var(--t-gf) var(--tw-gradient-from-position) !important; --tw-gradient-to: var(--t-gf0) var(--tw-gradient-to-position) !important; }
+html[data-theme]:not([data-theme="default"]) .hover\:to-indigo-600:hover { --tw-gradient-to: var(--t-gt) var(--tw-gradient-to-position) !important; }
+
+/* فرم‌ها و پس‌زمینه ورود */
+html[data-theme]:not([data-theme="default"]) .nexus-input:focus { border-color: var(--t-p500) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--t-p500) 20%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .login-bg { background-image: linear-gradient(to bottom, color-mix(in srgb, var(--t-s1) 80%, transparent), color-mix(in srgb, var(--t-s2) 95%, transparent)), url('/static/logo.png') !important; }
+

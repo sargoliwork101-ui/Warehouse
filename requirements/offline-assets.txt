@@ -53,3 +53,5 @@ static/libs/react.production.min.js
 static/libs/sweetalert2.all.min.js
 static/libs/tailwind.js
 static/logo.png
+static/themes.css
+static/js/theme-boot.js
