@@ -833,3 +833,12 @@
 - **`test_ui_settings_save_with_confirmation` (۳ بار در خلاصه):** اسکریپت `Tester/ui_cors_settings.js` از `VirtualConsole.sendTo` استفاده می‌کرد که در **jsdom 31** حذف و به `forwardTo(console, {jsdomErrors})` تغییر نام یافته بود (`omitJSDOMErrors` هم به `jsdomErrors: 'none'` تغییر کرده). حالا با شرط `typeof vc.forwardTo === 'function'` هر دو نسخه jsdom پشتیبانی می‌شود. (تست در ماژول `test_silent_errors_and_cors_switch` هم به‌وراثت اجرا می‌شود، برای همین ۳ بار دیده می‌شد.)
 - **`test_required_files_exist`:** فهرست `REQUIRED_FILES` هنوز `server_config.json` را می‌خواست؛ این فایل از نسخه ۰.۸۸ عمداً از گیت خارج شده (رمز دارد) و در هیچ کلون تازه‌ای وجود ندارد، پس تست ناممکن‌الگو بود. به `server_config.example.json` (الگوی ردیابی‌شده) تغییر کرد.
 - ۱۵ مورد **ردشده** باقی‌مانده همگی عمدی/اختیاری‌اند: مرورگر واقعی Chromium (۱۰ مورد، با `RUN_PRINT_BROWSER_TEST=1` فعال می‌شوند)، رندر LibreOffice و اعتبارسنج OOXML اکسل (۳ مورد)، ابزار مستقل پارسر اکسل (۱ مورد)، و تست داده شخصی وقتی فایل بانک محلی نیست (۱ مورد).
+
+### ۰.۹۸ — رفع خطای ساخت 'Y' و پذیرش پایتون 3.12 در اسکریپت‌ها
+
+- کاربر گزارش داد `tools\build_all.bat` با `\'Y\' is not recognized` شکست می‌خورد و پیام `Python 3.13 64-bit is required` می‌داد (سیستم او Python 3.12 است). هر دو غیرعمدی و از تغییرات خودمان بود:
+- **باگ `&`:** در `build_all.bat` و `build_installer.bat` خط `title H&Y Warehouse...` نوشته شده بود؛ در batch علامت `&` جداکننده فرمان است، پس cmd فرمان `Y Warehouse...` را اجرا می‌کرد و همین پیام خطای `Y` بود. به `title "H&Y Warehouse..."` (گیومه) اصلاح شد.
+- **قید 3.13:** چهار اسکریپت (`build_offline`، `build_installer`، `run_warehouse`، `reset_users`) فقط `==(3,13)` را می‌پذیرفتند؛ حالا `in ((3,12),(3,13))` هستند (wheelهای cp312 ویندوز از نسخه ۰.۸۹ موجودند و ساخت با 3.12 ممکن است). پیام‌ها و README و راهنمای کاربر هم `3.12 یا 3.13` شدند. `build_portable` در `offline_setup.py` هم حالا خودش نسخه را بررسی می‌کند و پیام `64-bit Python 3.12 or 3.13` می‌دهد (اول چک ویندوز، بعد نسخه — پیام قبلی خطای تست `test_non_windows...` را حفظ می‌کند).
+- `Tester/test_offline_setup` که ساخت ویندوز را با `is_windows=True` روی لینوکس شبیه‌سازی می‌کند، حالا `sys.version_info` را هم به 3.13 جعل می‌کند (ماشین ساخت واقعی نسخه سازگار دارد).
+- **تست قرمز اول:** `Tester/test_launcher_compatibility.py` (۳ آزمون: پذیرش 3.12 در چهار bat، نبودن `&` خام در title/echo همه batها، وجود بررسی نسخه در build_portable) پیش از اصلاح ۷ خطا داشت و بعد سبز شد.
+- نکته: درخواست کاربر برای بازشدن برنامه در پنجره WebView به‌جای مرورگر، جداگانه در حال بررسی است و در این نسخه دست نخورده (همچنان مرورگر پیش‌فرض).

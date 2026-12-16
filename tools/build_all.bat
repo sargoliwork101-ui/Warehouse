@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal enableextensions
 cd /d "%~dp0.."
-title H&Y Warehouse - Build EXE and offline installer
+title "H&Y Warehouse - Build EXE and offline installer"
 
 echo Build EXE and offline installer - Windows x64
 echo Step 1 of 2: portable folder and HY-Warehouse.exe (offline_setup)

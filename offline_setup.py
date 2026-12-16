@@ -145,7 +145,9 @@ def is_windows():
 def build_portable():
     """Build in a temporary directory and publish to a new folder and zip, never overwrite user data."""
     if not is_windows():
-        raise RuntimeError('Building a Windows executable requires Windows and 64-bit Python 3.13')
+        raise RuntimeError('Building a Windows executable requires Windows and 64-bit Python')
+    if sys.version_info[:2] not in ((3, 12), (3, 13)):
+        raise RuntimeError('Building a Windows executable requires 64-bit Python 3.12 or 3.13')
     py = prepare_venv(build=True)
     output_root = ROOT / 'release'
     output_root.mkdir(exist_ok=True)

@@ -100,7 +100,7 @@ class OfflineSafetyTest(unittest.TestCase):
                 self.assertNotIn('PRIVATE', (stage/'config.py').read_text())
                 dist=Path(command[command.index('--distpath')+1])/'HY-Warehouse'
                 dist.mkdir(parents=True); (dist/'HY-Warehouse.exe').write_bytes(b'fake')
-            with patch.object(self.mod, 'ROOT', root), patch.object(self.mod, 'SOURCE_FILES', ('config.py','warehouse_app.py')), patch.object(self.mod, 'is_windows', return_value=True), patch.object(self.mod, 'prepare_venv', return_value=Path('python')), patch.object(self.mod.subprocess, 'run', side_effect=fake_build):
+            with patch.object(self.mod, 'ROOT', root), patch.object(self.mod, 'SOURCE_FILES', ('config.py','warehouse_app.py')), patch.object(self.mod, 'is_windows', return_value=True), patch.object(self.mod.sys, 'version_info', (3, 13, 0, 'final', 0)), patch.object(self.mod, 'prepare_venv', return_value=Path('python')), patch.object(self.mod.subprocess, 'run', side_effect=fake_build):
                 folder, archive=self.mod.build_portable()
                 folder2, archive2=self.mod.build_portable()
             self.assertNotEqual(folder, folder2)

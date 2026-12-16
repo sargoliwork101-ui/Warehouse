@@ -1,7 +1,7 @@
 @echo off
 setlocal enableextensions
 cd /d "%~dp0.."
-title H&Y Warehouse - Build offline installer
+title "H&Y Warehouse - Build offline installer"
 
 rem Inno Setup 6 compiler (ISCC.exe): install once, builds work offline after that.
 set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
@@ -17,12 +17,12 @@ exit /b 1
 
 :have_iscc
 set "PY=py -3.13"
-%PY% -c "import struct,sys; sys.exit(not(sys.version_info[:2]==(3,13) and struct.calcsize('P')==8))" >nul 2>&1
+%PY% -c "import struct,sys; sys.exit(not(sys.version_info[:2] in ((3,12),(3,13)) and struct.calcsize('P')==8))" >nul 2>&1
 if errorlevel 1 (
   set "PY=python"
-  python -c "import struct,sys; sys.exit(not(sys.version_info[:2]==(3,13) and struct.calcsize('P')==8))" >nul 2>&1
+  python -c "import struct,sys; sys.exit(not(sys.version_info[:2] in ((3,12),(3,13)) and struct.calcsize('P')==8))" >nul 2>&1
   if errorlevel 1 (
-    echo Python 3.13 64-bit is required.
+    echo Python 3.12 or 3.13 64-bit is required.
     pause
     exit /b 1
   )

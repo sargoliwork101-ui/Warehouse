@@ -1,0 +1,51 @@
+# -*- coding: utf-8 -*-
+"""
+@file  Tester/test_launcher_compatibility.py
+@brief ۰.۹۸ — اسکریپت‌های tools/ باید روی پایتون 3.12 و 3.13 ویندوز کار کنند
+       (کاربر 3.12 دارد) و نباید `&` خام در title/echo داشته باشند
+       (باگ 'Y' is not recognized در build_all).
+@note  پیش از اصلاح نوشته شد و باید قرمز باشد.
+"""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / 'tools'
+VERSION_CHECKED = ('build_offline.bat', 'run_warehouse.bat',
+                   'reset_users.bat', 'build_installer.bat')
+
+
+def raw_ampersands(line):
+    """& خام داخل title/echo — نه داخل گیومه، نه با ^ اسکیپ‌شده."""
+    s = re.sub(r'"[^"]*"', '', line)
+    s = s.replace('^&', '')
+    return '&' in s
+
+
+class LauncherCompatibilityTest(unittest.TestCase):
+    def test_version_checks_accept_python_312(self):
+        for name in VERSION_CHECKED:
+            with self.subTest(bat=name):
+                text = (TOOLS / name).read_text(encoding='utf-8', errors='replace')
+                self.assertIn('(3,12)', text,
+                              f'{name} پایتون 3.12 را قبول ندارد (سیستم کاربر 3.12 است)')
+                self.assertIn('(3,13)', text, f'{name} پشتیبانی 3.13 حذف نشده باشد')
+
+    def test_no_raw_ampersand_in_title_or_echo(self):
+        for bat in sorted(TOOLS.glob('*.bat')):
+            for number, line in enumerate(bat.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+                if re.match(r'\s*(title|echo)\b', line, re.IGNORECASE):
+                    with self.subTest(bat=bat.name, line=number):
+                        self.assertFalse(raw_ampersands(line),
+                                         f'{bat.name}:{number} & خام دارد: {line.strip()}')
+
+    def test_build_portable_checks_python_version(self):
+        text = (ROOT / 'offline_setup.py').read_text(encoding='utf-8')
+        self.assertIn('(3, 12)', text,
+                      'build_portable باید نسخه پایتون را بررسی و پیام واضح بدهد')
+        self.assertIn('3.12 or 3.13', text)
+
+
+if __name__ == '__main__':
+    unittest.main()
