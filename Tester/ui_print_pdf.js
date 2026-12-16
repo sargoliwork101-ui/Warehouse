@@ -17,7 +17,7 @@ function fixture(kind, count) {
  const source=fs.readFileSync('static/js/inventory-logic.js','utf8');
  const content=source.match(/let htmlContent = `([\s\S]*?)`;/)[1];
  const html=new Function('today','stats', 'return `'+content+'`;')('date',{shortages:parts});
- const row='<tr><td>ROWMARK</td><td>CODE</td><td>PART</td><td>pkg</td><td>type</td><td>vendor</td><td>0</td><td></td></tr>';
+ const row='<tr><td>ROWMARK</td><td>CODE</td><td>PART</td><td>pkg</td><td>type</td><td>vendor</td><td>A1</td><td>0</td><td>1</td><td></td></tr>';
  return html+row.repeat(count)+'</tbody></table><script src="/static/js/print-preview.js"></script></body></html>';
 }
 (async()=>{

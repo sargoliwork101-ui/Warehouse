@@ -103,6 +103,15 @@ class SecurityAuditTest(unittest.TestCase):
             hits += find_lines(name, r"except\s*:\s*pass|except Exception.*:\s*pass")
         self.assertEqual(hits, [], f"خطاهای بی‌صدا: {hits}")
 
+    def test_no_bare_except_in_database(self):
+        """`except:` لخت (بدون نوع خطا و بدون لاگ) در database.py ممنوع است (قانون ۵).
+
+        الگوی خط‌به‌خط بالا فقط `except: pass` در یک خط را می‌گیرد؛ این آزمون
+        خط `except:` را حتی اگر `pass` در خط بعد باشد شناسایی می‌کند.
+        """
+        hits = find_lines("database.py", r"^\s*except\s*:\s*$")
+        self.assertEqual(hits, [], f"except لخت بدون ثبت خطا: {hits}")
+
 
 if __name__ == "__main__":
     unittest.main()
