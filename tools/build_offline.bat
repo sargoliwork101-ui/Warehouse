@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 set "PY=py -3.13"
 %PY% -c "import struct,sys; sys.exit(not(sys.version_info[:2]==(3,13) and struct.calcsize('P')==8))" >nul 2>&1
 if errorlevel 1 (
@@ -18,5 +18,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-start "" "%~dp0release"
+start "" "%~dp0..\release"
 exit /b 0

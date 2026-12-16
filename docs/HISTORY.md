@@ -804,3 +804,11 @@
 - **عمداً جابه‌جا نشدند:** کد پایتون (importهای تخت)، `requirements-*.txt` و `offline-assets.txt` (توسط `offline_setup.py` در ریشه خوانده می‌شوند)، `server_config.example.json` (مرجع کد و تست‌ها) و فایل‌های `.bat` (نقاط ورود دوکلیکی کاربر در ویندوز).
 - ارجاع‌های به‌روزشده: `REQUIRED_FILES` در `test_project_structure.py`، مسیر بازکردن `WORK_RULES.md` در چهار تست (`test_full_suite_rule`، `test_reset_users`، `test_usd_dialog_theme`، `test_user_guide_rule`)، مسیر `IDEAS.md` در `test_ideas_document`، و اشاره README به `docs/کارهای باقی مانده.md`. لینک‌های داخلی `WORK_RULES.md` به `HISTORY.md` چون هر دو در یک پوشه‌اند همچنان معتبرند.
 - **تست قرمز اول:** `test_docs_are_grouped_in_docs_folder` در `test_project_structure.py` پیش از جابه‌جایی ۷ خطا داشت و بعد از جابه‌جایی سبز شد.
+
+### ۰.۹۴ — انتقال اسکریپت‌های .bat به پوشه tools/
+
+- چهار فایل `build_offline.bat`، `configure_database.bat`، `reset_users.bat` و `run_warehouse.bat` از ریشه مخزن به `tools/` رفتند تا کنار `safe_config_update.bat` جمع شوند و ریشه فقط مستندات (`README.md`)، کد، `requirements*` و پوشه‌ها را نگه دارد.
+- **مسیرهای داخلی اسکریپت‌ها اصلاح شد:** `cd /d "%~dp0"` به `cd /d "%~dp0.."` و در `configure_database.bat` مسیرهای مطلق `%~dp0warehouse_app.py` و `%~dp0.warehouse-venv` به `%~dp0..\...`. اسکریپت‌ها حالا از داخل `tools/` هم درست اجرا می‌شوند چون کار جاری را به ریشه پروژه برمی‌گردانند.
+- `.gitattributes` از `tools/safe_config_update.bat` به `tools/*.bat` گسترش یافت تا همه اسکریپت‌ها با CRLF در ویندوز چک‌اوت شوند.
+- ارجاع‌های به‌روزشده: README (۶ مورد)، راهنمای کاربر `static/js/user-guide.jsx` (۴ مورد)، `test_offline_setup.test_launcher_and_build_scripts_exist`، و `docs/کارهای باقی مانده.md` (۳ مورد). `docs/HISTORY.md` و گزارش ممیزی به‌عنوان سند تاریخی دست نخوردند. اسکریپت‌های تولیدشده در بسته قابل‌حمل (`offline_setup.py` خط ۱۷۱-۱۷۲) کنار EXE می‌مانند و تغییری نکردند.
+- **تست قرمز اول:** `test_bat_scripts_live_in_tools_folder` در `test_project_structure.py` پیش از جابه‌جایی ۵ خطا داشت و بعد از جابه‌جایی سبز شد.
