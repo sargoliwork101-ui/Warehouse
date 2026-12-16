@@ -35,7 +35,10 @@ USD_CACHE = {
     "db_loaded": False,
     # زمان آخرین به‌روزرسانی موفق (epoch) برای نمایش «آخرین به‌روزرسانی» در رابط کاربری
     "updated_at": 0,
-    "error_code": ""
+    "error_code": "",
+    # دریافت خودکار از اینترنت (پیش‌فرض روشن)؛ با خاموش شدن، صفر تماس شبکه
+    "auto_fetch": True,
+    "auto_fetch_loaded": False
 }
 
 # بعد از هر شکست در دریافت آنلاین، این تعداد ثانیه سراغ شبکه نمی‌رویم.
@@ -93,6 +96,52 @@ def _mark_usd_failure(reason: str = "", error_code: str = "connection"):
 
 
 # ------------------------------------------------------------------------------
+# [تگ: کلید دریافت خودکار اینترنت (حالت آفلاین کامل)]
+# با خاموش شدن این پرچم، برنامه در زمان اجرا هیچ اتصالی به اینترنت نمی‌گیرد:
+# هم نرخ روزانه و هم شروع خودکار نقل‌قول منابع متوقف می‌شوند. تلاش دستی
+# کاربر (دکمه «تلاش دوباره») عمداً آزاد است چون خودِ کاربر خواسته است.
+# ------------------------------------------------------------------------------
+def auto_fetch_enabled():
+    """آیا دریافت خودکار از اینترنت مجاز است؟ پیش‌فرض بله؛ یک‌بار از دیتابیس خوانده می‌شود."""
+    if USD_CACHE.get("auto_fetch_loaded"):
+        return USD_CACHE.get("auto_fetch", True)
+    USD_CACHE["auto_fetch_loaded"] = True
+    USD_CACHE["auto_fetch"] = True
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT `value` FROM app_config WHERE `key` = %s", ('usd_auto_fetch',))
+        row = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        if row is not None:
+            USD_CACHE["auto_fetch"] = str(row["value"]) != "0"
+    except Exception as e:
+        print(f"[WARNING] USD auto-fetch flag read error: {e}")
+    return USD_CACHE["auto_fetch"]
+
+
+def set_auto_fetch(enabled):
+    """ذخیره پرچم دریافت خودکار در دیتابیس؛ خروجی True یعنی ذخیره و اعمال شد."""
+    enabled = bool(enabled)
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO app_config (`key`, `value`) VALUES (%s, %s) "
+                       "ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)",
+                       ('usd_auto_fetch', '1' if enabled else '0'))
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print(f"[WARNING] USD auto-fetch flag save error: {e}")
+        return False
+    USD_CACHE["auto_fetch"] = enabled
+    USD_CACHE["auto_fetch_loaded"] = True
+    return True
+
+
+# ------------------------------------------------------------------------------
 # [تگ: دریافت قیمت دلار]
 # این تابع تلاش می‌کند قیمت روز دلار را از وب‌سایت TGJU استخراج کند.
 # در صورت بروز خطا یا عدم دسترسی به اینترنت، آخرین قیمت ذخیره شده در دیتابیس را برمی‌گرداند.
@@ -105,6 +154,10 @@ def fetch_daily_usd_price():
     # اگر قیمت امروز قبلاً دریافت شده و معتبر است، از حافظه موقت (کش) استفاده کن
     if USD_CACHE["date_str"] == today_str and USD_CACHE["price"] > 0 and USD_CACHE.get("status") == "online":
         return USD_CACHE["price"]
+
+    # حالت آفلاین کامل: کلید دریافت خودکار خاموش است → بدون هیچ تماس شبکه
+    if not auto_fetch_enabled():
+        return _use_saved_usd_price()
 
     # اگر همین چند لحظه پیش شکست خورده‌ایم، سراغ شبکه نرو
     # (قبلاً هر درخواست دوباره تا ۳ ثانیه منتظر شبکه می‌ماند و برنامه کند می‌شد)
@@ -244,6 +297,8 @@ class SourceQuoteManager:
                              'generation': 0, 'running': False, 'manual_next_try': 0} for name in names}
 
     def start_if_due(self):
+        if not auto_fetch_enabled():
+            return False  # حالت آفلاین کامل: شروع خودکار ممنوع
         started = []
         now = time.monotonic()
         with self.lock:

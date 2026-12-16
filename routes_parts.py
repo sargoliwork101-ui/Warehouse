@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.102
+# نسخه: 0.103
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -459,7 +459,22 @@ def register_parts_routes(app, server_state):
     def get_usd_quotes():
         # شروع غیرمسدودکننده و مستقل؛ به درخواست‌کننده فقط وضعیت لحظه‌ای برمی‌گردد.
         services.PUBLIC_USD_QUOTES.start_if_due()
-        return jsonify(services.PUBLIC_USD_QUOTES.snapshot())
+        snapshot = services.PUBLIC_USD_QUOTES.snapshot()
+        snapshot['auto_fetch'] = services.auto_fetch_enabled()  # برای همگام‌سازی کلید در دیالوگ
+        return jsonify(snapshot)
+
+    # ------------------------------------------------------------------------------
+    # کلید «دریافت خودکار نرخ از اینترنت» (حالت آفلاین کامل)؛ ذخیره در دیتابیس
+    # ------------------------------------------------------------------------------
+    @app.route('/api/usd/auto_fetch', methods=['POST'])
+    def set_usd_auto_fetch():
+        payload = request.get_json(silent=True)
+        enabled = payload.get('enabled') if isinstance(payload, dict) else None
+        if not isinstance(enabled, bool):
+            return jsonify({'error': 'مقدار enabled باید true یا false باشد'}), 400
+        if not services.set_auto_fetch(enabled):
+            return jsonify({'error': 'ذخیره وضعیت دریافت خودکار ممکن نشد'}), 500
+        return jsonify({'enabled': enabled}), 200
 
     @app.route('/api/usd/retry', methods=['POST'])
     def retry_usd_source():
@@ -477,7 +492,8 @@ def register_parts_routes(app, server_state):
         return jsonify({"live_usd_price": cache.get("price", 0),
                         "usd_status": cache.get("status", "init"),
                         "usd_date": cache.get("date_str", ""),
-                        "usd_updated_at": cache.get("updated_at", 0)})
+                        "usd_updated_at": cache.get("updated_at", 0),
+                        "usd_auto_fetch": services.auto_fetch_enabled()})
 
     @app.route('/api/inventory/stats', methods=['GET'])
     def get_inventory_stats():

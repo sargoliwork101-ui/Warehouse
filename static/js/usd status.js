@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.102
+// نسخه: 0.103
 // فایل: usd status.js
 // تهیه کننده: ------
 //
@@ -148,6 +148,8 @@ const USD_DIALOG_THEME = {
 
 // وضعیت منابع عمومی مستقل و زمان دریافت هرکدام؛ انتخاب با کاربر است.
 const USD_SOURCE_DIALOG_HTML = `<div class="usd-source-list" aria-label="وضعیت منابع نرخ دلار">
+    <div class="usd-auto-fetch-row"><label class="usd-auto-fetch-label"><input type="checkbox" data-usd-auto-fetch> دریافت خودکار نرخ از اینترنت</label>
+        <small data-usd-auto-fetch-hint>با خاموش بودن، برنامه در زمان اجرا به اینترنت وصل نمی‌شود و همان نرخ ذخیره‌شده نمایش داده می‌شود.</small></div>
     <div class="usd-source-row" data-usd-source="tgju"><b>TGJU</b><span data-usd-source-status>در حال بررسی…</span>
         <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button>
         <button type="button" class="usd-source-retry" data-usd-retry disabled>تلاش دوباره</button></div>
@@ -165,6 +167,30 @@ const loadUsdDialogStatus = async (popup) => {
         const response = await window.fetchAPI('/usd/quotes');
         if (!popup.isConnected) return;
         if (!response.ok || !response.data) throw new Error('unavailable');
+        // همگام‌سازی کلید «دریافت خودکار» (حالت آفلاین کامل)؛ هنگام ارسال دستی، دست نمی‌زنیم
+        const autoBox = popup.querySelector('[data-usd-auto-fetch]');
+        if (autoBox && autoBox.dataset.pending !== 'true') {
+            autoBox.checked = response.data.auto_fetch !== false;
+            autoBox.onchange = async () => {
+                autoBox.dataset.pending = 'true';
+                autoBox.disabled = true;
+                try {
+                    const result = await window.fetchAPI('/usd/auto_fetch', { method: 'POST', body: { enabled: autoBox.checked } });
+                    if (!result.ok) {
+                        autoBox.checked = !autoBox.checked;
+                        if (popup.isConnected) {
+                            const hint = popup.querySelector('[data-usd-auto-fetch-hint]');
+                            if (hint) hint.textContent = (result.data && result.data.error) || 'ذخیره وضعیت دریافت خودکار ناموفق بود.';
+                        }
+                    }
+                } catch (_) {
+                    autoBox.checked = !autoBox.checked;
+                } finally {
+                    autoBox.dataset.pending = 'false';
+                    autoBox.disabled = false;
+                }
+            };
+        }
         const current = sharedUsdSelection;
         if (current && current.kind === 'site') {
             const quote = response.data[current.source];
