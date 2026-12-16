@@ -17,7 +17,8 @@ REQUIRED_FILES = [
     "services.py",
     "auth_utils.py",
     "index.html",
-    "server_config.json",
+    # server_config.json عمداً در گیت نیست (امنیت ۰.۸۸)؛ الگوی آن باید موجود باشد
+    "server_config.example.json",
     "README.md",
     "docs/WORK_RULES.md",
     "docs/HISTORY.md",

@@ -2,7 +2,12 @@ const assert=require('assert');
 const {JSDOM,VirtualConsole}=require('jsdom');
 (async()=>{
  const base=process.argv[2];
- const dom=await JSDOM.fromURL(base,{runScripts:'dangerously',resources:'usable',pretendToBeVisual:true,virtualConsole:new VirtualConsole().sendTo(console,{omitJSDOMErrors:true}),beforeParse(w){
+ // jsdom 31+ روش sendTo را به forwardTo تغییر داده؛ هر دو نسخه پشتیبانی می‌شود.
+ const vc=new VirtualConsole();
+ const forwarded=(typeof vc.forwardTo==='function')
+   ? vc.forwardTo(console,{jsdomErrors:'none'})
+   : vc.sendTo(console,{omitJSDOMErrors:true});
+ const dom=await JSDOM.fromURL(base,{runScripts:'dangerously',resources:'usable',pretendToBeVisual:true,virtualConsole:forwarded,beforeParse(w){
    w.fetch=(input,init)=>fetch(new URL(typeof input==='string'?input:input.url,base).toString(),init);
  }});
  const w=dom.window;
