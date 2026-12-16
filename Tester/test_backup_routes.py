@@ -316,5 +316,48 @@ class BackupRoutesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 400, "بازگردانی فایل خالی باید رد شود")
 
 
+    # ------------------------------------- رمز فقط در env، نه در آرگومان فرمان
+    def test_backup_source_never_puts_password_on_command_line(self):
+        """هیچ فرمان mysqldump/mysql نباید --password داشته باشد (قانون ۶)."""
+        src = open(os.path.join(ROOT, "routes_backup.py"), encoding="utf-8").read()
+        self.assertNotIn("--password", src, "رمز در آرگومان فرمان نوشته شده است")
+        self.assertIn("MYSQL_PWD", src, "رمز باید از متغیر محیطی MYSQL_PWD داده شود")
+
+    def test_create_dump_passes_password_via_env_only(self):
+        with self._save_fake_dump("CREATE TABLE parts (id int);\n") as run:
+            response = self.client.post("/api/backup/create", json={"username": "admin"}, headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        args, kwargs = run.call_args
+        cmd = " ".join(str(a) for a in args[0])
+        self.assertNotIn("--password", cmd, "رمز ساخت بک‌آپ روی فرمان است")
+        self.assertEqual(kwargs.get("env", {}).get("MYSQL_PWD"), "test-only",
+                         "MYSQL_PWD در env ارسال نشده است")
+        self.assertIn("PATH", kwargs.get("env", {}), "env باید محیط فعلی را هم داشته باشد")
+
+    def test_restore_upload_passes_password_via_env_only(self):
+        import io as _io
+        payload = {"file": (_io.BytesIO(b"SELECT 1;"), "flash_backup.sql")}
+        with mock.patch.object(subprocess, "run", return_value=FakeCompleted()) as run:
+            response = self.client.post("/api/backup/restore_upload", data=payload,
+                                        headers=self.headers, content_type="multipart/form-data")
+        self.assertEqual(response.status_code, 200)
+        args, kwargs = run.call_args
+        cmd = " ".join(str(a) for a in args[0])
+        self.assertNotIn("--password", cmd, "رمز بازگردانی آپلودی روی فرمان است")
+        self.assertEqual(kwargs.get("env", {}).get("MYSQL_PWD"), "test-only")
+
+    def test_restore_stored_passes_password_via_env_only(self):
+        name = "پشتیبان قدیمی.sql"
+        from urllib.parse import quote
+        with open(os.path.join(self.backup_dir, name), "w", encoding="utf8") as fh:
+            fh.write("SELECT 1;")
+        with mock.patch.object(subprocess, "run", return_value=FakeCompleted()) as run:
+            response = self.client.post("/api/backup/restore/" + quote(name, safe=""), headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        args, kwargs = run.call_args
+        cmd = " ".join(str(a) for a in args[0])
+        self.assertNotIn("--password", cmd, "رمز بازگردانی فایل ذخیره‌شده روی فرمان است")
+        self.assertEqual(kwargs.get("env", {}).get("MYSQL_PWD"), "test-only")
+
 if __name__ == "__main__":
     unittest.main()

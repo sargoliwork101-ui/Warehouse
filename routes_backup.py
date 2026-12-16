@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.91
+# نسخه: 0.92
 # فایل: routes_backup.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -60,6 +60,17 @@ def _open_stored_backup(path, mode='rb'):
         raise
 
 
+def _mysql_client_env(current_conf):
+    """محیط اجرای ابزار MySQL: رمز از متغیر MYSQL_PWD، نه از آرگومان فرمان (قانون ۶).
+
+    آرگومان‌های فرمان در ویندوز برای پروسه‌های همان کاربر قابل خواندن‌اند؛
+    متغیر محیطی فقط به خود پروسه و فرزندش می‌رسد.
+    """
+    env = dict(os.environ)
+    env['MYSQL_PWD'] = current_conf.get('password', '')
+    return env
+
+
 def _backup_settings(path_key, default_path):
     """Existing settings must be readable; never silently target the wrong database."""
     try:
@@ -97,14 +108,14 @@ def register_backup_routes(app, server_state):
                 mysqldump_path,
                 f'--host={current_conf["host"]}',
                 f'--user={current_conf["user"]}',
-                f'--password={current_conf["password"]}',
                 f'--port={current_conf["port"]}',
                 current_conf["database"]
             ]
 
             # اجرای دامپ و بررسی نتیجه: خروجی خالی یا خطا نباید «پشتیبان موفق» گزارش شود
             with open(dest_path, 'w', encoding='utf-8') as f:
-                result = subprocess.run(dump_cmd, stdout=f, stderr=subprocess.PIPE, check=False)
+                result = subprocess.run(dump_cmd, stdout=f, stderr=subprocess.PIPE, check=False,
+                                      env=_mysql_client_env(current_conf))
 
             dump_error = (result.stderr or b"").decode('utf-8', errors='replace').strip()
             if result.returncode != 0:
@@ -204,13 +215,13 @@ def register_backup_routes(app, server_state):
                 mysql_client_path,
                 f'--host={current_conf["host"]}',
                 f'--user={current_conf["user"]}',
-                f'--password={current_conf["password"]}',
                 f'--port={current_conf["port"]}',
                 current_conf["database"]
             ]
 
             with open(temp_path, 'r', encoding='utf-8') as f:
-                subprocess.run(restore_cmd, stdin=f, check=True)
+                subprocess.run(restore_cmd, stdin=f, check=True,
+                                      env=_mysql_client_env(current_conf))
 
             if os.path.exists(temp_path): os.remove(temp_path)
             return jsonify({"success": True, "message": "دیتابیس با موفقیت بازگردانی شد."})
@@ -235,13 +246,13 @@ def register_backup_routes(app, server_state):
                 mysql_client_path,
                 f'--host={current_conf["host"]}',
                 f'--user={current_conf["user"]}',
-                f'--password={current_conf["password"]}',
                 f'--port={current_conf["port"]}',
                 current_conf["database"]
             ]
 
             with _open_stored_backup(file_path, 'r') as f:
-                subprocess.run(restore_cmd, stdin=f, check=True)
+                subprocess.run(restore_cmd, stdin=f, check=True,
+                                      env=_mysql_client_env(current_conf))
 
             return jsonify({"success": True, "message": "Database restored successfully"})
         except FileNotFoundError:
