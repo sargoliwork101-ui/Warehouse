@@ -120,6 +120,56 @@ class WebViewWindowTest(unittest.TestCase):
         self.assertIn("'--hidden-import', 'webview.platforms.winforms'", text)
         self.assertIn("'--hidden-import', 'clr'", text)
 
+    def test_windows_wheel_closure_resolves_offline(self):
+        # حل وابستگی کل requirements برای تگ‌های ویندوز (چرخ‌دنده‌های بدون marker)
+        import subprocess
+        import tempfile
+        for py_version in ('3.12', '3.13'):
+            with self.subTest(python=py_version), tempfile.TemporaryDirectory() as tmp:
+                result = subprocess.run(
+                    [sys.executable, '-m', 'pip', 'download',
+                     '--no-index', '--disable-pip-version-check',
+                     '--find-links', str(ROOT / 'vendor' / 'app-wheels'),
+                     '--platform', 'win_amd64', '--implementation', 'cp',
+                     '--python-version', py_version, '--abi', 'cp' + py_version.replace('.', ''),
+                     '--only-binary', ':all:',
+                     '-r', str(ROOT / 'requirements' / 'requirements-build-offline.txt'),
+                     '-d', tmp],
+                    capture_output=True, text=True, cwd=str(ROOT))
+                self.assertEqual(result.returncode, 0,
+                                 f'زنجیره چرخ‌دنده‌های ویندوز/{py_version} کامل نیست:\n'
+                                 + result.stdout + result.stderr)
+
+    def test_windows_marker_packages_resolve_offline(self):
+        # خطوط شرطیِ ویندوز (sys_platform == "win32") را بدون marker در فایل موقت
+        # می‌نویسیم و همان حل وابستگی pip را برای ویندوز آفلاین از vendor اجرا
+        # می‌کنیم؛ marker میزبان در pip به‌درستی به هدف نمی‌خورد وگرنه pythonnet
+        # (و clr_loader گمشده) هرگز بررسی نمی‌شد — دقیقاً خطای build کاربر.
+        import subprocess
+        import tempfile
+        win_lines = []
+        for line in (ROOT / 'requirements' / 'requirements-offline.txt').read_text(encoding='utf-8').splitlines():
+            line = line.strip()
+            if line and not line.startswith('#') and 'sys_platform' in line:
+                self.assertIn('win32', line, 'فقط marker ویندوز انتظار می‌رود: ' + line)
+                win_lines.append(line.split(';', 1)[0].strip())
+        self.assertTrue(win_lines, 'انتظار بسته شرطی ویندوز در requirements می‌رفت')
+        with tempfile.TemporaryDirectory() as tmp:
+            req_file = Path(tmp) / 'windows-only.txt'
+            req_file.write_text('\n'.join(win_lines) + '\n', encoding='utf-8')
+            result = subprocess.run(
+                [sys.executable, '-m', 'pip', 'download',
+                 '--no-index', '--disable-pip-version-check',
+                 '--find-links', str(ROOT / 'vendor' / 'app-wheels'),
+                 '--platform', 'win_amd64', '--implementation', 'cp',
+                 '--python-version', '3.12', '--abi', 'cp312',
+                 '--only-binary', ':all:',
+                 '-r', str(req_file), '-d', tmp],
+                capture_output=True, text=True, cwd=str(ROOT))
+            self.assertEqual(result.returncode, 0,
+                             'زنجیره بسته‌های شرطی ویندوز از vendor کامل نیست:\n'
+                             + result.stdout + result.stderr)
+
     def test_runtime_ready_skips_platform_marker_lines(self):
         # خط شرطی pythonnet; sys_platform == "win32" نباید روی لینوکس runtime_ready را False کند
         installed_flask = __import__('importlib.metadata', fromlist=['version']).version('Flask')

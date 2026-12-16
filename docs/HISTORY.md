@@ -855,3 +855,14 @@
   - دستور PyInstaller سه `--hidden-import` تازه دارد: `webview.platforms.winforms`، `webview.platforms.edgechromium` و `clr` (زنجیره winforms/clr و DLLهای `webview/lib` از hookهای خود پکیج‌ها هم جمع می‌شوند).
 - **تست قرمز اول:** `Tester/test_webview_window.py` (۱۰ آزمون: خروجی دو حالت، سقوط امن در دو سناریو، `wait_until_ready` با سرور واقعی، ساختار warehouse_app، requirements+چرخ‌دنده‌ها، هایدن‌ایمپورت‌ها، پارس marker) — پیش از پیاده‌سازی ۱۰ خطا داشت، حالا سبز است.
 - README و راهنمای کاربر درباره پنجره WebView2 و سقوط امن به مرورگر به‌روز شدند؛ در ویندوز ۱۰/۱۱ معمولاً WebView2 Runtime نصب است و برای مقصد کاملاً آفلاین می‌توان نصب‌کننده آن را (الگوی پروژه ICT) همراه گذاشت.
+
+### ۰.۱۰۰ — رفع خطای clr_loader در ساخت ویندوز
+
+- کاربر ساخت (نسخه ۰.۹۹) را اجرا کرد و pip شکست خورد: `Could not find a version that satisfies the requirement clr_loader<0.4.0,>=0.3.1 (from pythonnet)`.
+- **ریشه:** `pythonnet` به `clr_loader` وابسته است و در ۰.۹۹ فقط خود پکیج را با `--no-deps` برداشته بودم. چون خط `pythonnet==3.2.1; sys_platform == "win32"` در لینوکس سندباکس هرگز ارزیابی نمی‌شود، این کمبود در تست‌های داخلی دیده نشد و فقط روی ویندوز کاربر آشکار شد.
+- **رفع:** `clr_loader-0.3.1-py3-none-any.whl` به `vendor/app-wheels` اضافه و در `SHA256SUMS` ثبت شد (۴۴ چرخ دنده؛ تطبیق کامل مجموعه و هش‌ها). وابسته‌اش `cffi>=1.17` از قبل در زنجیره بود.
+- **تست (دو آزمون تازه در `test_webview_window`):**
+  - `test_windows_marker_packages_resolve_offline` — خطوط marker دار ویندوز را بدون marker در فایل موقت می‌نویسیم و حل وابستگی pip را با تگ‌های `win_amd64/cp312` فقط از vendor اجرا می‌کنیم. پیش از رفع، دقیقاً همان خطای کاربر را می‌داد (قرمز ✓) و حالا سبز است.
+  - `test_windows_wheel_closure_resolves_offline` — کل `requirements-build-offline.txt` را برای تگ‌های cp312 و cp313 ویندوز حل می‌کند (کمبود چرخ‌دنده برای هر دو نسخه پایتون را می‌گیرد).
+  - نکته فنی: فلگ `--platform` در `pip download` فقط **انتخاب چرخ‌دنده** را عوض می‌کند نه **ارزیابی marker** را؛ پس تست اول به‌تنهایی زنجیره pythonnet را بررسی نمی‌کرد و تست marker-شکسته لازم بود.
+- کاربر: `git pull` و اجرای دوباره `tools\build_all.bat` — محیط `.warehouse-venv` موجود فقط دوباره همان فرمان pip را اجرا می‌کند و ادامه می‌دهد.
