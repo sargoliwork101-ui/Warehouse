@@ -26,7 +26,8 @@ SOURCE_FILES = ('warehouse_app.py', 'offline_setup.py', 'config.py', 'database.p
 CLEAN_DB_CONFIG = "DB_CONFIG = {'host': '127.0.0.1', 'user': 'root', " \
                   "'database': 'HY', 'port': 3306, 'charset': 'utf8mb4', " \
                   "'collation': 'utf8mb4_unicode_ci'}\n"
-RUNTIME_MODULES = ('flask', 'mysql.connector', 'requests', 'bs4', 'argon2', '_argon2_cffi_bindings')
+RUNTIME_MODULES = ('flask', 'mysql.connector', 'requests', 'bs4', 'argon2', '_argon2_cffi_bindings',
+                   'webview')
 
 
 def verify_wheels():
@@ -49,13 +50,24 @@ def python_in_venv():
     return VENV / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
 
 
+def _marker_matches(marker):
+    """پشتیبانی از شرط ساده sys_platform == \"...\"؛ شرط ناشناخته True (نصب را واگذار می‌کنیم)."""
+    field, op, value = marker.partition('==')
+    if field.strip() == 'sys_platform' and op == '==':
+        return value.strip().strip('\"\'') == sys.platform
+    return True
+
+
 def runtime_ready():
     try:
         for line in (ROOT / 'requirements' / 'requirements-offline.txt').read_text(encoding='utf-8').splitlines():
             if not line or line.startswith('#'):
                 continue
-            name, version = line.split('==', 1)
-            if importlib.metadata.version(name) != version:
+            spec, semicolon, marker = line.partition(';')
+            if semicolon and not _marker_matches(marker.strip()):
+                continue # بسته شرطیِ مخصوص پلتفرم دیگر؛ اینجا لازم نیست
+            name, version = spec.split('==', 1)
+            if importlib.metadata.version(name.strip()) != version.strip():
                 return False
         for name in RUNTIME_MODULES:
             importlib.import_module(name)
@@ -161,7 +173,11 @@ def build_portable():
                    '--name', 'HY-Warehouse', '--distpath', str(base / 'dist'),
                    '--workpath', str(base / 'work'), '--specpath', str(base / 'spec'),
                    '--collect-all', 'argon2', '--collect-all', '_argon2_cffi_bindings',
-                   '--collect-submodules', 'mysql.connector', str(stage / 'warehouse_app.py')]
+                   '--collect-submodules', 'mysql.connector',
+                   '--hidden-import', 'webview.platforms.winforms',
+                   '--hidden-import', 'webview.platforms.edgechromium',
+                   '--hidden-import', 'clr',
+                   str(stage / 'warehouse_app.py')]
         subprocess.run(command, cwd=str(stage), check=True)
         built = base / 'dist' / 'HY-Warehouse'
         if not built.is_dir() or not any((built / x).is_file() for x in ('HY-Warehouse.exe', 'HY-Warehouse')):

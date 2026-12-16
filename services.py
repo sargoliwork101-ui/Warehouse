@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.98 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.99 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -11,6 +11,9 @@
 
 import time
 import os
+import urllib.error
+import urllib.request
+import webbrowser
 
 # نام‌های قدیمی برای سازگاری کدهای بیرونی؛ پیاده‌سازی در ماژول نرخ دلار است.
 from usd_sources import USD_CACHE, USD_RETRY_SECONDS, SCRAPING_AVAILABLE
@@ -43,3 +46,40 @@ def watchdog_service(server_state, timeout):
             os._exit(0)
             
         time.sleep(5) # وقفه بین هر نوبت بررسی وضعیت
+
+
+# ------------------------------------------------------------------------------
+# [تگ: پنجره برنامه (WebView2)]
+# باز کردن رابط کاربری در پنجره واقعی WebView2 (الگوی پروژه ICT) به‌جای تب
+# مرورگر؛ در صورت نبودن کتابخانه یا Runtime، به مرورگر پیش‌فرض سقوط می‌کند.
+# ------------------------------------------------------------------------------
+def open_ui_window(url, title='H&Y Warehouse'):
+    """باز کردن برنامه در پنجره WebView2؛ خروجی 'webview' یا 'browser'.
+
+    تا بسته شدن پنجره WebView2 صبر می‌کند (مسیر اصلی). اگر کتابخانه webview
+    نصب نباشد یا WebView2 Runtime در دسترس نباشد، مرورگر پیش‌فرض باز می‌شود
+    و خروجی 'browser' برمی‌گردد تا فراخواننده به رفتار قبلی ادامه دهد.
+    """
+    try:
+        import webview
+        webview.create_window(title, url, width=1366, height=900, min_size=(1024, 700))
+        webview.start() # تا بسته شدن پنجره صبر می‌کند
+        return 'webview'
+    except Exception as error:
+        print(f"WebView unavailable ({error}); opening default browser.")
+        webbrowser.open(url)
+        return 'browser'
+
+
+def wait_until_ready(url, timeout=20.0, interval=0.25):
+    """صبر تا پاسخ‌دادن سرور محلی؛ خروجی True یا False."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            urllib.request.urlopen(url, timeout=2)
+            return True
+        except urllib.error.HTTPError:
+            return True # سرور بالا است حتی اگر این مسیر کد خطا برگرداند
+        except Exception:
+            time.sleep(interval)
+    return False

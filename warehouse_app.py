@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.98
+# نسخه: 0.99
 # فایل: warehouse_app.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -13,7 +13,6 @@ import logging
 import os
 import time
 import threading
-import webbrowser
 import sys
 
 # بازیابی رمز، حتی وقتی اتصال بانک و صفحه ورود در دسترس نیست.
@@ -50,7 +49,7 @@ from config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT
 from database import init_db
 from legacy_backup import backup_legacy_databases
 from routes import register_routes
-from services import watchdog_service
+from services import watchdog_service, open_ui_window, wait_until_ready
 
 # ------------------------------------------------------------------------------
 # [تگ: پیکربندی اپلیکیشن Flask]
@@ -96,15 +95,23 @@ def start_app():
     # این سرویس در صورت بسته شدن کلاینت، سرور را متوقف می‌کند.
     threading.Thread(target=watchdog_service, args=(server_state, HEARTBEAT_TIMEOUT), daemon=True).start()
 
-    # ۵. باز کردن خودکار رابط کاربری در مرورگر پیش‌فرض سیستم
-    try:
-        webbrowser.open(SERVER_URL)
-    except Exception as e:
-        print(f"Could not open browser: {e}")
-
-    # ۶. اجرای سرور Flask روی پورت تعیین شده در تنظیمات
+    # ۵. اجرای سرور Flask در ترد پس‌زمینه (تا ترد اصلی برای پنجره برنامه آزاد باشد)
     # استفاده از threaded=True برای مدیریت درخواست‌های همزمان
-    app.run(port=API_PORT, debug=False, use_reloader=False, threaded=True)
+    server_thread = threading.Thread(
+        target=lambda: app.run(port=API_PORT, debug=False, use_reloader=False, threaded=True),
+        daemon=True,
+    )
+    server_thread.start()
+
+    # ۶. صبر تا آماده شدن سرور، سپس باز کردن پنجره WebView2
+    # (در صورت نبودن WebView2 به مرورگر پیش‌فرض سقوط می‌کند)
+    if not wait_until_ready(SERVER_URL):
+        print(f"Server did not become ready at {SERVER_URL}")
+        return
+    mode = open_ui_window(SERVER_URL, title='H&Y Warehouse')
+    if mode == 'browser':
+        # رفتار قبلی: تا بسته شدن کلاینت صبر می‌کنیم؛ واچ‌داگ سرور را می‌بندد
+        server_thread.join()
 
 # ------------------------------------------------------------------------------
 # [تگ: نقطه شروع اجرا]
