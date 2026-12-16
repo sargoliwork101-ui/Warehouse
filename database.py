@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.89 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.90 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -11,6 +11,7 @@
 import mysql.connector
 import json 
 import os
+import re
 from config import DB_CONFIG, DEFAULT_COMPONENT_CONFIG, BASE_DIR
 import db_secrets
 from auth_utils import hash_password
@@ -21,7 +22,14 @@ SERVER_CONFIG_FILE = os.path.join(BASE_DIR, 'server_config.json')
 # ------------------------------------------------------------------------------
 # [تگ: ایجاد اتصال به دیتابیس]
 # این تابع یک اتصال فعال به سرور MySQL برقرار می‌کند.
+# اگر دیتابیس تنظیم‌شده وجود نداشته باشد (نصب تازه)، اول بدون دیتابیس وصل
+# می‌شود، دیتابیس خالی را می‌سازد و بعد دوباره با آن وصل می‌شود.
 # ------------------------------------------------------------------------------
+def _valid_db_identifier(name):
+    """نام دیتابیس/مجموعه نویسه فقط باید شناسه استاندارد MySQL باشد (قانون ۵)."""
+    return bool(re.fullmatch(r'[A-Za-z0-9_$]{1,64}', name or ''))
+
+
 def get_db_connection():
     """ایجاد اتصال به دیتابیس MySQL با فیلتر کردن پارامترهای اضافی"""
     
@@ -34,6 +42,29 @@ def get_db_connection():
     connection_params = {k: v for k, v in config_data.items() if k in valid_keys}
 
     # 4. برقراری اتصال
+    try:
+        return mysql.connector.connect(**connection_params)
+    except mysql.connector.Error as exc:
+        # 1049 = Unknown database؛ فقط در این حالت دیتابیس خالی ساخته می‌شود.
+        if getattr(exc, 'errno', None) != 1049 or not _valid_db_identifier(connection_params.get('database')):
+            raise
+
+    # نصب تازه: اتصال ادمین بدون دیتابیس، ساخت دیتابیس خالی، سپس اتصال اصلی.
+    charset = connection_params.get('charset') or 'utf8mb4'
+    collation = connection_params.get('collation') or 'utf8mb4_unicode_ci'
+    if not _valid_db_identifier(charset) or not _valid_db_identifier(collation):
+        raise mysql.connector.Error(errno=1049, msg='charset/collation نامعتبر است؛ دیتابیس ساخته نشد.')
+    bare_params = {k: v for k, v in connection_params.items() if k != 'database'}
+    admin_conn = mysql.connector.connect(**bare_params)
+    try:
+        cursor = admin_conn.cursor()
+        cursor.execute(
+            f"CREATE DATABASE IF NOT EXISTS `{connection_params['database']}` "
+            f"CHARACTER SET {charset} COLLATE {collation}")
+        cursor.close()
+        print(f"Database '{connection_params['database']}' created (fresh install).")
+    finally:
+        admin_conn.close()
     return mysql.connector.connect(**connection_params)
 
 # ------------------------------------------------------------------------------

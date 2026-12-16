@@ -18,7 +18,7 @@ WHEELS = ROOT / 'vendor' / 'app-wheels'
 VENV = ROOT / '.warehouse-venv'
 PORTABLE_ASSETS = ('index.html', 'static')
 SOURCE_FILES = ('warehouse_app.py', 'offline_setup.py', 'config.py', 'database.py',
-                'auth_session.py', 'auth_utils.py', 'cors_policy.py', 'db_secrets.py', 'purchase_excel.py',
+                'legacy_backup.py', 'auth_session.py', 'auth_utils.py', 'cors_policy.py', 'db_secrets.py', 'purchase_excel.py',
                 'print_settings.py', 'routes_print_settings.py',
                 'routes.py', 'routes_admin.py', 'routes_auth.py', 'routes_backup.py',
                 'routes_common.py', 'routes_entry_receipts.py', 'routes_parts.py',

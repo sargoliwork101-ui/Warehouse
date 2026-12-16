@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.89
+# نسخه: 0.90
 # فایل: warehouse_app.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -48,6 +48,7 @@ from flask import Flask
 # ایمپورت ماژول‌های داخلی پروژه جهت پیکربندی و اجرا
 from config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT, BASE_DIR
 from database import init_db
+from legacy_backup import backup_legacy_databases
 from routes import register_routes
 from services import watchdog_service
 
@@ -81,6 +82,9 @@ def start_app():
     # ۱. ایجاد پوشه‌های مورد نیاز (آپلود و بک‌آپ) در صورت عدم وجود
     for folder in [UPLOAD_FOLDER, BACKUP_FOLDER]:
         os.makedirs(folder, exist_ok=True)
+
+    # بک‌آپ خودکار فایل بانک قدیمی ریشه، قبل از هر اقدام دیگر (گزینه الف)
+    backup_legacy_databases(BASE_DIR, BACKUP_FOLDER)
 
     # ۲. مقداردهی اولیه دیتابیس (ساخت جداول و مهاجرت داده‌ها)
     init_db()
