@@ -19,8 +19,18 @@ REQUIRED_FILES = [
     "index.html",
     "server_config.json",
     "README.md",
-    "WORK_RULES.md",
+    "docs/WORK_RULES.md",
+    "docs/HISTORY.md",
+]
+
+# مستندات پراکنده در ریشه باید در docs/ گروه شده باشند
+DOCS_FILES = [
     "HISTORY.md",
+    "IDEAS.md",
+    "WORK_RULES.md",
+    "Readme Gemini.txt",
+    "کارهای باقی مانده.md",
+    "گزارش-ممیزی-0.89.md",
 ]
 
 REQUIRED_DIRS = ["static", "static/js", "static/libs", "static/fonts"]
@@ -30,6 +40,15 @@ class ProjectStructureTest(unittest.TestCase):
     def test_required_files_exist(self):
         missing = [f for f in REQUIRED_FILES if not os.path.isfile(os.path.join(ROOT, f))]
         self.assertEqual(missing, [], f"فایل‌های ضروری موجود نیستند: {missing}")
+
+    def test_docs_are_grouped_in_docs_folder(self):
+        """مستندات نباید در ریشه پراکنده باشند؛ همه باید در docs/ باشند (۰.۹۳)."""
+        for name in DOCS_FILES:
+            with self.subTest(name=name):
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", name)),
+                                f"docs/{name} موجود نیست")
+                self.assertFalse(os.path.isfile(os.path.join(ROOT, name)),
+                                 f"{name} هنوز در ریشه پراکنده است")
 
     def test_required_dirs_exist(self):
         missing = [d for d in REQUIRED_DIRS if not os.path.isdir(os.path.join(ROOT, d))]

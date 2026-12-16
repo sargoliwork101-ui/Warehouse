@@ -86,7 +86,7 @@ class ResetUsersTest(unittest.TestCase):
             self.assertEqual(reset_users.main(),1);connect.assert_not_called()
 
     def test_rule_requires_short_plain_responses(self):
-        rules=(Path(__file__).resolve().parents[1]/'WORK_RULES.md').read_text(encoding='utf-8')
+        rules=(Path(__file__).resolve().parents[1]/'docs/WORK_RULES.md').read_text(encoding='utf-8')
         self.assertIn('پاسخ‌ها کوتاه و ساده باشند', rules)
 
     def test_launcher_forwards_explicit_reset_argument(self):

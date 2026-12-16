@@ -23,4 +23,4 @@ class UsdDialogThemeTest(unittest.TestCase):
         self.assertRegex(css, r'\.usd-warning-background\s*\{[^}]*border-radius:\s*1rem')
 
     def test_work_rules_explicitly_cover_dialogs(self):
-        self.assertIn('همهٔ پنجره‌ها', self.read('WORK_RULES.md'))
+        self.assertIn('همهٔ پنجره‌ها', self.read('docs/WORK_RULES.md'))
