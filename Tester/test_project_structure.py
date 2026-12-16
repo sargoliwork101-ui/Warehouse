@@ -41,6 +41,17 @@ class ProjectStructureTest(unittest.TestCase):
         missing = [f for f in REQUIRED_FILES if not os.path.isfile(os.path.join(ROOT, f))]
         self.assertEqual(missing, [], f"فایل‌های ضروری موجود نیستند: {missing}")
 
+    def test_txt_lists_live_in_requirements_folder(self):
+        """فایل‌های فهرست متنی (txt) نباید در ریشه پراکنده باشند؛ در requirements/ باشند (۰.۹۵)."""
+        lists = ["requirements-offline.txt", "requirements-build-offline.txt",
+                 "requirements-password-offline.txt", "offline-assets.txt"]
+        for name in lists:
+            with self.subTest(name=name):
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, "requirements", name)),
+                                f"requirements/{name} موجود نیست")
+                self.assertFalse(os.path.isfile(os.path.join(ROOT, name)),
+                                 f"{name} هنوز در ریشه پراکنده است")
+
     def test_bat_scripts_live_in_tools_folder(self):
         """اسکریپت‌های .bat نباید در ریشه پراکنده باشند؛ همه باید در tools/ باشند (۰.۹۴)."""
         bats = ["build_offline.bat", "configure_database.bat",

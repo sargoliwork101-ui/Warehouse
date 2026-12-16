@@ -51,7 +51,7 @@ def python_in_venv():
 
 def runtime_ready():
     try:
-        for line in (ROOT / 'requirements-offline.txt').read_text(encoding='utf-8').splitlines():
+        for line in (ROOT / 'requirements' / 'requirements-offline.txt').read_text(encoding='utf-8').splitlines():
             if not line or line.startswith('#'):
                 continue
             name, version = line.split('==', 1)
@@ -76,7 +76,7 @@ def prepare_venv(build=False):
     py = python_in_venv()
     if not py.is_file():
         raise RuntimeError('Offline environment is incomplete; fix or remove .warehouse-venv and try again')
-    req = ROOT / ('requirements-build-offline.txt' if build else 'requirements-offline.txt')
+    req = ROOT / 'requirements' / ('requirements-build-offline.txt' if build else 'requirements-offline.txt')
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith('PIP_')}
     env['PIP_CONFIG_FILE'] = os.devnull
     subprocess.run([str(py), '-m', 'pip', 'install', '--no-index', '--only-binary=:all:',
@@ -121,7 +121,7 @@ def stage_sources(stage):
 
 def copy_portable_assets(destination):
     """Copy only shipped frontend files, not arbitrary user files in the static tree."""
-    names = (ROOT / 'offline-assets.txt').read_text(encoding='utf-8').splitlines()
+    names = (ROOT / 'requirements' / 'offline-assets.txt').read_text(encoding='utf-8').splitlines()
     if not names or 'index.html' not in names or len(names) != len(set(names)):
         raise RuntimeError('Invalid offline asset manifest')
     for name in names:

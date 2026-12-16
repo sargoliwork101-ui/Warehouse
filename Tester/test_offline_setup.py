@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class OfflineSetupTest(unittest.TestCase):
     def test_launcher_and_build_scripts_exist(self):
-        for name in ('offline_setup.py','tools/run_warehouse.bat','tools/build_offline.bat','requirements-offline.txt'):
+        for name in ('offline_setup.py','tools/run_warehouse.bat','tools/build_offline.bat','requirements/requirements-offline.txt'):
             self.assertTrue((ROOT/name).is_file(),name)
         source=(ROOT/'offline_setup.py').read_text(encoding='utf-8')
         self.assertIn('--no-index',source)
@@ -67,7 +67,7 @@ class OfflineSafetyTest(unittest.TestCase):
             root=Path(tmp)/'root'; root.mkdir(); (root/'static').mkdir()
             (root/'index.html').write_text('html'); (root/'static'/'app.js').write_text('ok')
             (root/'static'/'private.txt').write_text('secret')
-            (root/'offline-assets.txt').write_text('index.html\nstatic/app.js\n')
+            (root/'requirements').mkdir(); (root/'requirements'/'offline-assets.txt').write_text('index.html\nstatic/app.js\n')
             out=Path(tmp)/'out'; out.mkdir()
             with patch.object(self.mod, 'ROOT', root):
                 self.mod.copy_portable_assets(out)
@@ -92,7 +92,7 @@ class OfflineSafetyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); (root/'static').mkdir(); (root/'index.html').write_text('html')
             (root/'static'/'app.js').write_text('ok'); (root/'static'/'private.txt').write_text('secret')
-            (root/'offline-assets.txt').write_text('index.html\nstatic/app.js\n')
+            (root/'requirements').mkdir(); (root/'requirements'/'offline-assets.txt').write_text('index.html\nstatic/app.js\n')
             (root/'config.py').write_text("DB_CONFIG = {'password': 'PRIVATE'}\n")
             (root/'warehouse_app.py').write_text('pass\n')
             def fake_build(command, cwd, check):

@@ -21,7 +21,7 @@ class OfflineArgonTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([sys.executable,'-m','venv',tmp],check=True,capture_output=True,text=True,timeout=60)
             py=Path(tmp)/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
-            result=subprocess.run([str(py),'-m','pip','install','--no-index','--find-links',str(WHEELS),'-r',str(ROOT/'requirements-password-offline.txt')],capture_output=True,text=True,timeout=90)
+            result=subprocess.run([str(py),'-m','pip','install','--no-index','--find-links',str(WHEELS),'-r',str(ROOT/'requirements'/'requirements-password-offline.txt')],capture_output=True,text=True,timeout=90)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             result=subprocess.run([str(py),'-c',"from argon2 import PasswordHasher; p=PasswordHasher(); h=p.hash('test'); assert p.verify(h,'test')"],capture_output=True,text=True,timeout=30)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)

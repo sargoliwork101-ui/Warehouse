@@ -812,3 +812,10 @@
 - `.gitattributes` از `tools/safe_config_update.bat` به `tools/*.bat` گسترش یافت تا همه اسکریپت‌ها با CRLF در ویندوز چک‌اوت شوند.
 - ارجاع‌های به‌روزشده: README (۶ مورد)، راهنمای کاربر `static/js/user-guide.jsx` (۴ مورد)، `test_offline_setup.test_launcher_and_build_scripts_exist`، و `docs/کارهای باقی مانده.md` (۳ مورد). `docs/HISTORY.md` و گزارش ممیزی به‌عنوان سند تاریخی دست نخوردند. اسکریپت‌های تولیدشده در بسته قابل‌حمل (`offline_setup.py` خط ۱۷۱-۱۷۲) کنار EXE می‌مانند و تغییری نکردند.
 - **تست قرمز اول:** `test_bat_scripts_live_in_tools_folder` در `test_project_structure.py` پیش از جابه‌جایی ۵ خطا داشت و بعد از جابه‌جایی سبز شد.
+
+### ۰.۹۵ — انتقال فایل‌های فهرست متنی به پوشه requirements/
+
+- چهار فایل `requirements-offline.txt`، `requirements-build-offline.txt`، `requirements-password-offline.txt` و `offline-assets.txt` از ریشه به پوشه جدید `requirements/` رفتند تا ریشه فقط `README.md`، `server_config.example.json` (الگویی که کاربر از ریشه کپی می‌کند)، کد و پوشه‌ها را نگه دارد.
+- **مسیرهای خواننده اصلاح شد:** `offline_setup.py` (سه جا: `runtime_ready`، انتخاب فایل requirements در prepare_venv، و `copy_portable_assets`)، `Tester/test_offline_setup.py` (چک وجود فایل + دو فیکسچر)، `Tester/test_argon2_offline.py`، و اشاره README به `requirements/offline-assets.txt`. include تو در توی `-r requirements-offline.txt` داخل `requirements-build-offline.txt` چون هر دو در یک پوشه‌اند بدون تغییر کار می‌کند (pip نسبت به فایل مادر حل می‌کند) و با نصب خشک تأیید شد.
+- `server_config.example.json` طبق درخواست کاربر (فایل‌های تکست) جابه‌جا نشد؛ الگویی است که در README از ریشه کپی می‌شود.
+- **تست قرمز اول:** `test_txt_lists_live_in_requirements_folder` در `test_project_structure.py` پیش از جابه‌جایی ۵ خطا داشت و بعد سبز شد. `runtime_ready()` و `verify_wheels()` با مسیر جدید اجرا و تأیید شدند.
