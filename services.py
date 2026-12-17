@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.105 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.106 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -53,6 +53,35 @@ def watchdog_service(server_state, timeout):
 # باز کردن رابط کاربری در پنجره واقعی WebView2 (الگوی پروژه ICT) به‌جای تب
 # مرورگر؛ در صورت نبودن کتابخانه یا Runtime، به مرورگر پیش‌فرض سقوط می‌کند.
 # ------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# [تگ: آیکون پنجره WebView]
+# آیکون پنجره (تسک‌بار/عنوان) باید لوگوی برنامه باشد، نه آیکون پایتون. در نسخه
+# فشرده آیکون EXE کافی است ولی در اجرای از منبع ویندوز آیکون python.exe می‌ماند؛
+# پس بعد از نمایش پنجره، صریحاً از فایل warehouse.ico تنظیم می‌کنیم. همه چیز در
+# try/except است تا اگر pythonnet یا فایل ico در دسترس نبود، پنجره مثل قبل باز شود.
+# ------------------------------------------------------------------------------
+def _window_ico_path():
+    """مسیر ico در هر دو حالت اجرا: منبع (کنار services.py) و نسخه فشرده (_internal)."""
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'installer_config', 'warehouse.ico')
+
+
+def _apply_window_icon(window):
+    """اعمال لوگو روی پنجره WebView پس از نمایش (ویندوز فقط)."""
+    try:
+        if os.name != 'nt':
+            return
+        ico_path = _window_ico_path()
+        if not os.path.isfile(ico_path):
+            return
+        native = getattr(window, 'native', None)
+        if native is None:
+            return
+        from System.Drawing import Icon as WindowsIcon  # pythonnet (ویندوز)
+        native.Icon = WindowsIcon(ico_path)
+    except Exception as error:
+        print(f"[INFO] window icon not applied: {error}")
+
+
 def open_ui_window(url, title='H&Y Warehouse'):
     """باز کردن برنامه در پنجره WebView2؛ خروجی 'webview' یا 'browser'.
 
@@ -62,7 +91,13 @@ def open_ui_window(url, title='H&Y Warehouse'):
     """
     try:
         import webview
-        webview.create_window(title, url, width=1366, height=900, min_size=(1024, 700))
+        window = webview.create_window(title, url, width=1366, height=900, min_size=(1024, 700))
+        try:
+            # آیکون لوگو بعد از نمایش پنجره اعمال شود (در mockهای تست window=None است)
+            if window is not None and hasattr(window, 'events'):
+                window.events.shown += lambda *args, **kwargs: _apply_window_icon(window)
+        except Exception:
+            pass
         webview.start() # تا بسته شدن پنجره صبر می‌کند
         return 'webview'
     except Exception as error:

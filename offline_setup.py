@@ -172,6 +172,7 @@ def build_portable():
         command = [str(py), '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
                    '--name', 'HY-Warehouse',
                    '--icon', str(ROOT / 'installer_config' / 'warehouse.ico'),
+                   '--add-data', str(ROOT / 'installer_config' / 'warehouse.ico') + os.pathsep + 'installer_config',
                    '--distpath', str(base / 'dist'),
                    '--workpath', str(base / 'work'), '--specpath', str(base / 'spec'),
                    '--collect-all', 'argon2', '--collect-all', '_argon2_cffi_bindings',
