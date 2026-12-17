@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.106
+// نسخه: 0.107
 // فایل: UI Components.js
 // تهیه کننده: ------
 //
@@ -195,31 +195,23 @@ const NexusSelect = memo(({ label, options, value, onChange, className="", disab
  </div>
 ));
 
-// راهنمای مشترک نقطه سفارش؛ پورتال مانع بریده شدن در نواحی قابل اسکرول می‌شود.
-const MinimumStockGuide = () => {
- const [open, setOpen] = React.useState(false);
- React.useEffect(() => {
-   if (!open) return;
-   const onKey = event => { if (event.key === 'Escape') setOpen(false); };
-   document.addEventListener('keydown', onKey);
-   return () => document.removeEventListener('keydown', onKey);
- }, [open]);
- return <>
-   <button type="button" aria-label="راهنمای حداقل موجودی" title="راهنمای حداقل موجودی" onClick={event => {event.preventDefault();event.stopPropagation();setOpen(true);}} className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/20 text-xs font-bold">؟</button>
-   {open && ReactDOM.createPortal(<ModalOverlay><div role="dialog" aria-modal="true" aria-label="راهنمای حداقل موجودی" className="glass-panel border border-white/10 p-6 rounded-2xl max-w-md w-full max-h-[85vh] overflow-y-auto shadow-2xl text-right" dir="rtl">
-     <h3 className="text-lg font-bold text-white mb-4">راهنمای حداقل موجودی و نقطه سفارش</h3>
-     <p className="text-sm text-gray-200 leading-7">اگر حداقل موجودی صفر باشد، هشدار کسری برای آن قطعه خاموش است و حتی با موجودی صفر در فهرست و چاپ کسری نمی‌آید.</p>
-     <p className="text-sm text-gray-200 leading-7 mt-2">برای حداقل بزرگ‌تر از صفر، وقتی موجودی کمتر یا مساوی حداقل شود، قطعه در فهرست کسری قرار می‌گیرد.</p>
-     <p className="text-sm text-gray-200 leading-7 mt-2">خاموش کردن هشدار، اجازه برداشت یا مصرف بیشتر از موجودی واقعی را نمی‌دهد.</p>
-     <div className="flex gap-3 mt-5"><button type="button" onClick={()=>{setOpen(false);window.dispatchEvent(new CustomEvent('open-user-guide',{detail:'minimum'}));}} className="bg-blue-700 hover:bg-blue-600 text-white rounded-xl px-4 py-2">راهنمای کامل</button><button type="button" onClick={()=>setOpen(false)} className="bg-slate-700 hover:bg-slate-600 text-white rounded-xl px-4 py-2">بستن</button></div>
-   </div></ModalOverlay>, document.body)}
- </>;
+// راهنمای کوچک کنار متن («؟»): کلیک = باز شدن پاپ‌آپ راهنما روی همان بخش.
+// اندازه عمداً هم‌اندازهٔ متن است تا کنار لیبل‌ها جا شود.
+const GuideHelp = ({ section, label }) => {
+ if (!section) return null;
+ return <button type="button" aria-label={label ? `راهنمای ${label}` : 'راهنمای بخش'} title="مشاهده در راهنمای برنامه"
+   onClick={event => { event.preventDefault(); event.stopPropagation(); window.dispatchEvent(new CustomEvent('open-user-guide', { detail: section })); }}
+   className="inline-flex items-center justify-center h-4 min-w-[1rem] px-1 mx-1 rounded-full border border-cyan-400/40 text-cyan-300 hover:bg-cyan-500/20 text-[10px] leading-none font-bold align-middle shrink-0">؟</button>;
 };
+
+// سازگاری با کدهای قبلی: همان «؟» کنار حداقل موجودی، مستقیم به بخش minimum.
+const MinimumStockGuide = () => <GuideHelp section="minimum" label="حداقل موجودی" />;
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: صادرات جهانی]
 // اتصال کامپوننت‌ها به شیء window جهت دسترسی در سایر فایل‌ها (بدون نیاز به ماژول لودر).
 // ----------------------------------------------------------------------------------------------------
+window.GuideHelp = GuideHelp;
 window.MinimumStockGuide = MinimumStockGuide;
 window.ModalOverlay = ModalOverlay;
 window.ConfirmDialog = ConfirmDialog;

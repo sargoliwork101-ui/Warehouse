@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.106
+// نسخه: 0.107
 // فایل: admin_server.js
 // تهیه کننده: ------
 //
@@ -163,7 +163,7 @@ const ServerSettingsPage = ({ serverStatus }) => {
             <header className="mb-8 pb-6 border-b border-white/5">
                 <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
                     <i data-lucide="server" className="w-8 h-8 text-blue-400"></i>
-                    {settingsTab === 'server' ? 'تنظیمات هسته سیستم' : 'ظاهر برنامه'}
+                    {settingsTab === 'server' ? 'تنظیمات هسته سیستم' : 'ظاهر برنامه'}<window.GuideHelp section="settings" label="تنظیمات" />
                 </h2>
                 <p className="text-gray-400 text-sm mt-1 font-medium">{settingsTab === 'server' ? 'پیکربندی پارامترهای اتصال به سرور MySQL' : 'انتخاب تم و ظاهر کلی برنامه'}</p>
             </header>

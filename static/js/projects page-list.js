@@ -59,7 +59,7 @@ window.renderProjectsList = (logic) => {
                     <div>
                         <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
                             <i data-lucide="briefcase" className="w-8 h-8 text-nexus-primary"></i>
-                            پروژه ها و لیست BOM
+                            پروژه ها و لیست BOM<window.GuideHelp section="projects" label="پروژه‌ها" />
                         </h2>
                         <p className="text-gray-400 text-sm mt-1">
                             مدیریت تولید و آنالیز هزینه در سیستم H&Y — نرخ دلار:{' '}

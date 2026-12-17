@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.106
+// نسخه: 0.107
 // فایل: Withdraw Page.js
 // تهیه کننده: ------
 //
@@ -295,6 +295,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                     <h2 className="text-2xl font-bold text-white flex items-center gap-2">
                         <i data-lucide="shopping-cart" className="w-6 h-6 text-nexus-primary"></i>
                         میز کار و برداشت قطعه
+                        <window.GuideHelp section="withdraw" label="برداشت قطعه" />
                     </h2>
                     <div className="text-xs text-gray-400 font-mono bg-white/5 px-3 py-1 rounded-full">
                         {partsList.length} قطعه در انبار

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.106
+// نسخه: 0.107
 // فایل: inventory.jsx
 // تهیه کننده: ------
 //
@@ -91,7 +91,7 @@ const InventoryPage = () => {
                 <header className="mb-8">
                     <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
                         <i data-lucide="bar-chart-2" className="w-8 h-8 text-nexus-primary"></i>
-                        داشبورد تحلیل سرمایه
+                        داشبورد تحلیل سرمایه<window.GuideHelp section="inventory" label="موجودی و آمار" />
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
                         نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}
@@ -119,7 +119,7 @@ const InventoryPage = () => {
                 <div>
                     <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
                         <i data-lucide="bar-chart-2" className="w-8 h-8 text-nexus-primary"></i>
-                        داشبورد تحلیل سرمایه
+                        داشبورد تحلیل سرمایه<window.GuideHelp section="inventory" label="موجودی و آمار" />
                     </h2>
                     <p className="text-gray-400 text-xs mt-1 font-medium">
                         نرخ دلار ({usdDate ? toShamsi(usdDate) : 'نامشخص'}):{' '}

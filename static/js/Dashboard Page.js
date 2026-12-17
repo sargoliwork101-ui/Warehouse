@@ -73,7 +73,7 @@ const DashboardPage = ({ setView, user, hasPerm }) => {
         <div className="flex-1 p-8">
             {/* هدر داخلی داشبورد */}
             <header className="mb-8 border-b border-white/5 pb-4">
-                <h2 className="text-2xl font-bold text-white tracking-tight">داشبورد سیستم</h2>
+                <h2 className="text-2xl font-bold text-white tracking-tight">داشبورد سیستم<window.GuideHelp section="start" label="داشبورد" /></h2>
                 <div className="flex gap-4 mt-2 text-xs">
                     <span className="text-gray-400">
                         کاربر فعال: <span className="text-nexus-accent font-bold">{user ? (user.full_name || user.username) : 'ناشناس'}</span>

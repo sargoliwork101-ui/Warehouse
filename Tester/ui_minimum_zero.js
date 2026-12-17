@@ -14,11 +14,12 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   await page.waitForSelector('.entry-list-scroll button[title="ویرایش"]');
   async function guide(selector){
    const button=await page.$(selector);assert(button,'missing guide button: '+selector);await button.click();
-   await page.waitForSelector('[role="dialog"][aria-label="راهنمای حداقل موجودی"]');
-   const text=await page.$eval('[role="dialog"][aria-label="راهنمای حداقل موجودی"]', el=>el.textContent);
+   // کلیک «؟» مستقیم پاپ‌آپ راهنما را روی بخش minimum باز می‌کند (بدون دیالوگ واسط)
+   await page.waitForSelector('[data-testid="user-guide"]');
+   const text=await page.$eval('[data-testid="guide-minimum"]', el=>el.textContent);
    assert(text.includes('صفر') && text.includes('برداشت') && text.includes('کسری'),'guide explanation incomplete');
-   const close=await page.evaluateHandle(()=>[...document.querySelectorAll('[role="dialog"][aria-label="راهنمای حداقل موجودی"] button')].find(b=>b.textContent.trim()==='بستن'));
-   await close.asElement().click();
+   await page.evaluate(()=>document.querySelector('button[aria-label="بستن راهنما"]').click());
+   await page.waitForFunction(()=>!document.querySelector('[data-testid="user-guide"]'));
   }
   await guide('.entry-form-scroll button[aria-label="راهنمای حداقل موجودی"]');
   await page.evaluate(()=>{const row=[...document.querySelectorAll('.entry-list-scroll .grid.grid-cols-12')].find(r=>r.textContent.includes('RES000000001'));row.querySelector('button[title="ویرایش"]').click()});

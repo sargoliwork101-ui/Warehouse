@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.106
+// نسخه: 0.107
 // فایل: Main Application.js
 // تهیه کننده: ------
 //
@@ -201,6 +201,8 @@ const App = () => {
             <nav className="flex-1 p-6 space-y-1 overflow-y-auto custom-scroll">
               <div className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-4 mb-4 flex justify-between"><span>Workspace</span><span className="text-blue-400">{user.username}</span></div>
               
+              <div className="text-[11px] font-black text-gray-500 px-4 mb-3">کار روزمره</div>
+
               <button onClick={() => setActiveTab('dashboard')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'dashboard' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>
                 <i data-lucide="layout-grid" className="w-5 h-5"></i> <span className="font-bold">داشبورد</span>
               </button>
@@ -210,8 +212,10 @@ const App = () => {
               {hasPerm('withdraw') && <button onClick={() => setActiveTab('withdraw')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'withdraw' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="arrow-down-circle" className="w-5 h-5"></i> <span className="font-bold">برداشت قطعه</span></button>}
               {hasPerm('inventory') && <button onClick={() => setActiveTab('inventory')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'inventory' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="bar-chart-2" className="w-5 h-5"></i> <span className="font-bold">موجودی و آمار</span></button>}
               
+              
               <div className="h-px bg-white/5 my-6 mx-4"></div>
 
+              <div className="text-[11px] font-black text-gray-500 px-4 mb-3">پروژه‌ها</div>
               {hasPerm('projects') && (
                 <button onClick={() => setActiveTab('projects')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'projects' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>
                   <i data-lucide="briefcase" className="w-5 h-5"></i> <span className="font-bold">مدیریت پروژه‌ها</span>
@@ -219,19 +223,20 @@ const App = () => {
               )}
 
               <div className="h-px bg-white/5 my-6 mx-4"></div>
-              
-              <div className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-4 mb-4">Management</div>
-              {hasPerm('users') && <button onClick={() => setActiveTab('users')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'users' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="users" className="w-5 h-5"></i> <span className="font-bold">کاربران</span></button>}
-              {hasPerm('management') && <button onClick={() => setActiveTab('management')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'management' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="list-checks" className="w-5 h-5"></i> <span className="font-bold">مدیریت لیست‌ها</span></button>}
-              {hasPerm('backup') && <button onClick={() => setActiveTab('backup')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'backup' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="database-backup" className="w-5 h-5"></i> <span className="font-bold">پشتیبان‌گیری</span></button>}
-              {hasPerm('server') && <button onClick={() => setActiveTab('server')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'server' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="server" className="w-5 h-5"></i> <span className="font-bold">تنظیمات</span></button>}
-              
+
+              <div className="text-[11px] font-black text-gray-500 px-4 mb-3">اطلاعات و گزارش‌ها</div>
+                            {hasPerm('contacts') && <button onClick={() => setActiveTab('contacts')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'contacts' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="contact-2" className="w-5 h-5"></i> <span className="font-bold">تامین‌کنندگان</span></button>}
+                            {hasPerm('log') && <button onClick={() => setActiveTab('log')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'log' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="history" className="w-5 h-5"></i> <span className="font-bold">تاریخچه</span></button>}
+
               <div className="h-px bg-white/5 my-6 mx-4"></div>
 
-              <div className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-4 mb-4">Reports</div>
-              {hasPerm('contacts') && <button onClick={() => setActiveTab('contacts')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'contacts' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="contact-2" className="w-5 h-5"></i> <span className="font-bold">تامین‌کنندگان</span></button>}
-              {hasPerm('log') && <button onClick={() => setActiveTab('log')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'log' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="history" className="w-5 h-5"></i> <span className="font-bold">تاریخچه</span></button>}
-            </nav>
+              <div className="text-[11px] font-black text-gray-500 px-4 mb-3">مدیریت سیستم</div>
+                            {hasPerm('users') && <button onClick={() => setActiveTab('users')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'users' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="users" className="w-5 h-5"></i> <span className="font-bold">کاربران</span></button>}
+                            {hasPerm('management') && <button onClick={() => setActiveTab('management')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'management' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="list-checks" className="w-5 h-5"></i> <span className="font-bold">مدیریت لیست‌ها</span></button>}
+                            {hasPerm('backup') && <button onClick={() => setActiveTab('backup')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'backup' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="database-backup" className="w-5 h-5"></i> <span className="font-bold">پشتیبان‌گیری</span></button>}
+                            {hasPerm('server') && <button onClick={() => setActiveTab('server')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'server' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="server" className="w-5 h-5"></i> <span className="font-bold">تنظیمات</span></button>}
+            
+          </nav>
 
             <div className="p-6 border-t border-white/5 bg-black/40">
               <p className="text-[10px] text-gray-400 text-center font-bold tracking-widest uppercase">H&Y Warehouse v1.0</p>

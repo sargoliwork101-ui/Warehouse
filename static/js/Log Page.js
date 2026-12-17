@@ -202,7 +202,7 @@ const LogPage = () => {
 
             {/* هدر و فیلترها */}
             <header className="mb-6 flex flex-col gap-4">
-                <div className="flex justify-between items-center"><h2 className="text-2xl font-bold text-white flex items-center gap-3"><i data-lucide="history" className="w-6 h-6 text-nexus-primary"></i>تاریخچه تراکنش‌های انبار</h2><span className="text-xs text-gray-400 bg-white/5 px-3 py-1 rounded-full whitespace-nowrap">{filteredLogs.length} تراکنش</span></div>
+                <div className="flex justify-between items-center"><h2 className="text-2xl font-bold text-white flex items-center gap-3"><i data-lucide="history" className="w-6 h-6 text-nexus-primary"></i>تاریخچه تراکنش‌های انبار<window.GuideHelp section="log" label="تاریخچه" /></h2><span className="text-xs text-gray-400 bg-white/5 px-3 py-1 rounded-full whitespace-nowrap">{filteredLogs.length} تراکنش</span></div>
                 <div className="bg-white/5 p-3 rounded-xl border border-white/5 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
                     <div className="md:col-span-3"><input className="nexus-input w-full px-3 py-2 text-sm bg-black/20 border-white/10 focus:bg-black/40" placeholder="جستجو (کد، نام، دلیل)..." value={filters.general} onChange={e => setFilters({...filters, general: e.target.value})} /></div>
                     <div className="md:col-span-2"><input className="nexus-input w-full px-3 py-2 text-sm bg-black/20 border-white/10 focus:bg-black/40" placeholder="نام کاربر" value={filters.user} onChange={e => setFilters({...filters, user: e.target.value})} /></div>
