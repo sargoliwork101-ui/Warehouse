@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.103
+// نسخه: 0.104
 // فایل: Main Application.js
 // تهیه کننده: ------
 //
@@ -36,12 +36,6 @@ const App = () => {
   const [notifyState, setNotifyState] = useState({ isOpen: false, title: '', message: '', type: 'success' });
   const [dialogConfig, setDialogConfig] = useState({ isOpen: false, title: "", message: "", type: "danger", resolve: null });
   const [activeTab, setActiveTab] = useState('dashboard'); // تب فعال فعلی (صفحه‌ای که کاربر می‌بیند)
-  const [guideSection, setGuideSection] = useState(null);
-  useEffect(() => {
-    const openGuide = event => { setGuideSection(event.detail || null); setActiveTab('guide'); };
-    window.addEventListener('open-user-guide', openGuide);
-    return () => window.removeEventListener('open-user-guide', openGuide);
-  }, []);
   const [serverStatus, setServerStatus] = useState(false); // وضعیت اتصال به سرور (آنلاین/آفلاین)
   const [user, setUser] = useState(null); // اطلاعات کاربر لاگین شده
   const [globalConfig, setGlobalConfig] = useState(null); // تنظیمات دریافتی از سرور
@@ -179,6 +173,8 @@ const App = () => {
         <NexusToast isOpen={notifyState.isOpen} onClose={closeNotify} title={notifyState.title} message={notifyState.message} type={notifyState.type} />
         <ConfirmDialog isOpen={dialogConfig.isOpen} title={dialogConfig.title} message={dialogConfig.message} type={dialogConfig.type} onConfirm={() => closeDialog(true)} onCancel={() => closeDialog(false)} />
         <ExitDialog isOpen={showExitConfirm} onClose={() => setShowExitConfirm(false)} onConfirm={performExit} onBackupAndExit={performBackupAndExit} title="خروج از سیستم" message="آیا می‌خواهید قبل از خروج، نسخه پشتیبان تهیه شود؟" loading={exitLoading} />
+        {/* پاپ‌آپ راهنمای برنامه (آیکون هدر + کلید F1 + رویداد open-user-guide) */}
+        <UserGuideModal />
         
         <div className="flex min-h-screen text-gray-300 font-sans relative z-10">
           
@@ -209,7 +205,6 @@ const App = () => {
                 <i data-lucide="layout-grid" className="w-5 h-5"></i> <span className="font-bold">داشبورد</span>
               </button>
               
-              <button onClick={() => {setGuideSection(null); setActiveTab('guide');}} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'guide' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="book-open" className="w-5 h-5"></i> <span className="font-bold">راهنمای برنامه</span></button>
               {/* نمایش منوها بر اساس سطح دسترسی کاربر */}
               {hasPerm('entry') && <button onClick={() => setActiveTab('entry')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'entry' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="package-plus" className="w-5 h-5"></i> <span className="font-bold">ورود قطعه</span></button>}
               {hasPerm('withdraw') && <button onClick={() => setActiveTab('withdraw')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'withdraw' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="arrow-down-circle" className="w-5 h-5"></i> <span className="font-bold">برداشت قطعه</span></button>}
@@ -260,6 +255,13 @@ const App = () => {
                         <span className="text-2xl font-black text-blue-400 tracking-tighter" dir="ltr">{new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(currentTime)}</span>
                     </div>
                     
+                    {/* آیکون ریز راهنما در هدر (با کلید F1 هم باز می‌شود) */}
+                    <button type="button" aria-label="راهنمای برنامه" title="راهنمای برنامه (F1)"
+                        onClick={() => window.dispatchEvent(new CustomEvent('open-user-guide'))}
+                        className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:bg-blue-500/20 hover:border-blue-500/40 flex items-center justify-center transition-all shrink-0">
+                        <i data-lucide="book-open" className="w-5 h-5"></i>
+                    </button>
+
                     {/* منوی پروفایل کاربر */}
                     <div className="relative" ref={userMenuRef}>
                         <button 
@@ -304,7 +306,6 @@ const App = () => {
             <div className="flex-1 p-10 overflow-y-auto custom-scroll relative">
               <ErrorBoundary>
                 {activeTab === 'dashboard' && <DashboardPage setView={setActiveTab} user={user} hasPerm={hasPerm} />}
-                {activeTab === 'guide' && <UserGuidePage initialSection={guideSection} />}
                 {activeTab === 'entry' && hasPerm('entry') && <EntryPage setView={setActiveTab} serverStatus={serverStatus} user={user} globalConfig={globalConfig} />}
                 {activeTab === 'withdraw' && hasPerm('withdraw') && <WithdrawPage user={user} serverStatus={serverStatus} />}
                 {activeTab === 'inventory' && hasPerm('inventory') && <InventoryPage />} 

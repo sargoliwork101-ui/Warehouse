@@ -1,4 +1,4 @@
-"""راهنمای عمومی و اتصال راهنمای حداقل در مرورگر."""
+"""راهنمای پاپ‌آپی (۰.۱۰۴): آیکون هدر، کلید F1، حذف تب/دکمه سایدبار، بخش‌بندی ۴گانه."""
 import os
 import subprocess
 import unittest
@@ -8,16 +8,40 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class UserGuideTest(unittest.TestCase):
-    def test_guide_is_loaded_locally_and_connected(self):
-        index = (ROOT / 'index.html').read_text(encoding='utf-8')
-        main = (ROOT / 'static/js/Main Application.js').read_text(encoding='utf-8')
-        guide = ROOT / 'static/js/user-guide.jsx'
-        self.assertTrue(guide.exists(), 'صفحه راهنمای عمومی وجود ندارد')
-        self.assertIn('/static/js/user-guide.jsx', index)
-        self.assertIn("activeTab === 'guide'", main)
-        text = guide.read_text(encoding='utf-8')
+    def setUp(self):
+        self.index = (ROOT / 'index.html').read_text(encoding='utf-8')
+        self.main = (ROOT / 'static/js/Main Application.js').read_text(encoding='utf-8')
+        self.guide = (ROOT / 'static/js/user-guide.jsx').read_text(encoding='utf-8')
+
+    def test_guide_is_loaded_locally(self):
+        self.assertTrue((ROOT / 'static/js/user-guide.jsx').exists(), 'فایل راهنما وجود ندارد')
+        self.assertIn('/static/js/user-guide.jsx', self.index)
+
+    def test_guide_content_words_are_kept(self):
         for word in ('ورود قطعه', 'برداشت', 'موجودی', 'پروژه', 'تاریخچه', 'پشتیبان', 'صفر'):
-            self.assertIn(word, text)
+            self.assertIn(word, self.guide)
+
+    def test_guide_is_modal_not_tab(self):
+        """راهنمای دیگر تب بدنه نیست؛ پاپ‌آپ است و از سایدبار حذف شده."""
+        self.assertIn('UserGuideModal', self.main)
+        self.assertNotIn("setActiveTab('guide')", self.main, 'دکمه تب راهنما باید از سایدبار حذف شود')
+        self.assertNotIn('UserGuidePage', self.main)
+        self.assertIn('role="dialog"', self.guide)
+        self.assertIn('data-testid="user-guide"', self.guide)
+
+    def test_header_icon_and_f1_exist(self):
+        """آیکون کوچک هدر + کلید F1 هر دو پاپ‌آپ را باز می‌کنند."""
+        self.assertIn('aria-label="راهنمای برنامه"', self.main, 'آیکون هدر راهنما نیست')
+        self.assertIn("key === 'F1'", self.guide, 'کلید F1 تعریف نشده')
+        self.assertIn('preventDefault', self.guide)
+
+    def test_guide_is_sectioned_into_four_categories(self):
+        """بخش‌بندی مدرن: ۴ دستهٔ ثابت."""
+        for category in ('شروع و کلیات', 'انبار و قطعات', 'پروژه‌ها و چاپ', 'مدیریت سیستم'):
+            self.assertIn(category, self.guide, f'دسته {category} در راهنما نیست')
+        for section_id in ('start', 'entry', 'minimum', 'withdraw', 'inventory', 'projects',
+                           'log', 'contacts', 'users', 'settings', 'print', 'backup'):
+            self.assertIn(f"id:'{section_id}'", self.guide)
 
     def test_guide_navigation_search_and_minimum_link_in_browser(self):
         if os.environ.get('RUN_PRINT_BROWSER_TEST') != '1':
@@ -30,3 +54,7 @@ class UserGuideTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         finally:
             server.stop()
+
+
+if __name__ == '__main__':
+    unittest.main()
