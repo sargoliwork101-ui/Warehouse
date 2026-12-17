@@ -16,8 +16,8 @@ const {JSDOM,VirtualConsole}=require('jsdom');
  function change(el,value){const setter=Object.getOwnPropertyDescriptor(el.tagName==='TEXTAREA'?w.HTMLTextAreaElement.prototype:w.HTMLInputElement.prototype,'value').set;setter.call(el,value);el.dispatchEvent(new w.Event('input',{bubbles:true}));}
  let inputs=w.document.querySelectorAll('input');change(inputs[0],'admin');change(inputs[1],'admin');
  [...w.document.querySelectorAll('button')].find(b=>b.textContent.includes('ورود')).click();
- await wait(()=>[...w.document.querySelectorAll('button')].some(b=>b.textContent.trim()==='تنظیمات سرور'));
- [...w.document.querySelectorAll('button')].find(b=>b.textContent.trim()==='تنظیمات سرور').click();
+ await wait(()=>[...w.document.querySelectorAll('button')].some(b=>b.textContent.trim()==='تنظیمات'));
+ [...w.document.querySelectorAll('button')].find(b=>b.textContent.trim()==='تنظیمات').click();
  await wait(()=>w.document.querySelector('#allowed-origins')&&!w.document.querySelector('#allowed-origins').disabled);
  change(w.document.querySelector('#allowed-origins'),'https://trusted.example');
  [...w.document.querySelectorAll('button')].find(b=>b.textContent.trim()==='ذخیره آدرس‌های مجاز').click();

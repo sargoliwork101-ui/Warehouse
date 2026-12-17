@@ -13,8 +13,8 @@ const puppeteer = require('puppeteer-core'), chromium = require('@sparticuz/chro
     const inputs = await page.$$('input');
     await inputs[0].type('admin'); await inputs[1].type('admin');
     await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('ورود')).click());
-    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'تنظیمات سرور'), {timeout:30000});
-    await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'تنظیمات سرور').click());
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'تنظیمات'), {timeout:30000});
+    await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'تنظیمات').click());
     await page.waitForFunction(() => [...document.querySelectorAll('input')].some(i => i.placeholder.includes('محیط سرور')), {timeout:30000});
     const field = await page.$eval('input[placeholder*="محیط سرور"]', el => ({value:el.value, disabled:el.disabled}));
     assert.strictEqual(field.value, ''); assert.strictEqual(field.disabled, true);

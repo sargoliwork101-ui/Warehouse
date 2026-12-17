@@ -8,8 +8,8 @@ const puppeteer = require('puppeteer-core'), chromium = require('@sparticuz/chro
   await page.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
   await page.waitForSelector('input');const inputs=await page.$$('input');await inputs[0].type('admin');await inputs[1].type('admin');
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes('ورود')).click());
-  await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='تنظیمات سرور'),{timeout:30000});
-  await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='تنظیمات سرور').click());
+  await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='تنظیمات'),{timeout:30000});
+  await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='تنظیمات').click());
   await page.waitForSelector('#allowed-origins:not([disabled])');await page.type('#allowed-origins','https://trusted.example');
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='ذخیره آدرس‌های مجاز').click());
   await page.waitForFunction(()=>document.body.textContent.includes('فقط آدرس سایت مورد اعتماد'));

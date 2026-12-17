@@ -170,7 +170,9 @@ def build_portable():
         stage = base / 'source'
         stage_sources(stage)
         command = [str(py), '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
-                   '--name', 'HY-Warehouse', '--distpath', str(base / 'dist'),
+                   '--name', 'HY-Warehouse',
+                   '--icon', str(ROOT / 'installer_config' / 'warehouse.ico'),
+                   '--distpath', str(base / 'dist'),
                    '--workpath', str(base / 'work'), '--specpath', str(base / 'spec'),
                    '--collect-all', 'argon2', '--collect-all', '_argon2_cffi_bindings',
                    '--collect-submodules', 'mysql.connector',

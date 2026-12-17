@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.104
+// نسخه: 0.105
 // فایل: admin_server.js
 // تهیه کننده: ------
 //
@@ -41,6 +41,7 @@ const ServerSettingsPage = ({ serverStatus }) => {
     const [originsLoading, setOriginsLoading] = useState(false);
     const [originsReady, setOriginsReady] = useState(false);
     const [protectionEnabled, setProtectionEnabled] = useState(true);
+    const [settingsTab, setSettingsTab] = useState('server'); // تب فعال صفحه تنظیمات: server | appearance
 
     // ----------------------------------------------------------------------------------------------------
     // [تگ: تم ظاهری]
@@ -48,6 +49,10 @@ const ServerSettingsPage = ({ serverStatus }) => {
     // یا حساب کاربری وابسته نیست (کلید hy-theme — جزئیات در theme-boot.js).
     // ----------------------------------------------------------------------------------------------------
     const [theme, setThemeState] = useState(() => (window.HYTheme ? window.HYTheme.get() : 'default'));
+    useEffect(() => {
+        const timer = setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 50);
+        return () => clearTimeout(timer);
+    }, [settingsTab]);
     const themeList = (window.HYTheme && window.HYTheme.list()) || [];
     const applyTheme = (id) => {
         if (!window.HYTheme || !window.HYTheme.set(id)) return;
@@ -158,11 +163,20 @@ const ServerSettingsPage = ({ serverStatus }) => {
             <header className="mb-8 pb-6 border-b border-white/5">
                 <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
                     <i data-lucide="server" className="w-8 h-8 text-blue-400"></i>
-                    تنظیمات هسته سیستم
+                    {settingsTab === 'server' ? 'تنظیمات هسته سیستم' : 'ظاهر برنامه'}
                 </h2>
-                <p className="text-gray-400 text-sm mt-1 font-medium">پیکربندی پارامترهای اتصال به سرور MySQL</p>
+                <p className="text-gray-400 text-sm mt-1 font-medium">{settingsTab === 'server' ? 'پیکربندی پارامترهای اتصال به سرور MySQL' : 'انتخاب تم و ظاهر کلی برنامه'}</p>
             </header>
 
+            {/* نوار تب‌های تنظیمات: تنظیمات سرور | ظاهر برنامه */}
+            <div className="flex gap-2 mb-6" role="tablist" aria-label="بخش‌های تنظیمات">
+                <button type="button" role="tab" aria-selected={settingsTab === 'server'} onClick={() => setSettingsTab('server')}
+                    className={`px-5 py-2.5 rounded-xl text-sm font-black transition-all ${settingsTab === 'server' ? 'bg-blue-600 text-white shadow-lg' : 'bg-white/5 text-gray-400 hover:text-white'}`}>تنظیمات سرور</button>
+                <button type="button" role="tab" aria-selected={settingsTab === 'appearance'} onClick={() => setSettingsTab('appearance')}
+                    className={`px-5 py-2.5 rounded-xl text-sm font-black transition-all ${settingsTab === 'appearance' ? 'bg-blue-600 text-white shadow-lg' : 'bg-white/5 text-gray-400 hover:text-white'}`}>ظاهر برنامه</button>
+            </div>
+
+            {settingsTab === 'server' && (
             <div className="max-w-2xl mx-auto glass-panel p-8 rounded-[2.5rem] border border-white/10 shadow-2xl relative bg-[#0f172a]/90 overflow-hidden">
                 {/* دکوراسیون گرافیکی بالای کارت */}
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 to-indigo-600"></div>
@@ -277,6 +291,25 @@ const ServerSettingsPage = ({ serverStatus }) => {
                     </div>
                 </div>
 
+                {/* دکمه ذخیره نهایی */}
+                <button 
+                    onClick={handleSave} 
+                    disabled={loading || !serverStatus}
+                    className="w-full py-4 rounded-2xl font-black text-white text-sm shadow-xl transition-all flex items-center justify-center gap-3 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 hover:scale-[1.01] active:scale-95 disabled:opacity-50 disabled:grayscale"
+                >
+                    {loading ? (
+                        <i data-lucide="refresh-cw" className="animate-spin w-5 h-5"></i>
+                    ) : (
+                        <i data-lucide="save" className="w-5 h-5"></i>
+                    )}
+                    <span>ذخیره و ثبت نهایی در هسته</span>
+                </button>
+            </div>
+            )}
+
+            {settingsTab === 'appearance' && (
+            <div className="max-w-2xl mx-auto glass-panel p-8 rounded-[2.5rem] border border-white/10 shadow-2xl relative bg-[#0f172a]/90 overflow-hidden">
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 to-indigo-600"></div>
                 {/* بخش ظاهر برنامه (انتخاب تم) */}
                 <div className="mb-8 relative z-10 border-t border-white/5 pt-6">
                     <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
@@ -295,7 +328,7 @@ const ServerSettingsPage = ({ serverStatus }) => {
                             >
                                 <div className="flex items-center gap-2 justify-between">
                                     <span className="text-sm font-bold text-white">{t.name}</span>
-                                    {theme === t.id && <i data-lucide="check-circle-2" className="w-4 h-4 text-blue-400"></i>}
+                                    {theme === t.id && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
                                 </div>
                                 <div className="flex gap-1.5 mt-2" dir="ltr">
                                     {t.swatches.map((c, i) => (
@@ -306,21 +339,8 @@ const ServerSettingsPage = ({ serverStatus }) => {
                         ))}
                     </div>
                 </div>
-
-                {/* دکمه ذخیره نهایی */}
-                <button 
-                    onClick={handleSave} 
-                    disabled={loading || !serverStatus}
-                    className="w-full py-4 rounded-2xl font-black text-white text-sm shadow-xl transition-all flex items-center justify-center gap-3 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 hover:scale-[1.01] active:scale-95 disabled:opacity-50 disabled:grayscale"
-                >
-                    {loading ? (
-                        <i data-lucide="refresh-cw" className="animate-spin w-5 h-5"></i>
-                    ) : (
-                        <i data-lucide="save" className="w-5 h-5"></i>
-                    )}
-                    <span>ذخیره و ثبت نهایی در هسته</span>
-                </button>
             </div>
+            )}
 
             {/* لوگوی تزئینی پایین صفحه */}
             <div className="flex justify-center mt-12 opacity-10 grayscale invert pointer-events-none">

@@ -21,9 +21,9 @@ const PAGES = [
   ['موجودی و آمار', 'inventory'],
   ['مدیریت پروژه‌ها', 'projects'],
   ['کاربران', 'users'],
-  ['تنظیمات', 'management'],
+  ['مدیریت لیست‌ها', 'management'],
   ['پشتیبان‌گیری', 'backup'],
-  ['تنظیمات سرور', 'server'],
+  ['تنظیمات', 'server'],
   ['تامین‌کنندگان', 'contacts'],
   ['تاریخچه', 'log'],
 ];
@@ -71,7 +71,7 @@ const PAGES = [
   const clickByLabel = label => {
     const buttons = [...d.querySelectorAll('button')];
     const text = b => (b.textContent || '').trim().replace(/\s+/g, ' ');
-    // اول تطابق دقیق، بعد «شامل» تا «تنظیمات» با «تنظیمات سرور» قاطی نشود
+    // اول تطابق دقیق، بعد «شامل» تا برچسب‌ها قاطی نشوند
     const button = buttons.find(b => text(b) === label) || buttons.find(b => text(b).includes(label));
     if (!button) return false;
     button.click();
