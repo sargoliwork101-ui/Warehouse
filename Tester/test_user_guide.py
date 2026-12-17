@@ -43,6 +43,22 @@ class UserGuideTest(unittest.TestCase):
                            'log', 'contacts', 'users', 'settings', 'print', 'backup'):
             self.assertIn(f"id:'{section_id}'", self.guide)
 
+    def test_every_section_writes_for_a_human_with_numeric_example(self):
+        """هر ۱۲ بخش باید به زبان انسانی و با مثال عددی (مثلاً + رقم فارسی) نوشته شده باشد.
+
+        متن ماشینیِ قبلی بدون هیچ عدد مشخصی بود؛ قرار شد کاربر با خواندن متن
+        بفهمد و مثال عددی از ریاضی خود برنامه ببیند.
+        """
+        import re
+        section_ids = ('start', 'entry', 'minimum', 'withdraw', 'inventory', 'projects',
+                       'log', 'contacts', 'users', 'settings', 'print', 'backup')
+        for section_id in section_ids:
+            part = self.guide.split(f"id:'{section_id}'", 1)[1]
+            chunk = part.split(']}', 1)[0]  # بدنهٔ همان بخش (آرایهٔ paragraphs)
+            self.assertIn('مثال', chunk, f'بخش {section_id} مثال ندارد')
+            self.assertRegex(chunk, r'[۰-۹]',
+                             f'بخش {section_id} رقم فارسی (عدد مشخص) ندارد')
+
     def test_guide_navigation_search_and_minimum_link_in_browser(self):
         if os.environ.get('RUN_PRINT_BROWSER_TEST') != '1':
             self.skipTest('optional Chromium')
