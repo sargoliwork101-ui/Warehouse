@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.107 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.108 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -57,8 +57,12 @@ def watchdog_service(server_state, timeout):
 # [تگ: آیکون پنجره WebView]
 # آیکون پنجره (تسک‌بار/عنوان) باید لوگوی برنامه باشد، نه آیکون پایتون. در نسخه
 # فشرده آیکون EXE کافی است ولی در اجرای از منبع ویندوز آیکون python.exe می‌ماند؛
-# پس بعد از نمایش پنجره، صریحاً از فایل warehouse.ico تنظیم می‌کنیم. همه چیز در
-# try/except است تا اگر pythonnet یا فایل ico در دسترس نبود، پنجره مثل قبل باز شود.
+# پس بعد از نمایش پنجره، صریحاً از فایل warehouse.ico تنظیم می‌کنیم.
+# پیاده‌سازی با ctypes و پیام Win32 (WM_SETICON): ترد رویداد shown در پس‌زمینه
+# است و خطاهای pythonnet در آن بی‌صدا گم می‌شوند (pywebview #431)؛ همچنین مسیر
+# قبلی ممکن است ورودی PNG فایل ico را رد کند. LoadImageW این‌ها را ندارد و از
+# کتابخانه استاندارد ویندوز است. همه چیز در try/except است تا اگر فایل ico در
+# دسترس نبود، پنجره مثل قبل باز شود.
 # ------------------------------------------------------------------------------
 def _window_ico_path():
     """مسیر ico در هر دو حالت اجرا: منبع (کنار services.py) و نسخه فشرده (_internal)."""
@@ -66,7 +70,7 @@ def _window_ico_path():
 
 
 def _apply_window_icon(window):
-    """اعمال لوگو روی پنجره WebView پس از نمایش (ویندوز فقط)."""
+    """اعمال لوگو روی پنجره WebView پس از نمایش (ویندوز فقط، با Win32/ctypes)."""
     try:
         if os.name != 'nt':
             return
@@ -76,8 +80,24 @@ def _apply_window_icon(window):
         native = getattr(window, 'native', None)
         if native is None:
             return
-        from System.Drawing import Icon as WindowsIcon  # pythonnet (ویندوز)
-        native.Icon = WindowsIcon(ico_path)
+        import ctypes
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint,
+                                      ctypes.c_int, ctypes.c_int, ctypes.c_uint)
+        user32.LoadImageW.restype = ctypes.c_void_p
+        user32.SendMessageW.argtypes = (ctypes.c_void_p, ctypes.c_uint,
+                                        ctypes.c_size_t, ctypes.c_size_t)
+        user32.SendMessageW.restype = ctypes.c_size_t
+        # IMAGE_ICON=1، LR_LOADFROMFILE=0x10 — بدون pythonnet و بدون محدودیت PNG
+        hicon = user32.LoadImageW(None, ico_path, 1, 0, 0, 0x10)
+        if not hicon:
+            return
+        hwnd_value = int(native.Handle.ToInt64())
+        if not hwnd_value:
+            return
+        hwnd = ctypes.c_void_p(hwnd_value)
+        user32.SendMessageW(hwnd, 0x8001, 1, hicon)  # WM_SETICON, ICON_BIG (عنوان)
+        user32.SendMessageW(hwnd, 0x8000, 0, hicon)  # WM_SETICON, ICON_SMALL (تسک‌بار)
     except Exception as error:
         print(f"[INFO] window icon not applied: {error}")
 

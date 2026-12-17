@@ -33,3 +33,6 @@ nexus_warehouse.db-wal
 nexus_warehouse.db
 # خروجی‌های ساخت EXE و کش پایتون هم در مخزن نیایند.
 installer_config/build/
+
+# کارهای موقت ممیزی (لاگ‌ها، اسکریپت‌های بازرسی)
+.scratch/
