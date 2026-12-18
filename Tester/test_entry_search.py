@@ -12,10 +12,10 @@ class EntrySearchTest(unittest.TestCase):
 
     def test_module_wiring_and_legacy_filters(self):
         html = (ROOT / 'index.html').read_text(encoding='utf8')
-        logic = (ROOT / 'static/js/entry page-logic.js').read_text(encoding='utf8')
-        entry = (ROOT / 'static/js/Entry Page.jsx').read_text(encoding='utf8')
-        self.assertIn('entry-search.js', html)
-        self.assertLess(html.index('entry-search.js'), html.index('entry page-logic.js'))
+        logic = (ROOT / 'static/js/entry/logic.js').read_text(encoding='utf8')
+        entry = (ROOT / 'static/js/entry/page.jsx').read_text(encoding='utf8')
+        self.assertIn('entry/search.js', html)
+        self.assertLess(html.index('entry/search.js'), html.index('entry/logic.js'))
         self.assertIn('EntrySearchPanel', entry)
         self.assertIn('specConditions', logic)
         self.assertIn('codeFilter', logic)

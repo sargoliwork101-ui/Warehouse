@@ -85,7 +85,7 @@ class AuthGuardTest(unittest.TestCase):
     def test_login_ui_falls_back_to_server_error_text(self):
         # فرانت باید data.error را هم نشان دهد؛ وگرنه پاسخ‌های {error} با
         # «نام کاربری یا رمز عبور اشتباه است» ماسک می‌شوند (اسکرین‌شات کاربر).
-        with open(os.path.join(ROOT, "static", "js", "main shell.js"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "static", "js", "core/main-shell.js"), encoding="utf-8") as fh:
             source = fh.read()
         self.assertIn("data.message || data.error", source,
                       "فرانت ورود باید بعد از message سراغ error برود")

@@ -149,7 +149,7 @@ class EntryReceiptsUiTest(FlowBase):
     def test_print_receipt_escapes_html_and_omits_prices(self):
         import subprocess, os
         root = os.path.dirname(os.path.dirname(__file__))
-        code = """global.window={};require('./static/js/entry-receipts-print.js');const h=window.buildEntryReceiptHtml({id:'ID',username:'<script>',timestamp:'now',items:[{val:'<img>',part_code:'A&1',qty:3,price:12345}]});if(h.includes('<img>')||h.includes('<script>')||!h.includes('&lt;img&gt;')||h.includes('12345'))process.exit(1);"""
+        code = """global.window={};require('./static/js/entry/receipts-print.js');const h=window.buildEntryReceiptHtml({id:'ID',username:'<script>',timestamp:'now',items:[{val:'<img>',part_code:'A&1',qty:3,price:12345}]});if(h.includes('<img>')||h.includes('<script>')||!h.includes('&lt;img&gt;')||h.includes('12345'))process.exit(1);"""
         result = subprocess.run(['node','-e',code],cwd=root,capture_output=True,text=True,timeout=30)
         self.assertEqual(result.returncode,0,result.stderr)
 

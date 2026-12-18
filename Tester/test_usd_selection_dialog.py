@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class UsdSelectionDialogTest(unittest.TestCase):
     def test_dialog_shows_sources_and_a_cached_quote_can_be_selected(self):
-        js = (ROOT / 'static/js/usd status.js').read_text(encoding='utf-8')
+        js = (ROOT / 'static/js/core/usd-status.js').read_text(encoding='utf-8')
         self.assertIn('انتخاب نرخ دلار', js)
         self.assertIn('در حال بررسی', js)
         self.assertIn('/usd/quotes', js)
@@ -17,11 +17,11 @@ class UsdSelectionDialogTest(unittest.TestCase):
         self.assertIn('data-usd-site-choice', js)
 
     def test_themed_sources_list_is_styled(self):
-        css = (ROOT / 'static/js/inventory-styles.css').read_text(encoding='utf-8')
+        css = (ROOT / 'static/js/inventory/styles.css').read_text(encoding='utf-8')
         self.assertIn('.usd-source-row', css)
 
     def test_each_source_has_manual_retry_action_and_cooldown(self):
-        js = (ROOT / 'static/js/usd status.js').read_text(encoding='utf-8')
+        js = (ROOT / 'static/js/core/usd-status.js').read_text(encoding='utf-8')
         self.assertEqual(js.count('data-usd-retry disabled'), 3)
         self.assertIn("'/usd/retry'", js)
         self.assertIn('retry_after', js)

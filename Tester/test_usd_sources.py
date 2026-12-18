@@ -20,9 +20,9 @@ class UsdSourceTest(unittest.TestCase):
     def test_ui_schedules_retry_and_reports_status(self):
         from pathlib import Path
         root = Path(__file__).resolve().parent.parent
-        line = (root / 'static/js/usd status.js').read_text(encoding='utf-8')
-        inventory = (root / 'static/js/inventory-logic.js').read_text(encoding='utf-8')
-        projects = (root / 'static/js/projects page-logic.js').read_text(encoding='utf-8')
+        line = (root / 'static/js/core/usd-status.js').read_text(encoding='utf-8')
+        inventory = (root / 'static/js/inventory/logic.js').read_text(encoding='utf-8')
+        projects = (root / 'static/js/projects/logic.js').read_text(encoding='utf-8')
         self.assertNotIn('data-usd-error-code', line)
         self.assertNotIn('قیمت در پاسخ سایت پیدا نشد', line)
         self.assertIn('<UsdRateBadge', line)

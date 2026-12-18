@@ -52,8 +52,8 @@ class ProjectSafeDeductTest(FlowBase):
 
     def test_source_no_force_button(self):
         root = Path(__file__).resolve().parent.parent
-        bom = (root / 'static/js/projects page-bom.js').read_text(encoding='utf8')
-        logic = (root / 'static/js/projects page-logic.js').read_text(encoding='utf8')
+        bom = (root / 'static/js/projects/bom.js').read_text(encoding='utf8')
+        logic = (root / 'static/js/projects/logic.js').read_text(encoding='utf8')
         self.assertNotIn('برداشت اجباری موجودی فعلی', bom)
         self.assertNotIn('handleDeduct(true)', bom)
         self.assertNotIn('force: force', logic)

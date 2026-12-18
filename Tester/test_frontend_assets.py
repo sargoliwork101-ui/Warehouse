@@ -57,7 +57,7 @@ class FrontendAssetsTest(unittest.TestCase):
         self.assertEqual(missing, [], "این فایل‌ها در index.html صدا زده شده‌اند ولی وجود ندارند: " + ", ".join(missing))
 
     def test_case_sensitive_match(self):
-        """روی سیستم فایل حساس به حرف، نام فایل باید دقیقاً یکی باشد (مثل Log Page-Logic.js)."""
+        """روی سیستم فایل حساس به حرف، نام فایل باید دقیقاً یکی باشد (مثل log/logic.js)."""
         problems = []
         for ref in local_references():
             path = resolve(ref)

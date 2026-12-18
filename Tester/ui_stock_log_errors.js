@@ -9,7 +9,7 @@ global.window = {
   useNotify: () => ({show: (...args) => messages.push(args)}),
   useDialog: () => ({ask: async () => true})
 };
-vm.runInThisContext(fs.readFileSync('static/js/Log Page-Logic.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('static/js/log/logic.js', 'utf8'));
 (async () => {
   const logic = window.useLogLogic();
   await logic.handleUpdateLog({log_id: 1, quantity_added: 2});

@@ -98,21 +98,21 @@ class WithdrawShortageTest(FlowBase):
         self.assertIn('UPDATE parts', seen[2][0])
 
     def test_interface_explains_shortages_and_keeps_cart(self):
-        code = (Path(__file__).resolve().parent.parent / 'static/js/Withdraw Page.js').read_text(encoding='utf8')
+        code = (Path(__file__).resolve().parent.parent / 'static/js/withdraw/page.js').read_text(encoding='utf8')
         for term in ('data-withdraw-shortage', 'shortages', 'required', 'in_stock', 'missing'):
             self.assertIn(term, code)
 
     def test_receipt_builder_receives_current_user(self):
         root = Path(__file__).resolve().parent.parent / 'static/js'
-        self.assertIn('globalConfig, user)', (root / 'withdraw page-print.js').read_text(encoding='utf8'))
-        self.assertIn('getJalaliDate(), globalConfig, user)', (root / 'Withdraw Page.js').read_text(encoding='utf8'))
+        self.assertIn('globalConfig, user)', (root / 'withdraw/print.js').read_text(encoding='utf8'))
+        self.assertIn('getJalaliDate(), globalConfig, user)', (root / 'withdraw/page.js').read_text(encoding='utf8'))
 
     def test_success_is_cleared_even_when_receipt_cannot_open(self):
-        code = (Path(__file__).resolve().parent.parent / 'static/js/Withdraw Page.js').read_text(encoding='utf8')
+        code = (Path(__file__).resolve().parent.parent / 'static/js/withdraw/page.js').read_text(encoding='utf8')
         success = code[code.index('if (ok) {', code.index('const handleCheckout')):]
         self.assertLess(success.index('setCart([])'), success.index('handlePrintPickList(cartToPrint'))
         self.assertIn('برداشت ثبت شد، اما حواله باز نشد', success)
 
     def test_network_error_warns_that_result_may_be_unknown(self):
-        code = (Path(__file__).resolve().parent.parent / 'static/js/Withdraw Page.js').read_text(encoding='utf8')
+        code = (Path(__file__).resolve().parent.parent / 'static/js/withdraw/page.js').read_text(encoding='utf8')
         self.assertIn('پیش از تلاش دوباره، تاریخچه را بررسی کنید', code)

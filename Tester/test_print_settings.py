@@ -153,10 +153,10 @@ class PrintSettingsSourceContractTest(unittest.TestCase):
 
     def test_all_print_templates_open_with_token_and_report_name(self):
         names = {
-            'static/js/inventory-logic.js': 'inventory',
-            'static/js/withdraw page-print.js': 'withdraw',
-            'static/js/projects page-print.js': 'bom',
-            'static/js/entry-receipts-print.js': 'entry',
+            'static/js/inventory/logic.js': 'inventory',
+            'static/js/withdraw/print.js': 'withdraw',
+            'static/js/projects/print.js': 'bom',
+            'static/js/entry/receipts-print.js': 'entry',
         }
         for name, report in names.items():
             with self.subTest(file=name):
@@ -164,25 +164,25 @@ class PrintSettingsSourceContractTest(unittest.TestCase):
                 self.assertIn(f"data-report-name=\"{report}\"", text)
 
     def test_windows_are_opened_with_token_and_each_print_template_is_a_real_body(self):
-        for name in ('static/js/inventory-logic.js', 'static/js/withdraw page-print.js',
-                     'static/js/projects page-print.js', 'static/js/entry-receipts-print.js'):
+        for name in ('static/js/inventory/logic.js', 'static/js/withdraw/print.js',
+                     'static/js/projects/print.js', 'static/js/entry/receipts-print.js'):
             with self.subTest(file=name):
                 text = (ROOT / name).read_text(encoding='utf-8')
                 self.assertTrue('authHeader' in text or 'authMeta' in text,
                                 'پنجره چاپ توکن نشست را دریافت نمی‌کند')
 
     def test_every_print_window_loads_profile_validator_before_preview(self):
-        for name in ('static/js/inventory-logic.js', 'static/js/withdraw page-print.js',
-                     'static/js/projects page-print.js', 'static/js/entry-receipts-print.js'):
+        for name in ('static/js/inventory/logic.js', 'static/js/withdraw/print.js',
+                     'static/js/projects/print.js', 'static/js/entry/receipts-print.js'):
             with self.subTest(file=name):
                 text = (ROOT / name).read_text(encoding='utf-8')
-                profile = text.find('print-profile.js')
-                preview = text.find('print-preview.js')
+                profile = text.find('core/print-profile.js')
+                preview = text.find('core/print-preview.js')
                 self.assertGreater(profile, -1, 'فایل اعتبارسنجی پروفایل در پنجره چاپ لود نمی‌شود')
                 self.assertGreater(preview, profile, 'اعتبارسنجی پروفایل باید قبل از پیش‌نمایش لود شود')
 
     def test_print_preview_has_new_controls_and_guards(self):
-        text = (ROOT / 'static/js/print-preview.js').read_text(encoding='utf-8')
+        text = (ROOT / 'static/js/core/print-preview.js').read_text(encoding='utf-8')
         for phrase in ('print-save-profile', 'print-load-profile', 'preview-defaults', 'preview-hidden-count'):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
@@ -201,7 +201,7 @@ class PrintSettingsSourceContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_preview_stays_offline(self):
-        text = (ROOT / 'static/js/print-preview.js').read_text(encoding='utf-8')
+        text = (ROOT / 'static/js/core/print-preview.js').read_text(encoding='utf-8')
         self.assertNotIn('http://', text)
         self.assertNotIn('https://', text)
 

@@ -47,16 +47,30 @@ class FrontendInventoryTest(unittest.TestCase):
         self.assertEqual(missing, [], f"این فایل‌ها در index.html صدا زده می‌شوند ولی وجود ندارند: {missing}")
 
     def test_no_dead_files_in_static_js(self):
-        """هر فایل داخل static/js باید یا لود شود (js/css) یا دارایی جانبی باشد."""
+        """هر فایل داخل static/js (در هر ماژولی) باید یا لود شود (js/css) یا دارایی جانبی باشد."""
         refs = referenced_js_files()
-        on_disk = [f for f in os.listdir(JS_DIR) if os.path.isfile(os.path.join(JS_DIR, f))]
+        on_disk = []
+        for dirpath, _dirnames, filenames in os.walk(JS_DIR):
+            for fn in filenames:
+                rel = os.path.relpath(os.path.join(dirpath, fn), JS_DIR).replace(os.sep, "/")
+                on_disk.append(rel)
         dead = sorted(f for f in on_disk if f.endswith((".js", ".jsx", ".css")) and f not in refs)
         self.assertEqual(dead, [], f"فایل‌های مرده (لود نمی‌شوند): {dead}")
 
+    # ماژول‌های مجاز static/js (بازآرایی ۰.۱۱۲) — پوشهٔ جدید فقط با افزودن به این فهرست
+    ALLOWED_MODULE_DIRS = ["admin", "contacts", "core", "entry", "inventory", "log", "projects", "withdraw"]
+
     def test_no_duplicate_script_dirs(self):
-        """پوشه‌های تکراری نسخه‌های قدیمی نباید برگردند."""
+        """فقط پوشه‌های ماژول مجاز در static/js هستند و پوشهٔ تو در تو نداریم."""
         dirs = sorted(d for d in os.listdir(JS_DIR) if os.path.isdir(os.path.join(JS_DIR, d)))
-        self.assertEqual(dirs, [], f"پوشهٔ تکراری/مرده در static/js: {dirs}")
+        self.assertEqual(dirs, self.ALLOWED_MODULE_DIRS,
+                         f"پوشه‌های static/js با فهرست ماژول‌ها هم‌خوان نیست: {dirs}")
+        nested = []
+        for d in dirs:
+            for sub in os.listdir(os.path.join(JS_DIR, d)):
+                if os.path.isdir(os.path.join(JS_DIR, d, sub)):
+                    nested.append(f"{d}/{sub}")
+        self.assertEqual(nested, [], f"پوشهٔ تو در تو ممنوع است: {nested}")
 
     def test_no_oversized_script_file(self):
         oversized = []
@@ -77,12 +91,12 @@ class FrontendInventoryTest(unittest.TestCase):
         order = list(re.finditer(r'/static/js/([^"]+)"', active_html()))
         positions = {urllib.parse.unquote(m.group(1)): i for i, m in enumerate(order)}
         pairs = [
-            ("main shell.js", "Main Application.js"),
-            ("entry page-parts.js", "Entry Page.jsx"),
-            ("projects page-list.js", "Projects Page.js"),
-            ("projects page-bom.js", "Projects Page.js"),
-            ("projects page-print.js", "projects page-logic.js"),
-            ("withdraw page-print.js", "Withdraw Page.js"),
+            ("core/main-shell.js", "core/main-application.js"),
+            ("entry/parts.js", "entry/page.jsx"),
+            ("projects/list.js", "projects/page.js"),
+            ("projects/bom.js", "projects/page.js"),
+            ("projects/print.js", "projects/logic.js"),
+            ("withdraw/print.js", "withdraw/page.js"),
         ]
         wrong = [f"{before} باید قبل از {after} بیاید" for before, after in pairs
                  if before in positions and after in positions and positions[before] > positions[after]]

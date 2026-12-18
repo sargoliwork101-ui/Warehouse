@@ -16,9 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BomImportTest(unittest.TestCase):
     def setUp(self):
-        self.pimport = (ROOT / 'static/js/projects page-import.js').read_text(encoding='utf-8')
-        self.plist = (ROOT / 'static/js/projects page-list.js').read_text(encoding='utf-8')
-        self.guide = (ROOT / 'static/js/user-guide.jsx').read_text(encoding='utf-8')
+        self.pimport = (ROOT / 'static/js/projects/import.js').read_text(encoding='utf-8')
+        self.plist = (ROOT / 'static/js/projects/list.js').read_text(encoding='utf-8')
+        self.guide = (ROOT / 'static/js/core/user-guide.jsx').read_text(encoding='utf-8')
 
     def test_import_button_wired_in_projects_list(self):
         """دکمهٔ «ورود BOM» در هدر لیست پروژه‌ها وصل به کامپوننت ورود."""
@@ -72,7 +72,7 @@ class BomImportTest(unittest.TestCase):
         tmp.write_text(script, encoding='utf-8')
         try:
             result = subprocess.run(
-                ['node', str(tmp), str(ROOT / 'static/js/projects page-import.js')],
+                ['node', str(tmp), str(ROOT / 'static/js/projects/import.js')],
                 capture_output=True, text=True, timeout=60, cwd=str(ROOT))
             out = (result.stdout or '') + (result.stderr or '')
         finally:

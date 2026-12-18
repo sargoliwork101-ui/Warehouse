@@ -23,7 +23,7 @@ class ProjectBomPrintColumnsSourceTest(unittest.TestCase):
     """قرارداد منبع: ستون‌ها فقط با داده‌ای ساخته می‌شوند که سرور از قبل می‌فرستد."""
 
     def setUp(self):
-        self.source = (ROOT / 'static/js/projects page-print.js').read_text(encoding='utf-8')
+        self.source = (ROOT / 'static/js/projects/print.js').read_text(encoding='utf-8')
 
     def test_bom_table_has_the_three_new_headers(self):
         for label in ('موجودی فعلی', 'وضعیت', 'جمع ارزش ردیف'):
@@ -44,7 +44,7 @@ class InventoryShortagePrintColumnsSourceTest(unittest.TestCase):
     """برگه خرید کسری انبار باید همان داده‌های stats.shortages را نمایش دهد."""
 
     def setUp(self):
-        self.source = (ROOT / 'static/js/inventory-logic.js').read_text(encoding='utf-8')
+        self.source = (ROOT / 'static/js/inventory/logic.js').read_text(encoding='utf-8')
 
     def test_shortage_table_has_the_two_new_headers(self):
         for label in ('محل انبار', 'نقطه سفارش'):
@@ -66,7 +66,7 @@ const fs = require('fs');
 const vm = require('vm');
 global.window = {};
 global.toShamsi = () => 'تاریخ';
-vm.runInThisContext(fs.readFileSync('static/js/projects page-print.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('static/js/projects/print.js', 'utf8'));
 const items = [
   { part_code: 'P1', val: 'قطعه یک', unit: 'عدد', required_qty: 2, inventory_qty: 10,
     toman_price: 50000, usd_rate: 25000, storage_location: 'A1', package: '0603', watt: '1/4W' },
@@ -121,7 +121,7 @@ class InventoryShortagePrintBehaviorTest(unittest.TestCase):
 
     SCRIPT = r"""
 const fs = require('fs');
-const source = fs.readFileSync('static/js/inventory-logic.js', 'utf8');
+const source = fs.readFileSync('static/js/inventory/logic.js', 'utf8');
 const marker = 'const handlePrintShortages = () => {';
 const begin = source.indexOf(marker);
 if (begin < 0) throw new Error('handlePrintShortages پیدا نشد');

@@ -12,18 +12,18 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = ROOT / 'static/js/Main Application.js'
+MAIN = ROOT / 'static/js/core/main-application.js'
 GUIDE_PAGES = {
-    'static/js/Dashboard Page.js': 'start',
-    'static/js/Entry Page.jsx': 'entry',
-    'static/js/Withdraw Page.js': 'withdraw',
-    'static/js/inventory.jsx': 'inventory',
-    'static/js/projects page-list.js': 'projects',
-    'static/js/Log Page.js': 'log',
-    'static/js/Contacts Page.js': 'contacts',
-    'static/js/admin_backup.js': 'backup',
-    'static/js/admin_users.js': 'users',
-    'static/js/admin_server.js': 'settings',
+    'static/js/core/dashboard.js': 'start',
+    'static/js/entry/page.jsx': 'entry',
+    'static/js/withdraw/page.js': 'withdraw',
+    'static/js/inventory/page.jsx': 'inventory',
+    'static/js/projects/list.js': 'projects',
+    'static/js/log/page.js': 'log',
+    'static/js/contacts/page.js': 'contacts',
+    'static/js/admin/backup.js': 'backup',
+    'static/js/admin/users.js': 'users',
+    'static/js/admin/server.js': 'settings',
 }
 
 
@@ -55,7 +55,7 @@ class SidebarGroupingTest(unittest.TestCase):
 
 class GuideHelpTest(unittest.TestCase):
     def setUp(self):
-        self.ui = (ROOT / 'static/js/UI Components.js').read_text(encoding='utf-8')
+        self.ui = (ROOT / 'static/js/core/ui-components.js').read_text(encoding='utf-8')
 
     def test_guide_help_is_small_and_dispatches_directly(self):
         """«؟» کوچک (h-4) و کلیکش مستقیم پاپ‌آپ راهنما را روی بخش باز می‌کند."""

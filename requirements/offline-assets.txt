@@ -3,48 +3,48 @@ static/fonts/BNazanin.TTF
 static/fonts/Vazirmatn-Bold.ttf
 static/fonts/Vazirmatn-Regular.ttf
 static/fonts/Yekan.ttf
-static/js/Contacts Page.js
-static/js/Core Logic&Utils.js
-static/js/Dashboard Page.js
-static/js/Entry Page.jsx
-static/js/Log Page-Logic.js
-static/js/Log Page-Styles.css
-static/js/Log Page.js
-static/js/Main Application.js
-static/js/Projects Page.js
-static/js/UI Components.js
-static/js/Withdraw Page.js
-static/js/admin management-logic.js
-static/js/admin management-styles.css
-static/js/admin management.jsx
-static/js/admin_backup.js
-static/js/admin_main.js
-static/js/admin_server.js
-static/js/admin_users.js
-static/js/contacts page-logic.js
-static/js/contacts page-styles.css
-static/js/entry page-logic.js
-static/js/entry page-parts.js
-static/js/entry page-styles.css
-static/js/entry-receipts-print.js
-static/js/entry-receipts.jsx
-static/js/entry-search-panel.jsx
-static/js/entry-search.js
-static/js/inventory-logic.js
-static/js/inventory-styles.css
-static/js/inventory.jsx
-static/js/main shell.js
-static/js/print-preview.js
-static/js/print-profile.js
-static/js/projects page-bom.js
-static/js/projects page-import.js
-static/js/projects page-list.js
-static/js/projects page-logic.js
-static/js/projects page-print.js
-static/js/projects page-styles.css
-static/js/usd status.js
-static/js/user-guide.jsx
-static/js/withdraw page-print.js
+static/js/contacts/page.js
+static/js/core/core-utils.js
+static/js/core/dashboard.js
+static/js/entry/page.jsx
+static/js/log/logic.js
+static/js/log/styles.css
+static/js/log/page.js
+static/js/core/main-application.js
+static/js/projects/page.js
+static/js/core/ui-components.js
+static/js/withdraw/page.js
+static/js/admin/logic.js
+static/js/admin/styles.css
+static/js/admin/page.jsx
+static/js/admin/backup.js
+static/js/admin/main.js
+static/js/admin/server.js
+static/js/admin/users.js
+static/js/contacts/logic.js
+static/js/contacts/styles.css
+static/js/entry/logic.js
+static/js/entry/parts.js
+static/js/entry/styles.css
+static/js/entry/receipts-print.js
+static/js/entry/receipts.jsx
+static/js/entry/search-panel.jsx
+static/js/entry/search.js
+static/js/inventory/logic.js
+static/js/inventory/styles.css
+static/js/inventory/page.jsx
+static/js/core/main-shell.js
+static/js/core/print-preview.js
+static/js/core/print-profile.js
+static/js/projects/bom.js
+static/js/projects/import.js
+static/js/projects/list.js
+static/js/projects/logic.js
+static/js/projects/print.js
+static/js/projects/styles.css
+static/js/core/usd-status.js
+static/js/core/user-guide.jsx
+static/js/withdraw/print.js
 static/libs/axios.min.js
 static/libs/babel.min.js
 static/libs/framer-motion.js
@@ -55,4 +55,4 @@ static/libs/sweetalert2.all.min.js
 static/libs/tailwind.js
 static/logo.png
 static/themes.css
-static/js/theme-boot.js
+static/js/core/theme-boot.js

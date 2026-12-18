@@ -12,6 +12,6 @@ class NumberSpinnerStyleTest(unittest.TestCase):
         self.assertIn('-moz-appearance: textfield', html)
         self.assertIn('-webkit-appearance: none', html)
         self.assertIn('appearance: textfield', html)
-        bom = (ROOT / 'static/js/projects page-bom.js').read_text(encoding='utf8')
+        bom = (ROOT / 'static/js/projects/bom.js').read_text(encoding='utf8')
         self.assertIn('setProductionCount(productionCount + 1)', bom)
         self.assertIn('setProductionCount(Math.max(1, productionCount - 1))', bom)

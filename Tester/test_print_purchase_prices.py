@@ -37,16 +37,16 @@ class PrintPurchasePricesTest(FlowBase):
         self.assertEqual(shortage()['last_purchase_usd_rate'], 0)
 
     def test_print_templates_use_offline_font_and_wait_for_it(self):
-        for name in ('static/js/projects page-print.js', 'static/js/withdraw page-print.js', 'static/js/inventory-logic.js'):
+        for name in ('static/js/projects/print.js', 'static/js/withdraw/print.js', 'static/js/inventory/logic.js'):
             text = (ROOT/name).read_text(encoding='utf8')
             with self.subTest(name=name):
                 self.assertIn('/static/fonts/Vazirmatn-Regular.ttf', text)
-                self.assertIn('/static/js/print-preview.js', text)
+                self.assertIn('/static/js/core/print-preview.js', text)
                 self.assertNotIn('font-family: monospace', text)
                 self.assertNotIn("font-family: 'Consolas'", text)
 
     def test_preview_waits_for_fonts_before_printing(self):
-        self.assertIn('document.fonts.ready', (ROOT / 'static/js/print-preview.js').read_text(encoding='utf8'))
+        self.assertIn('document.fonts.ready', (ROOT / 'static/js/core/print-preview.js').read_text(encoding='utf8'))
 
     def test_purchase_print_prices_and_signatures(self):
         p = subprocess.run(['node', str(ROOT/'Tester/ui_print_prices.js')], capture_output=True, text=True)

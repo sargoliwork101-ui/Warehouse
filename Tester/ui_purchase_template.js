@@ -2,7 +2,7 @@ const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 global.window = {};
-vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../static/js/projects page-print.js'), 'utf8'));
+vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../static/js/projects/print.js'), 'utf8'));
 const f = window.buildShortagePrintHtml;
 if (typeof f !== 'function') {
   console.log(JSON.stringify({available:false}));

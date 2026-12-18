@@ -1,13 +1,13 @@
 /*
  * @file  Tester/ui_theme_boot.js
- * @brief بررسی رفتار static/js/theme-boot.js در jsdom (بدون سرور)
+ * @brief بررسی رفتار static/js/core/theme-boot.js در jsdom (بدون سرور)
  * @note  خروجی: پیام OK یا فهرست خطاها؛ کد خروج 0 یا 1
  */
 const { JSDOM } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'theme-boot.js'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'core/theme-boot.js'), 'utf8');
 const failures = [];
 const check = (name, cond, extra) => { if (!cond) failures.push(name + (extra ? ' — ' + extra : '')); };
 

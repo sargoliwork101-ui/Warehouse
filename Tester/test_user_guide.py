@@ -10,12 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 class UserGuideTest(unittest.TestCase):
     def setUp(self):
         self.index = (ROOT / 'index.html').read_text(encoding='utf-8')
-        self.main = (ROOT / 'static/js/Main Application.js').read_text(encoding='utf-8')
-        self.guide = (ROOT / 'static/js/user-guide.jsx').read_text(encoding='utf-8')
+        self.main = (ROOT / 'static/js/core/main-application.js').read_text(encoding='utf-8')
+        self.guide = (ROOT / 'static/js/core/user-guide.jsx').read_text(encoding='utf-8')
 
     def test_guide_is_loaded_locally(self):
-        self.assertTrue((ROOT / 'static/js/user-guide.jsx').exists(), 'فایل راهنما وجود ندارد')
-        self.assertIn('/static/js/user-guide.jsx', self.index)
+        self.assertTrue((ROOT / 'static/js/core/user-guide.jsx').exists(), 'فایل راهنما وجود ندارد')
+        self.assertIn('/static/js/core/user-guide.jsx', self.index)
 
     def test_guide_content_words_are_kept(self):
         for word in ('ورود قطعه', 'برداشت', 'موجودی', 'پروژه', 'تاریخچه', 'پشتیبان', 'صفر'):

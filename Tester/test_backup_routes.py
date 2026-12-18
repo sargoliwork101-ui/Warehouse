@@ -211,7 +211,7 @@ class BackupRoutesTest(unittest.TestCase):
 
     def test_frontend_encodes_legacy_backup_filenames(self):
         from pathlib import Path
-        source = (Path(ROOT) / 'static/js/admin_backup.js').read_text(encoding='utf8')
+        source = (Path(ROOT) / 'static/js/admin/backup.js').read_text(encoding='utf8')
         self.assertIn('/backup/delete/${encodeURIComponent(filename)}', source)
         self.assertIn('/backup/restore/${encodeURIComponent(filename)}', source)
         self.assertIn('authHeaderOnly()', source)

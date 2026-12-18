@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class SidebarMenuTest(unittest.TestCase):
     def setUp(self):
-        self.main = (ROOT / 'static/js/Main Application.js').read_text(encoding='utf-8')
+        self.main = (ROOT / 'static/js/core/main-application.js').read_text(encoding='utf-8')
 
     def test_management_menu_is_renamed(self):
         """منوی لیست‌ها به «مدیریت لیست‌ها» تغییر نام داده شده."""
@@ -25,7 +25,7 @@ class SidebarMenuTest(unittest.TestCase):
 
 class SettingsPageTabsTest(unittest.TestCase):
     def setUp(self):
-        self.src = (ROOT / 'static/js/admin_server.js').read_text(encoding='utf-8')
+        self.src = (ROOT / 'static/js/admin/server.js').read_text(encoding='utf-8')
 
     def test_page_has_two_tabs(self):
         """صفحه تنظیمات دو تب دارد: تنظیمات سرور و ظاهر برنامه."""
@@ -45,7 +45,7 @@ class SettingsPageTabsTest(unittest.TestCase):
 
 class SettingsSectionsCategorizationTest(unittest.TestCase):
     def setUp(self):
-        self.src = (ROOT / 'static/js/admin_server.js').read_text(encoding='utf-8')
+        self.src = (ROOT / 'static/js/admin/server.js').read_text(encoding='utf-8')
 
     def test_db_section_has_category_title_like_others(self):
         """بخش دیتابیس هم مثل Binaries و دسترسی سایت‌ها عنوان دسته دارد."""

@@ -41,13 +41,15 @@ def backend_routes():
 
 def frontend_calls():
     calls = {}
-    for name in sorted(os.listdir(JS_DIR)):
-        path = os.path.join(JS_DIR, name)
-        if not name.endswith((".js", ".jsx")) or not os.path.isfile(path):
-            continue
-        with open(path, encoding="utf-8") as fh:
-            for raw in CALL_RE.findall(fh.read()):
-                calls.setdefault("/api" + normalize(raw), set()).add(name)
+    for dirpath, _dirnames, filenames in os.walk(JS_DIR):
+        for name in sorted(filenames):
+            path = os.path.join(dirpath, name)
+            if not name.endswith((".js", ".jsx")):
+                continue
+            rel = os.path.relpath(path, JS_DIR).replace(os.sep, "/")
+            with open(path, encoding="utf-8") as fh:
+                for raw in CALL_RE.findall(fh.read()):
+                    calls.setdefault("/api" + normalize(raw), set()).add(rel)
     return calls
 
 

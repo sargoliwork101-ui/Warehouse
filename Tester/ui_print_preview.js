@@ -2,7 +2,7 @@ const {JSDOM} = require('jsdom');
 const fs = require('fs');
 const assert = require('assert');
 const dom = new JSDOM('<!doctype html><html><head><title>گزارش</title></head><body><h1>گزارش</h1><table><thead><tr><th>نام</th><th>تعداد</th></tr></thead><tbody><tr><td>الف</td><td>۳</td></tr></tbody></table></body></html>', {runScripts:'outside-only', url:'http://localhost/'});
-dom.window.eval(fs.readFileSync('static/js/print-preview.js','utf8'));
+dom.window.eval(fs.readFileSync('static/js/core/print-preview.js','utf8'));
 dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
 const d=dom.window.document;
 const originalTable=d.querySelector('table');
@@ -39,7 +39,7 @@ d.querySelector('.preview-reset').click();
 assert.equal(parseFloat(col.style.width),old);
 // Every table keeps its own independent visibility state.
 const d2=new JSDOM('<html><head><title>دو جدول</title></head><body><h2>گزارش</h2><table><thead><tr><th>اول</th></tr></thead><tbody><tr><td>یک</td></tr></tbody></table><table><thead><tr><th>دوم</th></tr></thead><tbody><tr><td>دو</td></tr></tbody></table></body></html>',{runScripts:'outside-only',url:'http://localhost/'});
-d2.window.eval(fs.readFileSync('static/js/print-preview.js','utf8'));
+d2.window.eval(fs.readFileSync('static/js/core/print-preview.js','utf8'));
 d2.window.document.dispatchEvent(new d2.window.Event('DOMContentLoaded'));
 const tables=d2.window.document.querySelectorAll('table');
 tables[0].querySelector('.column-visibility').click();

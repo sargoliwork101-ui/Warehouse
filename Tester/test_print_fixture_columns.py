@@ -2,7 +2,7 @@
 """
 @file  Tester/test_print_fixture_columns.py
 @brief ۰.۹۱ — ردیف نمونه (fixture) چاپ انبار در ui_print_pdf.js باید به همان
-       تعداد ستونِ تبلیس چاپ (inventory-logic.js) باشد؛ چاپ انبار از ۰.۸۷ ده‌ستونه شد.
+       تعداد ستونِ تبلیس چاپ (inventory/logic.js) باشد؛ چاپ انبار از ۰.۸۷ ده‌ستونه شد.
 @note  پیش از اصلاح نوشته شد و باید قرمز باشد (۸ != ۱۰).
 """
 import re
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class PrintFixtureColumnsTest(unittest.TestCase):
     def test_inventory_fixture_row_matches_header_column_count(self):
-        source = (ROOT / 'static' / 'js' / 'inventory-logic.js').read_text(encoding='utf-8')
+        source = (ROOT / 'static' / 'js' / 'inventory/logic.js').read_text(encoding='utf-8')
         # فقط تبلیس داخل قالب htmlContent چاپ انبار
         m = re.search(r'let htmlContent = `([\s\S]*?)</thead>', source)
         self.assertIsNotNone(m, 'قالب htmlContent با تبلیس چاپ انبار پیدا نشد')

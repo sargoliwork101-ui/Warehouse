@@ -3,8 +3,8 @@ const assert = require('assert');
 const fs = require('fs');
 const { JSDOM } = require('jsdom');
 
-const previewSource = fs.readFileSync('static/js/print-preview.js', 'utf8');
-const profileSource = fs.readFileSync('static/js/print-profile.js', 'utf8');
+const previewSource = fs.readFileSync('static/js/core/print-preview.js', 'utf8');
+const profileSource = fs.readFileSync('static/js/core/print-profile.js', 'utf8');
 
 function makePage(initial = {}) {
     const dom = new JSDOM(`<!doctype html><html><head><title>گزارش</title></head><body data-report-name="bom">

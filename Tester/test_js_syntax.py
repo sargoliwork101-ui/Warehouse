@@ -37,9 +37,10 @@ class JsSyntaxTest(unittest.TestCase):
     def test_all_frontend_js_compile(self):
         self.assertTrue(os.path.isfile(BABEL), "babel.min.js پروژه پیدا نشد")
         files = sorted(
-            os.path.join(JS_DIR, name)
-            for name in os.listdir(JS_DIR)
-            if name.endswith((".js", ".jsx")) and os.path.isfile(os.path.join(JS_DIR, name))
+            os.path.join(dirpath, fn)
+            for dirpath, _dirnames, filenames in os.walk(JS_DIR)
+            for fn in filenames
+            if fn.endswith((".js", ".jsx"))
         )
         script_path = os.path.join(ROOT, "Tester", "_babel_check.js")
         with open(script_path, "w", encoding="utf-8") as fh:

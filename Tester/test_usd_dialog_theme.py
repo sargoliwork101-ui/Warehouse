@@ -10,8 +10,8 @@ class UsdDialogThemeTest(unittest.TestCase):
             return f.read()
 
     def test_both_usd_dialogs_use_shared_theme(self):
-        js = self.read('static/js/usd status.js')
-        css = self.read('static/js/inventory-styles.css')
+        js = self.read('static/js/core/usd-status.js')
+        css = self.read('static/js/inventory/styles.css')
         self.assertGreaterEqual(js.count('customClass: USD_DIALOG_THEME'), 2)
         self.assertIn('.usd-dialog-popup', css)
         self.assertIn('.usd-dialog-input', css)
@@ -19,7 +19,7 @@ class UsdDialogThemeTest(unittest.TestCase):
         self.assertIn('.usd-dialog-cancel', css)
 
     def test_warning_frame_has_rounded_corners(self):
-        css = self.read('static/js/inventory-styles.css')
+        css = self.read('static/js/inventory/styles.css')
         self.assertRegex(css, r'\.usd-warning-background\s*\{[^}]*border-radius:\s*1rem')
 
     def test_work_rules_explicitly_cover_dialogs(self):

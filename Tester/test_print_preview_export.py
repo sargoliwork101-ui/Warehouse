@@ -197,11 +197,11 @@ class PrintPreviewExportTest(FlowBase):
         self.assertEqual(self.post('/api/projects/purchase-xlsx', {'rows': [['x'*2001]]}).status_code, 400)
 
     def test_all_reports_load_preview_and_purchase_has_export(self):
-        for name in ('static/js/projects page-print.js','static/js/withdraw page-print.js','static/js/inventory-logic.js'):
+        for name in ('static/js/projects/print.js','static/js/withdraw/print.js','static/js/inventory/logic.js'):
             with self.subTest(file=name):
-                self.assertIn('/static/js/print-preview.js', (ROOT/name).read_text(encoding='utf8'))
-        self.assertIn('دانلود اکسل', (ROOT/'static/js/projects page-bom.js').read_text(encoding='utf8'))
-        self.assertTrue((ROOT/'static/js/print-preview.js').exists())
+                self.assertIn('/static/js/core/print-preview.js', (ROOT/name).read_text(encoding='utf8'))
+        self.assertIn('دانلود اکسل', (ROOT/'static/js/projects/bom.js').read_text(encoding='utf8'))
+        self.assertTrue((ROOT/'static/js/core/print-preview.js').exists())
 
     def test_preview_column_toggle_and_print_regions(self):
         p = subprocess.run(['node', str(ROOT/'Tester/ui_print_preview.js')], cwd=ROOT, capture_output=True, text=True)

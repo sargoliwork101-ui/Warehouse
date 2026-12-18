@@ -1,6 +1,6 @@
 const assert = require('assert');
 global.window = {};
-require('../static/js/entry-search.js');
+require('../static/js/entry/search.js');
 const engine = window.EntrySearchEngine;
 const c = (field, value) => ({type:'condition', field, value});
 const t = value => ({type:value});

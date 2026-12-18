@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.111-blue)
+![Version](https://img.shields.io/badge/Version-0.112-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)
@@ -127,15 +127,21 @@ H&Y-Warehouse/
 ├── print_settings.py     # تنظیمات چاپ هر کاربر و اعتبارسنجی پروفایل (۰.۸۵)
 │
 ├── static/               # فایل‌های استاتیک فرانت‌اند
-│   ├── js/               # کدهای جاوااسکریپت (React Components)
-│   │   ├── Main Application.js
-│   │   ├── UI Components.js
-│   │   ├── Dashboard Page.js
-│   │   ├── Projects Page.js
-│   │   └── ...
+│   ├── js/               # فرانت‌اند ماژولار — ۸ ماژول (توضیح در static/js/README.md)
+│   │   ├── core/         # هستهٔ مشترک: ابزارها، UI، پوسته، داشبورد، چاپ، راهنما
+│   │   ├── entry/        # صفحهٔ ورود قطعات
+│   │   ├── projects/     # پروژه‌ها و BOM
+│   │   ├── withdraw/     # حوالهٔ خروج
+│   │   ├── inventory/    # موجودی انبار
+│   │   ├── admin/        # مدیریت کاربران و تنظیمات
+│   │   ├── log/          # تاریخچهٔ رویدادها
+│   │   └── contacts/     # تأمین‌کنندگان و مخاطبین
 │   ├── libs/             # کتابخانه‌های آفلاین (React, Tailwind, etc.)
 │   ├── fonts/            # فونت وزیرمتن (Vazirmatn)
 │   └── logo.png
+│
+│
+│   (هر پوشهٔ کدی README.md = توضیح ماژول و CHANGELOG.md = تاریخچهٔ تغییرات آن ماژول)
 │
 ├── backups/              # محل ذخیره فایل‌های پشتیبان SQL
 ├── uploads/              # محل آپلود فایل‌ها (در صورت نیاز)

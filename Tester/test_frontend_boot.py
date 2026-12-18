@@ -12,7 +12,7 @@ import re
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAIN_APP = os.path.join(ROOT, "static", "js", "Main Application.js")
+MAIN_APP = os.path.join(ROOT, "static", "js", "core/main-application.js")
 
 
 def read_main_app():

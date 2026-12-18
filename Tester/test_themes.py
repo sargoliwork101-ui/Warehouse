@@ -19,15 +19,15 @@ THEME_IDS = ('violet', 'emerald', 'rose', 'amber')
 class ThemesStructureTest(unittest.TestCase):
     def test_files_exist_and_are_wired(self):
         css = ROOT / 'static' / 'themes.css'
-        boot = ROOT / 'static' / 'js' / 'theme-boot.js'
+        boot = ROOT / 'static' / 'js' / 'core/theme-boot.js'
         self.assertTrue(css.is_file(), 'static/themes.css وجود ندارد')
-        self.assertTrue(boot.is_file(), 'static/js/theme-boot.js وجود ندارد')
+        self.assertTrue(boot.is_file(), 'static/js/core/theme-boot.js وجود ندارد')
         html = (ROOT / 'index.html').read_text(encoding='utf-8')
         self.assertIn('/static/themes.css', html, 'themes.css در index.html لینک نشده')
-        self.assertIn('/static/js/theme-boot.js', html, 'theme-boot.js در index.html لینک نشده')
+        self.assertIn('/static/js/core/theme-boot.js', html, 'core/theme-boot.js در index.html لینک نشده')
         assets = (ROOT / 'requirements' / 'offline-assets.txt').read_text(encoding='utf-8')
         self.assertIn('static/themes.css', assets, 'themes.css در offline-assets نیست (در EXE نخواهد بود)')
-        self.assertIn('static/js/theme-boot.js', assets, 'theme-boot.js در offline-assets نیست')
+        self.assertIn('static/js/core/theme-boot.js', assets, 'core/theme-boot.js در offline-assets نیست')
 
     def test_every_css_rule_is_scoped_to_non_default_theme(self):
         css = (ROOT / 'static' / 'themes.css').read_text(encoding='utf-8')
@@ -56,7 +56,7 @@ class ThemesStructureTest(unittest.TestCase):
                             'index.html نباید تم پیش‌فرض را از قبل set کند')
 
     def test_settings_page_offers_theme_section(self):
-        src = (ROOT / 'static' / 'js' / 'admin_server.js').read_text(encoding='utf-8')
+        src = (ROOT / 'static' / 'js' / 'admin/server.js').read_text(encoding='utf-8')
         self.assertIn('HYTheme.list()', src, 'بخش تم در صفحه تنظیمات نیست')
         self.assertIn('HYTheme.set', src)
         self.assertIn('ظاهر برنامه', src)
@@ -64,7 +64,7 @@ class ThemesStructureTest(unittest.TestCase):
             pass  # شناسه‌ها از list() می‌آیند؛ در theme-boot چک می‌شود
 
     def test_theme_boot_defines_five_themes(self):
-        src = (ROOT / 'static' / 'js' / 'theme-boot.js').read_text(encoding='utf-8')
+        src = (ROOT / 'static' / 'js' / 'core/theme-boot.js').read_text(encoding='utf-8')
         self.assertIn("id: 'default'", src)
         for tid in THEME_IDS:
             self.assertIn(f"id: '{tid}'", src, f'تم {tid} در theme-boot نیست')

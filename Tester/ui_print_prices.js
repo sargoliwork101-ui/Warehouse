@@ -2,7 +2,7 @@ const assert = require('assert');
 const fs = require('fs');
 const vm = require('vm');
 global.window = {};
-vm.runInThisContext(fs.readFileSync('static/js/projects page-print.js', 'utf8'));
+vm.runInThisContext(fs.readFileSync('static/js/projects/print.js', 'utf8'));
 const items = [
  {id:1, missing:1, last_purchase_price:24000, last_purchase_usd_rate:12000},
  {id:2, missing:1, last_purchase_price:50, last_purchase_usd_rate:0},
