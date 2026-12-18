@@ -1,6 +1,18 @@
 @echo off
 setlocal
 cd /d "%~dp0.."
+rem Frontend precompile: rebuild static/compiled from static/js when Node.js is available (auto, every build).
+where node >nul 2>nul
+if errorlevel 1 (
+  echo Node.js not found - using the committed static/compiled output.
+) else (
+  node tools\build_jsx.js
+  if errorlevel 1 (
+    echo Frontend build failed. Fix the files in static/js and build again.
+    pause
+    exit /b 1
+  )
+)
 set "PY=py -3.13"
 %PY% -c "import struct,sys; sys.exit(not(sys.version_info[:2] in ((3,12),(3,13)) and struct.calcsize('P')==8))" >nul 2>&1
 if errorlevel 1 (

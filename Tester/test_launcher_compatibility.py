@@ -46,6 +46,20 @@ class LauncherCompatibilityTest(unittest.TestCase):
                       'build_portable باید نسخه پایتون را بررسی و پیام واضح بدهد')
         self.assertIn('3.12 or 3.13', text)
 
+    # ۰۰ — پیش‌کامپایل خودکار در فایل‌های اجرایی/بیلد (کاربر: «تا خودش هر بار انجام بده»)
+    JS_BUILD_BATS = ('run_warehouse.bat', 'build_offline.bat')
+
+    def test_bats_build_frontend_automatically(self):
+        """فایل اجرا و بیلد اصلی باید خودشان build_jsx.js را با محافظ node بزنند."""
+        for name in self.JS_BUILD_BATS:
+            with self.subTest(bat=name):
+                text = (TOOLS / name).read_text(encoding='utf-8', errors='replace')
+                self.assertIn(r'node tools\build_jsx.js', text,
+                              f'{name} پیش‌کامپایل static/js را خودش انجام نمی‌دهد')
+                self.assertIn('where node', text,
+                              f'{name} بدون بررسی وجود node است؛ روی سیستم بدون node باید رد شود')
+                self.assertIn('build_jsx.js', text)
+
 
 if __name__ == '__main__':
     unittest.main()
