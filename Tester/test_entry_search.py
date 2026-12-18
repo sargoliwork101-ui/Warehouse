@@ -71,4 +71,43 @@ class SearchPanelStickyTest(unittest.TestCase):
                       'پنل ارتفاع خود را به متغیر CSS نمی‌دهد؛ هدر نمی‌داند کجا بچسبد')
 
 
+class SearchPanelLayoutTest(unittest.TestCase):
+    """مورد ۲ و ۳ — ضربدر پاک‌کن و دکمهٔ سبز «افزودن شرط» داخل کادر ورودی؛ اینتر هم اضافه کند."""
+
+    def _panel(self):
+        return (ROOT / 'static' / 'js' / 'entry' / 'search-panel.jsx').read_text(encoding='utf8')
+
+    def _css(self):
+        return (ROOT / 'static' / 'js' / 'entry' / 'styles.css').read_text(encoding='utf8')
+
+    def test_clear_and_add_live_inside_the_input_box(self):
+        import re
+        panel = self._panel()
+        match = re.search(r'<div className="entry-search-field">(.*?)</div>', panel, re.S)
+        self.assertIsNotNone(match, 'کادر `.entry-search-field` دور ورودی وجود ندارد')
+        block = match.group(1)
+        self.assertIn('entry-search-clear', block, 'ضربدر پاک‌کن باید داخل کادر باشد (مورد ۲)')
+        self.assertIn('aria-label="پاک کردن جستجو"', block)
+        self.assertIn('entry-search-add', block, 'دکمهٔ افزودن باید داخل کادر باشد (مورد ۳)')
+
+    def test_old_outside_buttons_are_gone(self):
+        """دکمه‌های متنیِ قبلی کنار کادر نباید بمانند (شلوغی قبل رفع شود)"""
+        panel = self._panel()
+        self.assertNotIn('onClick={addCondition}>', panel,
+                         'دکمهٔ متنی قدیمی «افزودن شرط» هنوز بیرون از کادر است')
+        self.assertEqual(panel.count('entry-search-clear'), 1,
+                         'ضربدر پاک‌کن فقط باید یک بار و داخل کادر باشد')
+
+    def test_add_button_is_green(self):
+        import re
+        css = self._css()
+        self.assertRegex(css, r'\.entry-search-add\s*\{[^}]*background:\s*#22c55e',
+                         'دکمهٔ افزودن داخل کادر باید سبز باشد (مورد ۳)')
+
+    def test_enter_adds_condition(self):
+        panel = self._panel()
+        self.assertIn("e.key === 'Enter'", panel,
+                      'اینتر باید شرط را اضافه کند (مورد ۳)')
+
+
 if __name__ == '__main__': unittest.main()

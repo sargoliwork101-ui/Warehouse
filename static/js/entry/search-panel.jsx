@@ -64,9 +64,12 @@
                     <select aria-label="نوع شرط جستجو" value={field} onChange={e => setField(e.target.value)}>
                         {fields.map(([key, text]) => <option value={key} key={key}>{text}</option>)}
                     </select>
-                    <input aria-label="عبارت جستجو" placeholder="عبارت جستجو را وارد کنید" value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => {if (e.key === 'Enter') {e.preventDefault(); addCondition();}}} />
-                    <button type="button" onClick={addCondition}>{editing !== null ? 'ذخیره شرط' : 'افزودن شرط'}</button>
-                    <button type="button" className="entry-search-clear" onClick={clear} title="پاک کردن جستجو" aria-label="پاک کردن جستجو">×</button>
+                    {/* مورد ۲ و ۳: پاک‌کن و افزودنِ سبز داخل خود کادرِ ورودی (ردیف کم‌شلوغ‌تر) */}
+                    <div className="entry-search-field">
+                        <input aria-label="عبارت جستجو" placeholder="عبارت جستجو را وارد کنید" value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => {if (e.key === 'Enter') {e.preventDefault(); addCondition();}}} />
+                        <button type="button" className="entry-search-add" onClick={addCondition} title={editing !== null ? 'ذخیره شرط' : 'افزودن شرط'} aria-label={editing !== null ? 'ذخیره شرط' : 'افزودن شرط'}>{editing !== null ? '✓' : '+'}</button>
+                        <button type="button" className="entry-search-clear" onClick={clear} title="پاک کردن جستجو" aria-label="پاک کردن جستجو">×</button>
+                    </div>
                     {editing !== null && <button type="button" onClick={() => {setEditing(null); setValue('');}}>انصراف</button>}
                     <button type="button" title="باز کردن پرانتز" aria-label="باز کردن پرانتز" onClick={() => append({type:'('})}>(</button>
                     <button type="button" title="بستن پرانتز" aria-label="بستن پرانتز" onClick={() => append({type:')'})}>)</button>

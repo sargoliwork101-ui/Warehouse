@@ -196,9 +196,21 @@
 .entry-search-heading { justify-content:space-between; margin-bottom:8px; color:#67e8f9; font-size:13px; }
 .entry-search-panel button, .entry-search-panel select, .entry-search-panel input { background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:7px; padding:6px 9px; font-size:12px; }
 .entry-search-panel button { cursor:pointer; }
-.entry-search-panel .entry-search-clear { min-width:32px; font-size:16px; line-height:1.1; }
 .entry-search-panel button:hover { border-color:#818cf8; }
 .entry-search-panel input { flex:1; min-width:150px; }
+/* مورد ۲ و ۳: آیکون‌های داخل کادر ورودی — پاک‌کن (×) و افزودن سبز (+) */
+.entry-search-field { position:relative; flex:1; min-width:200px; display:flex; }
+.entry-search-field input { flex:1; min-width:0; padding-left:76px; }
+.entry-search-field .entry-search-add, .entry-search-field .entry-search-clear {
+    position:absolute; top:50%; transform:translateY(-50%);
+    min-width:30px; padding:6px 7px; border:0; border-radius:7px;
+    display:inline-flex; align-items:center; justify-content:center;
+    line-height:1; font-size:15px;
+}
+.entry-search-field .entry-search-add { left:6px; background:#22c55e; color:#052e16; font-weight:700; }
+.entry-search-field .entry-search-add:hover { background:#16a34a; }
+.entry-search-field .entry-search-clear { left:42px; background:transparent; color:#94a3b8; min-width:28px; font-size:16px; }
+.entry-search-field .entry-search-clear:hover { background:rgba(148,163,184,.18); color:#f8fafc; }
 .entry-search-actions, .entry-search-expression { margin-top:8px; }
 .entry-search-actions span, .entry-search-hint { color:#a5b4c9; font-size:11px; }
 .entry-search-expression { direction:rtl; }
