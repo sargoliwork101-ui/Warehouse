@@ -15,6 +15,25 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   const scrollCheck=await page.evaluate(()=>{const f=document.querySelector('.entry-form-scroll'),l=document.querySelector('.entry-list-scroll');f.scrollTop=0;l.scrollTop=0;f.scrollTop=100;let a=f.scrollTop,b=l.scrollTop;l.scrollTop=100;return {form:a,other:b,list:l.scrollTop,formAfter:f.scrollTop,formFits:f.getBoundingClientRect().height<=innerHeight,listFits:l.getBoundingClientRect().height<=innerHeight,scrollHeight:l.scrollHeight,clientHeight:l.clientHeight,rows:document.querySelectorAll('.entry-list-scroll button[aria-label="افزودن موجودی"]').length,computed:getComputedStyle(l).overflowY}});
   assert(scrollCheck.form>0 && scrollCheck.other===0 && scrollCheck.list>0 && scrollCheck.formAfter===scrollCheck.form && scrollCheck.formFits && scrollCheck.listFits,'independent scrolling: '+JSON.stringify(scrollCheck));
   await page.evaluate(()=>{document.querySelector('.entry-form-scroll').scrollTop=0;document.querySelector('.entry-list-scroll').scrollTop=0});
+  // پنل جستجو باید موقع اسکرول ستون‌ها ثابت بماند؛ ناحیه اصلی نباید جایی برای اسکرول داشته باشد
+  const sticky=await page.evaluate(()=>{
+    const panel=document.querySelector('.entry-search-panel');
+    const outer=document.querySelector('.entry-page-container').closest('.overflow-y-auto');
+    const list=document.querySelector('.entry-list-scroll');
+    const t0=panel.getBoundingClientRect().top;
+    const outerMax=outer.scrollHeight-outer.clientHeight;
+    const listMax=list.scrollHeight-list.clientHeight;
+    outer.scrollTop=Math.min(300,outerMax);
+    const tOuter=panel.getBoundingClientRect().top;const outerAfter=outer.scrollTop;outer.scrollTop=0;
+    list.scrollTop=Math.min(300,listMax);
+    const tList=panel.getBoundingClientRect().top;const listAfter=list.scrollTop;list.scrollTop=0;
+    const cs=getComputedStyle(panel);
+    return {t0,outerMax,listMax,outerAfter,listAfter,tOuter,tList,outerClient:outer.clientHeight,outerScroll:outer.scrollHeight,listClient:list.clientHeight,listScroll:list.scrollHeight,panelPos:cs.position,panelTop:cs.top};
+  });
+  assert(sticky.panelPos==='sticky','panel must be position:sticky: '+JSON.stringify(sticky));
+  assert(sticky.outerMax<=0,'main content area must not scroll on the entry page (panel would drift): '+JSON.stringify(sticky));
+  assert(Math.abs(sticky.tList-sticky.t0)<=2,'panel must stay fixed while the list scrolls: '+JSON.stringify(sticky));
+  assert(Math.abs(sticky.tOuter-sticky.t0)<=2,'panel must stay fixed while the main area scrolls: '+JSON.stringify(sticky));
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='سبد ورود (0)').click());
   const disabledStyle=await page.evaluate(()=>{const b=[...document.querySelectorAll('[role="dialog"][aria-label="سبد ورود"] button')].find(x=>x.textContent.trim()==='تأیید و ثبت نهایی');return {disabled:b.disabled,opacity:Number(getComputedStyle(b).opacity),cursor:getComputedStyle(b).cursor}});
   assert(disabledStyle.disabled && disabledStyle.opacity<0.6 && disabledStyle.cursor==='not-allowed', 'empty button must appear disabled: '+JSON.stringify(disabledStyle));

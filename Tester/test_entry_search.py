@@ -42,6 +42,26 @@ class EntrySearchTest(unittest.TestCase):
 class SearchPanelStickyTest(unittest.TestCase):
     """مورد ۱ — پنل «جستجوی قطعه» هنگام اسکرول نباید برود پایین؛ بالای صفحه ثابت بماند."""
 
+    def test_glass_panel_uses_overflow_clip_not_hidden(self):
+        """ریشه رفتاری در مرورگر واقعی: .glass-panel با overflow:hidden صفحه‌ی ورود
+        scrollport می‌سازد (حتی وقتی خودش اسکرول نمی‌شود) و پنل sticky را هنگام اسکرول
+        ستون فهرست با محتوا می‌برد. overflow:clip همان کلیپ گوشه‌ها/افکت‌های بلور را
+        نگه می‌دارد ولی scrollport نمی‌سازد و sticky را آزاد می‌کند."""
+        import re
+        css = (ROOT / 'static' / 'js' / 'inventory' / 'styles.css').read_text(encoding='utf8')
+        css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)  # کامنت‌ها متن دلخواه دارند؛ فقط rule اصلی سنجیده شود
+        m = re.search(r'\.glass-panel\s*\{([^}]*)\}', css)
+        self.assertIsNotNone(m, 'rule پایه .glass-panel در inventory/styles.css پیدا نشد')
+        self.assertNotRegex(m.group(1), r'overflow:\s*hidden',
+                           'overflow:hidden روی .glass-panel پنل sticky را می‌شکند')
+        self.assertIn('overflow: clip', m.group(1),
+                      'کلیپ گوشه‌ها باید با overflow: clip بماند تا sticky کار کند')
+        # دیالوگ‌ها/ستون‌هایی که خودشان کلاس overflow دارند نباید با clip غیراسکرول‌پذیر شوند
+        self.assertIn('.glass-panel.overflow-auto { overflow: auto; }', css,
+                      'utility های overflow باید از rule blanket مهم‌تر باشند (specificity بالاتر)')
+        self.assertIn('.glass-panel.overflow-y-auto { overflow-y: auto; }', css)
+        self.assertIn('.glass-panel.overflow-hidden { overflow: hidden; }', css)
+
     def _read(self, *parts):
         return (ROOT.joinpath(*parts)).read_text(encoding='utf8')
 

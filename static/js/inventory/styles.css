@@ -37,8 +37,16 @@
 /* استایل خاص برای کارت‌های KPI جهت اطمینان از نمایش صحیح افکت‌های نوری */
 .glass-panel {
     position: relative;
-    overflow: hidden; /* جلوگیری از بیرون زدگی افکت‌های نوری بلور شده */
+    /* clip به‌جای hidden: هم افکت‌های نوری بلور را مثل قبل کلیپ می‌کند، هم scrollport
+       نمی‌سازد — overflow:hidden والد، پنل sticky «جستجوی قطعه» را هنگام اسکرول می‌شکست */
+    overflow: clip;
 }
+
+/* utility های overflow روی خودِ کارت شیشه‌ای (دیالوگ‌ها، ستون‌های اسکرول‌دار) باید
+   از rule بالا مهم‌تر باشند؛ وگرنه clip همه‌چیز را غیراسکرول‌پذیر می‌کند */
+.glass-panel.overflow-auto { overflow: auto; }
+.glass-panel.overflow-y-auto { overflow-y: auto; }
+.glass-panel.overflow-hidden { overflow: hidden; }
 
 /* هشدار ملایم هنگام نبود نرخ آنلاین؛ احترام به تنظیم کاهش حرکت سیستم */
 @keyframes usd-warning-pulse {
