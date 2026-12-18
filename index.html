@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- 
 ====================================================================================================
-  نسخه: 0.114
+  نسخه: 0.115
   فایل: index.html
   تهیه کننده: ------
   
@@ -53,14 +53,13 @@
       
       ۱. react.production.min.js: هسته اصلی کتابخانه React برای ساخت کامپوننت‌ها.
       ۲. react-dom.production.min.js: رابط بین React و DOM مرورگر برای نمایش عناصر.
-      ۳. babel.min.js: کامپایلر جاوااسکریپت برای تبدیل کدهای JSX به کدهای قابل فهم مرورگر.
+      ۳. کامپایل JSX از پیش انجام شده (static/compiled)؛ مرورگر جاوااسکریپت آماده می‌گیرد و babel اصلاً لود نمی‌شود (۰.۱۱۵).
       ۴. tailwind.js: فریم‌ورک CSS برای استایل‌دهی سریع و مدرن.
       ۵. lucide.min.js: مجموعه آیکون‌های برداری سبک و زیبا.
     ----------------------------------------------------------------------------------------------------
     -->
     <script src="/static/libs/react.production.min.js"></script>
     <script src="/static/libs/react-dom.production.min.js"></script>
-    <script src="/static/libs/babel.min.js"></script>
     <script src="/static/libs/tailwind.js"></script>
     <script src="/static/libs/lucide.min.js"></script>
     
@@ -199,34 +198,34 @@
       ۳. سپس صفحات مختلف (Dashboard, Entry, Withdraw, Inventory).
     ----------------------------------------------------------------------------------------------------
     -->
-    <script type="text/babel" src="/static/js/core/core-utils.js"></script>
-    <script type="text/babel" src="/static/js/core/ui-components.js"></script>
-    <script type="text/babel" src="/static/js/core/dashboard.js"></script>
+    <script src="/static/js/core/core-utils.js"></script>
+    <script src="/static/js/core/ui-components.js"></script>
+    <script src="/static/js/core/dashboard.js"></script>
     
     <!-- صفحه ورود قطعات-->
     <link rel="stylesheet" href="/static/js/entry/styles.css">
     <script src="/static/js/entry/search.js"></script>
-    <script type="text/babel" src="/static/js/entry/search-panel.jsx"></script>
-    <script type="text/babel" src="/static/js/entry/logic.js"></script>
+    <script src="/static/js/entry/search-panel.jsx"></script>
+    <script src="/static/js/entry/logic.js"></script>
     <!-- اجزای کوچک صفحهٔ ورود قطعه (فیلتر، خلاصه، جستجوی کشویی) -->
-    <script type="text/babel" src="/static/js/entry/parts.js"></script>
+    <script src="/static/js/entry/parts.js"></script>
     <script src="/static/js/entry/receipts-print.js"></script>
-    <script type="text/babel" src="/static/js/entry/receipts.jsx"></script>
-    <script type="text/babel" src="/static/js/entry/page.jsx"></script>
+    <script src="/static/js/entry/receipts.jsx"></script>
+    <script src="/static/js/entry/page.jsx"></script>
     
     <!-- سازندهٔ HTML حوالهٔ خروج (قبل از Withdraw Page) -->
     <!-- منطق مشترک پروفایل چاپ؛ پنجره‌های چاپ آن را جداگانه لود می‌کنند -->
     <script src="/static/js/core/print-profile.js"></script>
-    <script type="text/babel" src="/static/js/withdraw/print.js"></script>
-    <script type="text/babel" src="/static/js/withdraw/page.js"></script>
+    <script src="/static/js/withdraw/print.js"></script>
+    <script src="/static/js/withdraw/page.js"></script>
     
     
     <!-- [تگ: صفحه موجودی انبار ] -->
     <link rel="stylesheet" href="/static/js/inventory/styles.css">
     <!-- نشان وضعیت نرخ دلار (تیک/دایره/ضربدر) — قبل از منطق موجودی -->
-    <script type="text/babel" src="/static/js/core/usd-status.js"></script>
-    <script type="text/babel" src="/static/js/inventory/logic.js"></script>
-    <script type="text/babel" src="/static/js/inventory/page.jsx"></script>
+    <script src="/static/js/core/usd-status.js"></script>
+    <script src="/static/js/inventory/logic.js"></script>
+    <script src="/static/js/inventory/page.jsx"></script>
     
     <!-- 
     ----------------------------------------------------------------------------------------------------
@@ -238,15 +237,15 @@
       - فایل اصلی ترکیب کننده بخش‌های ادمین (admin_main)
     ----------------------------------------------------------------------------------------------------
     -->
-    <script type="text/babel" src="/static/js/admin/users.js"></script>
+    <script src="/static/js/admin/users.js"></script>
     
     <!-- صفحه تنظیمات ورود قطعات-->
     <link rel="stylesheet" href="/static/js/admin/styles.css">
-    <script type="text/babel" src="/static/js/admin/logic.js"></script>
-    <script type="text/babel" src="/static/js/admin/page.jsx"></script>
+    <script src="/static/js/admin/logic.js"></script>
+    <script src="/static/js/admin/page.jsx"></script>
     
-    <script type="text/babel" src="/static/js/admin/backup.js"></script>
-    <script type="text/babel" src="/static/js/admin/main.js"></script>
+    <script src="/static/js/admin/backup.js"></script>
+    <script src="/static/js/admin/main.js"></script>
     
 
 
@@ -254,18 +253,18 @@
     <!-- صفحه پروژه ها-->
     <link rel="stylesheet" href="/static/js/projects/styles.css">
     <!-- سازندهٔ HTML برگهٔ چاپ BOM (قبل از projects page-logic) -->
-    <script type="text/babel" src="/static/js/projects/print.js"></script>
-    <script type="text/babel" src="/static/js/projects/logic.js"></script>
+    <script src="/static/js/projects/print.js"></script>
+    <script src="/static/js/projects/logic.js"></script>
     <!-- دکمه و مودال «ورود BOM» از آلتیوم (۰.۱۱۱) -->
-    <script type="text/babel" src="/static/js/projects/import.js"></script>
+    <script src="/static/js/projects/import.js"></script>
     <!-- نماهای صفحهٔ پروژه‌ها: فهرست و BOM (قبل از Projects Page) -->
-    <script type="text/babel" src="/static/js/projects/list.js"></script>
-    <script type="text/babel" src="/static/js/projects/bom.js"></script>
-    <script type="text/babel" src="/static/js/projects/page.js"></script>
+    <script src="/static/js/projects/list.js"></script>
+    <script src="/static/js/projects/bom.js"></script>
+    <script src="/static/js/projects/page.js"></script>
     <!-- صفحه تاریخچه-->
     <link rel="stylesheet" href="/static/js/log/styles.css">
-    <script type="text/babel" src="/static/js/log/logic.js"></script>
-    <script type="text/babel" src="/static/js/log/page.js"></script>
+    <script src="/static/js/log/logic.js"></script>
+    <script src="/static/js/log/page.js"></script>
 
 
 
@@ -278,16 +277,16 @@
     -->
     <!-- صفحه تامین کنندگان-->
     <link rel="stylesheet" href="/static/js/contacts/styles.css">
-    <script type="text/babel" src="/static/js/contacts/logic.js"></script>
-    <script type="text/babel" src="/static/js/contacts/page.js"></script>
+    <script src="/static/js/contacts/logic.js"></script>
+    <script src="/static/js/contacts/page.js"></script>
 
 
     <!-- پوستهٔ برنامه: پس‌زمینه، اعلان، صفحهٔ ورود و مودال گذرواژه (قبل از Main Application) -->
-    <script type="text/babel" src="/static/js/core/user-guide.jsx"></script>
-    <script type="text/babel" src="/static/js/core/main-shell.js"></script>
-    <script type="text/babel" src="/static/js/core/main-application.js"></script>
+    <script src="/static/js/core/user-guide.jsx"></script>
+    <script src="/static/js/core/main-shell.js"></script>
+    <script src="/static/js/core/main-application.js"></script>
 
-    <script type="text/babel" src="/static/js/admin/server.js"></script>
+    <script src="/static/js/admin/server.js"></script>
 
     <!-- 
     ----------------------------------------------------------------------------------------------------
@@ -296,7 +295,7 @@
       رندر و نمایش داده می‌شوند.
     ----------------------------------------------------------------------------------------------------
     -->
-    <script type="text/babel">
+    <script>
         window.addEventListener('load', () => {
             if (window.lucide) {
                 lucide.createIcons();

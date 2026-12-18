@@ -14,6 +14,7 @@
 | `print_settings.py` | ذخیره و اعتبارسنجی پروفایل چاپ هر کاربر |
 | `legacy_backup.py` | پشتیبان‌گیری از دیتابیس‌های قدیمی |
 | `purchase_excel.py` | ساخت فایل اکسل سفارش خرید |
+| `precompiled.py` | سرو خروجی پیش‌کامپایل JSX از `static/compiled` (مرورگر بدون babel، ۰.۱۱۵) |
 
 **وابستگی‌ها:** `core` به `routes` وابسته نیست؛ `routes` از `core` استفاده می‌کند.
 

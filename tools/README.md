@@ -10,5 +10,6 @@
 | `configure_database.bat` | تنظیم یک‌بارهٔ رمز اتصال MySQL (ذخیرهٔ امن DPAPI) |
 | `reset_users.bat` | بازگردانی حساب اصلی به admin/admin |
 | `safe_config_update.bat` | به‌روزرسانی امن فایل تنظیمات |
+| `build_jsx.js` | پیش‌کامپایل JSX از `static/js` به `static/compiled` با node (`node tools/build_jsx.js`؛ بررسی تازگی با `--check`) — ۰.۱۱۵ |
 
-این فایل‌ها با دو بار کلیک اجرا می‌شوند و هیچ وابستگی به اینترنت ندارند.
+فایل‌های bat با دو بار کلیک اجرا می‌شوند و هیچ وابستگی به اینترنت ندارند؛ `build_jsx.js` فقط به Node.js نیاز دارد (بدون npm — از babel خود پروژه استفاده می‌کند) و بعد از هر تغییر در `static/js` اجرا می‌شود.

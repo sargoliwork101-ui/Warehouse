@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.114
+# نسخه: 0.115
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -31,6 +31,7 @@ from server.routes.routes_admin import register_admin_routes
 from server.routes.routes_backup import register_backup_routes
 from server.routes.routes_print_settings import register_print_settings_routes
 from server.core.cors_policy import install_cors
+from server.core.precompiled import register_precompiled_static
 
 # این نام‌ها برای سازگاری با کد و تست‌های قبلی از routes قابل دسترسی می‌مانند
 __all__ = [
@@ -52,6 +53,8 @@ __all__ = [
 # این تابع فقط ماژول‌های موضوعی را به هم وصل می‌کند؛ هیچ اندپوینتی اینجا تعریف نمی‌شود.
 # ------------------------------------------------------------------------------
 def register_routes(app, server_state):
+    # اول از همه: سرو خروجی پیش‌کامپایل JSX تا مرورگر اصلاً babel لود نکند (۰.۱۱۵)
+    register_precompiled_static(app)
     install_cors(app)
     register_auth_routes(app, server_state)
     register_parts_routes(app, server_state)
