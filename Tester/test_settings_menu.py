@@ -62,7 +62,7 @@ class WindowRuntimeIconTest(unittest.TestCase):
     """آیکون پنجره WebView باید در زمان اجرا هم (منبع و نسخه فشرده) لوگو شود."""
 
     def test_services_sets_window_icon_on_shown(self):
-        src = (ROOT / 'services.py').read_text(encoding='utf-8')
+        src = (ROOT / 'server/core/services.py').read_text(encoding='utf-8')
         self.assertIn('_apply_window_icon', src, 'وابستن آیکون پنجره در services نیست')
         self.assertIn('events.shown', src, 'آیکون باید بعد از نمایش پنجره اعمال شود')
         self.assertIn('warehouse.ico', src)

@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112
+# نسخه: 0.113
 # فایل: routes_print_settings.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -12,8 +12,8 @@ import json
 
 from flask import g, jsonify, request
 
-import database
-import print_settings
+import server.core.database as database
+import server.core.print_settings as print_settings
 
 
 def _current_username():

@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 from unittest import mock
-import database
+import server.core.database as database
 
 
 class ConnectionBaselineTest(unittest.TestCase):

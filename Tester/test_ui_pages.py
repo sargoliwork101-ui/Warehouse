@@ -80,7 +80,7 @@ class UiPagesTest(unittest.TestCase):
     def test_backup_ui_deletes_legacy_name_and_uploads_sql_with_token(self):
         import tempfile
         from pathlib import Path
-        import config
+        import server.core.config as config
         original = config.BACKUP_FOLDER
         with tempfile.TemporaryDirectory() as folder:
             config.BACKUP_FOLDER = folder

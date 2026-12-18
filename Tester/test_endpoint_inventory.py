@@ -75,10 +75,11 @@ EXPECTED = [
 def current_routes():
     """خواندن روت‌ها از همهٔ فایل‌های routes_*.py و routes.py"""
     found = []
-    for name in sorted(os.listdir(ROOT)):
+    routes_dir = os.path.join(ROOT, "server", "routes")
+    for name in sorted(os.listdir(routes_dir)):
         if not name.startswith("routes") or not name.endswith(".py"):
             continue
-        with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
+        with open(os.path.join(routes_dir, name), encoding="utf-8") as fh:
             source = fh.read()
         for path, methods, func in ROUTE_PATTERN.findall(source):
             method_list = tuple(sorted({m.strip().strip("'\"") for m in methods.split(",")})) if methods else ("GET",)
@@ -108,7 +109,7 @@ class EndpointInventoryTest(unittest.TestCase):
 
     def test_routes_py_is_only_wiring(self):
         """routes.py باید فقط سیم‌کشی باشد؛ هیچ اندپوینتی داخلش تعریف نشود."""
-        with open(os.path.join(ROOT, "routes.py"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "server", "routes", "routes.py"), encoding="utf-8") as fh:
             source = fh.read()
         self.assertNotIn("@app.route", source, "routes.py دیگر نباید اندپوینت تعریف کند")
         self.assertIn("def register_routes(app, server_state):", source)
@@ -116,12 +117,12 @@ class EndpointInventoryTest(unittest.TestCase):
     def test_every_module_has_register_function(self):
         """هر ماژول مسیر باید تابع register_xxx_routes داشته باشد."""
         modules = {
-            "routes_auth.py": "register_auth_routes",
-            "routes_parts.py": "register_parts_routes",
-            "routes_projects.py": "register_projects_routes",
-            "routes_admin.py": "register_admin_routes",
-            "routes_backup.py": "register_backup_routes",
-            "routes_print_settings.py": "register_print_settings_routes",
+            "server/routes/routes_auth.py": "register_auth_routes",
+            "server/routes/routes_parts.py": "register_parts_routes",
+            "server/routes/routes_projects.py": "register_projects_routes",
+            "server/routes/routes_admin.py": "register_admin_routes",
+            "server/routes/routes_backup.py": "register_backup_routes",
+            "server/routes/routes_print_settings.py": "register_print_settings_routes",
         }
         for filename, func in modules.items():
             with open(os.path.join(ROOT, filename), encoding="utf-8") as fh:

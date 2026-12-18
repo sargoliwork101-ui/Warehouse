@@ -1,4 +1,4 @@
-# نسخه: 0.112
+# نسخه: 0.113
 """ثبت یکجای ورود قطعات، شناسه ضدتکرار و نگهداری برگه انباردار."""
 import hashlib
 import json
@@ -7,8 +7,8 @@ import re
 import uuid
 from datetime import datetime, date, timedelta
 from flask import g, jsonify, request
-import database
-from routes_common import current_username, gregorian_to_jalali
+import server.core.database as database
+from server.routes.routes_common import current_username, gregorian_to_jalali
 
 SNAPSHOT = ('val', 'part_code', 'package', 'storage_location', 'type', 'watt', 'tolerance', 'tech')
 

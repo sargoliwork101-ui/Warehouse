@@ -11,11 +11,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 REQUIRED_FILES = [
     "warehouse_app.py",
-    "config.py",
-    "database.py",
-    "routes.py",
-    "services.py",
-    "auth_utils.py",
+    "server/core/config.py",
+    "server/core/database.py",
+    "server/routes/routes.py",
+    "server/core/services.py",
+    "server/core/auth_utils.py",
     "index.html",
     # server_config.json عمداً در گیت نیست (امنیت ۰.۸۸)؛ الگوی آن باید موجود باشد
     "server_config.example.json",
@@ -80,8 +80,11 @@ class ProjectStructureTest(unittest.TestCase):
     def test_no_sqlite_database_used_by_code(self):
         """فایل‌های SQLite بازمانده نباید در کد صدا زده شوند (منبع داده فقط MySQL است)."""
         offenders = []
-        route_files = [n for n in os.listdir(ROOT) if n == "routes.py" or (n.startswith("routes_") and n.endswith(".py"))]
-        for name in ["warehouse_app.py", "config.py", "database.py", "services.py"] + sorted(route_files):
+        scan = ["warehouse_app.py",
+                "server/core/config.py", "server/core/database.py", "server/core/services.py"]
+        scan += ["server/routes/" + n for n in sorted(os.listdir(os.path.join(ROOT, "server", "routes")))
+                 if n.endswith(".py")]
+        for name in scan:
             with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
                 text = fh.read()
             if "nexus_warehouse.db" in text or "sqlite3" in text:

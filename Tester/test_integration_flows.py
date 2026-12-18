@@ -19,12 +19,12 @@ sys.path.insert(0, HERE)
 try:
     from flask import Flask
 
-    import database as database_module
-    import usd_sources as services_module
-    import routes as routes_module
-    from auth_session import clear_all_sessions
-    from auth_utils import hash_password
-    from config import DEFAULT_COMPONENT_CONFIG
+    import server.core.database as database_module
+    import server.core.usd_sources as services_module
+    import server.routes.routes as routes_module
+    from server.core.auth_session import clear_all_sessions
+    from server.core.auth_utils import hash_password
+    from server.core.config import DEFAULT_COMPONENT_CONFIG
     from fake_mysql import FakeConnection, FakeMySQLError, create_schema
     DEPS_OK = True
 except ImportError:
@@ -231,7 +231,7 @@ class DataIntegrityProbeTest(FlowBase):
         part = self.part
         self.db.raw.execute("UPDATE parts SET entry_date = ? WHERE id = ?", ("2020-01-01 08:00:00", part["id"]))
         self.db.commit()
-        with patch('routes_parts.datetime') as clock:
+        with patch('server.routes.routes_parts.datetime') as clock:
             clock.now.return_value = datetime(2026, 12, 9, 13, 14, 15)
             response = self.post("/api/save", {"id": part["id"], "val": part["val"], "watt": part["watt"],
                                     "tol": part["tolerance"], "pkg": part["package"], "type": part["type"],

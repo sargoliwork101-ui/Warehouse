@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112
+# نسخه: 0.113
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -16,9 +16,9 @@ from decimal import Decimal
 
 from flask import jsonify, request, Response
 
-import database
-import usd_sources as services
-from routes_common import current_username, get_current_jalali_date
+import server.core.database as database
+import server.core.usd_sources as services
+from server.routes.routes_common import current_username, get_current_jalali_date
 
 
 def register_parts_routes(app, server_state):

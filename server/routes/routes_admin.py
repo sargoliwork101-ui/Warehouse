@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112
+# نسخه: 0.113
 # فایل: routes_admin.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -15,12 +15,12 @@ import json
 import mysql.connector
 from flask import g, jsonify, request
 
-import config
-import database
-import cors_policy
-import db_secrets
-from auth_utils import hash_password, verify_password, parse_permissions_recursive
-from auth_session import rename_user_sessions
+import server.core.config as config
+import server.core.database as database
+import server.core.cors_policy as cors_policy
+import server.core.db_secrets as db_secrets
+from server.core.auth_utils import hash_password, verify_password, parse_permissions_recursive
+from server.core.auth_session import rename_user_sessions
 
 
 def _lock_users_for_admin_change(conn, cursor):

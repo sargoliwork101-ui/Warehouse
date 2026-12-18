@@ -8,18 +8,18 @@ from unittest.mock import Mock, patch
 
 class DatabaseSecretsTest(unittest.TestCase):
     def test_environment_credential_takes_priority(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with patch.dict(os.environ, {'WAREHOUSE_DB_PASSWORD': 'env-secret'}, clear=True):
             self.assertEqual(db_secrets.resolve_password({'password':'legacy'}), 'env-secret')
 
     def test_no_secret_fails_closed(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(db_secrets.SecretError):
                 db_secrets.resolve_password({})
 
     def test_legacy_migration_keeps_original_and_hides_password_in_new_file(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
             path = Path(tmp)/'server_config.json'
             old = {'host':'localhost', 'password':'legacy-secret'}
@@ -32,7 +32,7 @@ class DatabaseSecretsTest(unittest.TestCase):
             self.assertNotIn('legacy-secret', secure.read_text())
 
     def test_plaintext_legacy_is_not_used_without_windows(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True), patch.object(db_secrets, 'is_windows', return_value=False):
             path = Path(tmp)/'server_config.json'; path.write_text('{"password":"old"}')
             with self.assertRaises(db_secrets.SecretError):
@@ -41,8 +41,8 @@ class DatabaseSecretsTest(unittest.TestCase):
 
     def test_server_settings_require_permission_and_do_not_return_password(self):
         from flask import Flask, g
-        import database
-        from routes_admin import register_admin_routes
+        import server.core.database as database
+        from server.routes.routes_admin import register_admin_routes
         with tempfile.TemporaryDirectory() as tmp, patch.object(database, 'SERVER_CONFIG_FILE', str(Path(tmp)/'server_config.json')), patch.dict(os.environ, {'WAREHOUSE_DB_PASSWORD':'very-secret'}, clear=True):
             app = Flask(__name__)
             actor = {'username':'tester', 'role':'operator', 'permissions':{}}
@@ -63,7 +63,7 @@ class DatabaseSecretsTest(unittest.TestCase):
             self.assertNotIn('password', result.get_json())
 
     def test_windows_save_replaces_secret_but_blank_keeps_it_and_get_never_reveals(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True), patch.object(db_secrets, 'is_windows', return_value=True), patch.object(db_secrets, 'protect', side_effect=lambda s: 'encrypted-'+s), patch.object(db_secrets, 'unprotect', side_effect=lambda s: s.removeprefix('encrypted-')):
             path = Path(tmp)/'server_config.json'
             db_secrets.save_settings(path, {'password': 'secret1', 'host': 'old'})
@@ -73,7 +73,7 @@ class DatabaseSecretsTest(unittest.TestCase):
             self.assertEqual(db_secrets.load_connection_settings(path, {})['password'], 'secret2')
 
     def test_migration_failure_does_not_destroy_legacy_configuration(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True), patch.object(db_secrets, 'is_windows', return_value=True), patch.object(db_secrets, 'protect', side_effect=db_secrets.SecretError('fail')):
             path = Path(tmp)/'server_config.json'; original = '{"password":"old"}'; path.write_text(original)
             with self.assertRaises(db_secrets.SecretError):
@@ -82,7 +82,7 @@ class DatabaseSecretsTest(unittest.TestCase):
             self.assertFalse(db_secrets.secure_path(path).exists())
 
     def test_environment_managed_password_cannot_be_changed_via_page(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'WAREHOUSE_DB_PASSWORD':'env'}, clear=True):
             path = Path(tmp)/'server_config.json'
             with self.assertRaises(db_secrets.SecretError):
@@ -90,7 +90,7 @@ class DatabaseSecretsTest(unittest.TestCase):
             self.assertFalse(db_secrets.secure_path(path).exists())
 
     def test_corrupt_secure_file_does_not_fall_back_to_legacy(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'server_config.json'; path.write_text('{"password":"old"}')
             db_secrets.secure_path(path).write_text('bad')
@@ -99,15 +99,15 @@ class DatabaseSecretsTest(unittest.TestCase):
             self.assertTrue(path.exists())
 
     def test_backup_uses_same_environment_password(self):
-        import routes_backup, database
+        import server.routes.routes_backup as routes_backup, server.core.database as database
         with tempfile.TemporaryDirectory() as tmp, patch.object(database, 'SERVER_CONFIG_FILE', str(Path(tmp)/'server_config.json')), patch.dict(os.environ, {'WAREHOUSE_DB_PASSWORD':'backup-secret'}, clear=True):
             settings, _ = routes_backup._backup_settings('mysqldump_path', 'program')
             self.assertEqual(settings['password'], 'backup-secret')
 
     def test_authorized_api_preserves_password_and_rejects_unsupported_platform(self):
         from flask import Flask, g
-        import database, db_secrets
-        from routes_admin import register_admin_routes
+        import server.core.database as database, server.core.db_secrets as db_secrets
+        from server.routes.routes_admin import register_admin_routes
         with tempfile.TemporaryDirectory() as tmp, patch.object(database, 'SERVER_CONFIG_FILE', str(Path(tmp)/'server_config.json')), patch.dict(os.environ, {}, clear=True), patch.object(db_secrets, 'is_windows', return_value=True), patch.object(db_secrets, 'protect', side_effect=lambda s: 'ciphertext'), patch.object(db_secrets, 'unprotect', return_value='original'):
             app = Flask(__name__)
             @app.before_request
@@ -129,7 +129,7 @@ class DatabaseSecretsTest(unittest.TestCase):
             self.assertEqual(db_secrets.load_connection_settings(database.SERVER_CONFIG_FILE, {})['password'], 'original')
 
     def test_bootstrap_does_not_echo_password_and_preserves_old_on_mismatch(self):
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True), patch.object(db_secrets, 'is_windows', return_value=True), patch('getpass.getpass', side_effect=['a','b']):
             path = Path(tmp)/'server_config.json'; path.write_text('{"password":"old"}')
             with self.assertRaises(db_secrets.SecretError):
@@ -142,7 +142,7 @@ class DatabaseSecretsTest(unittest.TestCase):
             self.skipTest('optional real Chromium')
         import subprocess
         import sys
-        import database
+        import server.core.database as database
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from flask_test_server import TestServer
         with tempfile.TemporaryDirectory() as tmp, patch.object(database, 'SERVER_CONFIG_FILE', str(Path(tmp)/'server_config.json')), patch.dict(os.environ, {'WAREHOUSE_DB_PASSWORD':'environment-test-secret'}):
@@ -158,7 +158,7 @@ class DatabaseSecretsTest(unittest.TestCase):
     def test_dpapi_native_contract_handles_result_and_frees_memory(self):
         import ctypes
         from ctypes import wintypes
-        import db_secrets
+        import server.core.db_secrets as db_secrets
         class Blob(ctypes.Structure):
             _fields_ = [('size', wintypes.DWORD), ('data', ctypes.POINTER(ctypes.c_byte))]
         class Function:

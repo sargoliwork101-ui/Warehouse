@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 class MultiUsdSourceTest(unittest.TestCase):
     def test_alanchand_reads_usd_sell_rial_and_converts_to_toman(self):
-        from usd_sources import parse_alanchand
+        from server.core.usd_sources import parse_alanchand
         html = '''<html><h1>Cash IRR</h1><table><thead><tr><th>Currency</th><th>Sell</th><th>Buy</th></tr></thead>
         <tbody><tr><td><a href="/en/currencies-price/usd">US Dollar USD</a></td><td>2,941,000</td><td>2,911,500</td></tr></tbody></table></html>'''
         self.assertEqual(parse_alanchand(html), 294100)
@@ -15,18 +15,18 @@ class MultiUsdSourceTest(unittest.TestCase):
         self.assertIsNone(parse_alanchand(html.replace('/usd"', '/usd-hav"')))
 
     def test_tgju_rejects_unrelated_numbers(self):
-        from usd_sources import parse_tgju
+        from server.core.usd_sources import parse_tgju
         self.assertIsNone(parse_tgju('<div>price_dollar_rl</div><div>1,234,567</div>'))
 
     def test_nerkhsanj_uses_toman_and_retains_source_date(self):
-        from usd_sources import parse_nerkhsanj
+        from server.core.usd_sources import parse_nerkhsanj
         quote = parse_nerkhsanj({'rates': {'dollar': 294050}, 'date': '1405/09/12', 'time': '10:25'})
         self.assertEqual(quote, (294050, '1405/09/12 10:25'))
         for bad in ({'rates': {'dollar': 'NaN'}}, {'rates': {'dollar': -1}}, {'rates': {}}):
             self.assertIsNone(parse_nerkhsanj(bad))
 
     def test_one_slow_source_does_not_hide_other_successes(self):
-        from usd_sources import SourceQuoteManager
+        from server.core.usd_sources import SourceQuoteManager
         unblock = threading.Event()
         def fetch(source):
             if source == 'slow':
@@ -51,12 +51,12 @@ class MultiUsdSourceTest(unittest.TestCase):
             unblock.set()
 
     def test_unverified_zero_or_nonfinite_price_is_not_selectable(self):
-        from usd_sources import parse_nerkhsanj
+        from server.core.usd_sources import parse_nerkhsanj
         for x in (0, -100, 'NaN', 'Infinity', 1000000001, True):
             self.assertIsNone(parse_nerkhsanj({'rates': {'dollar': x}}))
 
     def test_public_sources_are_keyless_and_independently_parsed(self):
-        import usd_sources
+        import server.core.usd_sources as usd_sources
         html = '<html>IRR<table><tr><th>Currency</th><th>Sell</th><th>Buy</th></tr><tr><td><a href="/en/currencies-price/usd">USD</a></td><td>2,941,000</td><td>2,911,500</td></tr></table></html>'
         from unittest.mock import Mock
         responses = {
@@ -71,7 +71,7 @@ class MultiUsdSourceTest(unittest.TestCase):
                 self.assertFalse(get.call_args.kwargs['allow_redirects'])
 
     def test_invalid_and_late_source_does_not_replace_saved_quote(self):
-        from usd_sources import SourceQuoteManager
+        from server.core.usd_sources import SourceQuoteManager
         unblock = threading.Event()
         def slow(_):
             unblock.wait(1)
@@ -91,7 +91,7 @@ class MultiUsdSourceTest(unittest.TestCase):
             unblock.set()
 
     def test_manual_retry_only_requested_source_and_respects_limit(self):
-        from usd_sources import SourceQuoteManager
+        from server.core.usd_sources import SourceQuoteManager
         called = []
         first_done = threading.Event()
         def fetch(source):
@@ -113,7 +113,7 @@ class MultiUsdSourceTest(unittest.TestCase):
             manager.manual_retry('not-a-source')
 
     def test_manual_retry_bypasses_automatic_backoff_after_safety_window(self):
-        from usd_sources import SourceQuoteManager
+        from server.core.usd_sources import SourceQuoteManager
         complete = threading.Event()
         manager = SourceQuoteManager(('one',), lambda _: (complete.set() or (140000, '')))
         manager.items['one']['next_try'] = time.monotonic() + 600
@@ -121,7 +121,7 @@ class MultiUsdSourceTest(unittest.TestCase):
         self.assertTrue(complete.wait(1))
 
     def test_manual_retry_does_not_duplicate_an_inflight_request(self):
-        from usd_sources import SourceQuoteManager
+        from server.core.usd_sources import SourceQuoteManager
         unblock = threading.Event()
         manager = SourceQuoteManager(('one',), lambda _: (unblock.wait(1) and (110000, '')))
         try:

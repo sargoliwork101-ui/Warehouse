@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112
+# نسخه: 0.113
 # فایل: warehouse_app.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -17,8 +17,8 @@ import sys
 
 # بازیابی رمز، حتی وقتی اتصال بانک و صفحه ورود در دسترس نیست.
 if __name__ == '__main__' and sys.argv[1:] == ['--configure-db']:
-    from config import BASE_DIR
-    import db_secrets
+    from server.core.config import BASE_DIR
+    import server.core.db_secrets as db_secrets
     try:
         db_secrets.configure_interactively(os.path.join(BASE_DIR, 'server_config.json'))
         print('Database password saved for this Windows account.')
@@ -45,11 +45,11 @@ if __name__ == '__main__' and sys.argv[1:] == ['--reset-users']:
 from flask import Flask
 
 # ایمپورت ماژول‌های داخلی پروژه جهت پیکربندی و اجرا
-from config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT, BASE_DIR
-from database import init_db
-from legacy_backup import backup_legacy_databases
-from routes import register_routes
-from services import watchdog_service, open_ui_window, wait_until_ready
+from server.core.config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT, BASE_DIR
+from server.core.database import init_db
+from server.core.legacy_backup import backup_legacy_databases
+from server.routes.routes import register_routes
+from server.core.services import watchdog_service, open_ui_window, wait_until_ready
 
 # ------------------------------------------------------------------------------
 # [تگ: پیکربندی اپلیکیشن Flask]

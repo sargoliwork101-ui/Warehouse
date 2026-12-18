@@ -12,8 +12,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-import auth_session  # noqa: E402
-from auth_session import (  # noqa: E402
+import server.core.auth_session as auth_session  # noqa: E402
+from server.core.auth_session import (  # noqa: E402
     clear_all_sessions,
     create_session,
     get_session,

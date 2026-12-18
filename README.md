@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.112-blue)
+![Version](https://img.shields.io/badge/Version-0.113-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)
@@ -118,13 +118,13 @@
 ```plaintext
 H&Y-Warehouse/
 │
-├── warehouse_app.py      # نقطه شروع برنامه (Entry Point)
-├── config.py             # تنظیمات و ثابت‌های سیستم
-├── database.py           # مدیریت اتصال دیتابیس و ایجاد جداول
-├── routes.py             # API Endpoints و منطق سرور
-├── services.py           # سرویس‌های جانبی (قیمت دلار، Watchdog)
-├── auth_utils.py         # توابع امنیتی و هش پسورد
-├── print_settings.py     # تنظیمات چاپ هر کاربر و اعتبارسنجی پروفایل (۰.۸۵)
+├── warehouse_app.py      # نقطه شروع برنامه (Entry Point) — در ریشه می‌ماند
+├── offline_setup.py      # اجرای آفلاین و ساخت نسخهٔ اجرایی (در ریشه)
+├── reset_users.py        # بازنشانی کاربر اصلی (در ریشه)
+│
+├── server/               # بستهٔ سرور — توضیح در server/README.md
+│   ├── core/             # هسته: config, database, services, auth, cors, usd, print, backup
+│   └── routes/           # API: routes.py + هشت ماژول routes_*
 │
 ├── static/               # فایل‌های استاتیک فرانت‌اند
 │   ├── js/               # فرانت‌اند ماژولار — ۸ ماژول (توضیح در static/js/README.md)

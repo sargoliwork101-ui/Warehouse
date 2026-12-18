@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112
+# نسخه: 0.113
 # فایل: routes_backup.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -18,9 +18,9 @@ from datetime import datetime
 
 from flask import jsonify, request, send_file
 
-import config
-import database
-from routes_common import current_username, remove_empty_file
+import server.core.config as config
+import server.core.database as database
+from server.routes.routes_common import current_username, remove_empty_file
 
 
 def _resolve_stored_backup(filename):

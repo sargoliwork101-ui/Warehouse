@@ -4,8 +4,8 @@ import os
 import tempfile
 from unittest.mock import patch
 from test_integration_flows import FlowBase
-from auth_session import create_session
-import cors_policy
+from server.core.auth_session import create_session
+import server.core.cors_policy as cors_policy
 
 
 class CorsPolicyTest(FlowBase):

@@ -15,8 +15,8 @@ sys.path.insert(0, ROOT)
 try:
     from flask import Flask
 
-    from auth_session import clear_all_sessions, create_session
-    from routes import register_routes
+    from server.core.auth_session import clear_all_sessions, create_session
+    from server.routes.routes import register_routes
     DEPS_OK = True
 except ImportError:
     DEPS_OK = False
@@ -72,7 +72,7 @@ class AuthGuardTest(unittest.TestCase):
         # ۰.۱۰۱: خطای دیتابیس ورود (مثلاً «رمز اتصال بانک تنظیم نشده» در EXE تازه)
         # نباید به‌صورت پیام دروغین «نام کاربری یا رمز عبور اشتباه» به فرانت برسد.
         from unittest.mock import patch
-        with patch("database.get_db_connection",
+        with patch("server.core.database.get_db_connection",
                    side_effect=RuntimeError("رمز اتصال بانک تنظیم نشده است.")):
             response = self.client.post("/api/login", json={"username": "x", "password": "y"})
         self.assertEqual(response.status_code, 500)

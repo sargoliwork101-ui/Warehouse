@@ -24,7 +24,7 @@ from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import usd_sources  # noqa: E402
+import server.core.usd_sources as usd_sources  # noqa: E402
 
 
 def _strip_comments(text, kind):
@@ -153,8 +153,8 @@ class UsdAutoFetchToggleTest(unittest.TestCase):
 
     def test_status_and_quotes_report_the_flag(self):
         from flask import Flask
-        from auth_session import clear_all_sessions, create_session
-        from routes import register_routes
+        from server.core.auth_session import clear_all_sessions, create_session
+        from server.routes.routes import register_routes
         clear_all_sessions()
         app = Flask(__name__)
         app.config['TESTING'] = True
@@ -177,8 +177,8 @@ class UsdAutoFetchToggleTest(unittest.TestCase):
 
     def test_toggle_endpoint_contract(self):
         from flask import Flask
-        from auth_session import clear_all_sessions, create_session
-        from routes import register_routes
+        from server.core.auth_session import clear_all_sessions, create_session
+        from server.routes.routes import register_routes
         clear_all_sessions()
         app = Flask(__name__)
         app.config['TESTING'] = True

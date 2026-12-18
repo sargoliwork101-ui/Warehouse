@@ -3,7 +3,7 @@ import re
 import json
 import time
 from datetime import datetime
-from database import get_db_connection
+from server.core.database import get_db_connection
 
 
 def parse_tgju(html):

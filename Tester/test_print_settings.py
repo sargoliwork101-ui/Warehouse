@@ -18,10 +18,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE))
 
 try:
-    from auth_session import create_session
+    from server.core.auth_session import create_session
     from test_integration_flows import FlowBase
-    import database
-    import print_settings
+    import server.core.database as database
+    import server.core.print_settings as print_settings
     DEPS_OK = True
 except ImportError:
     DEPS_OK = False
@@ -143,12 +143,12 @@ class PrintSettingsValidationTest(unittest.TestCase):
 
 class PrintSettingsSourceContractTest(unittest.TestCase):
     def test_module_is_wired_and_table_added(self):
-        routes = (ROOT / 'routes.py').read_text(encoding='utf-8')
-        self.assertIn('from routes_print_settings import register_print_settings_routes', routes)
+        routes = (ROOT / 'server/routes/routes.py').read_text(encoding='utf-8')
+        self.assertIn('from server.routes.routes_print_settings import register_print_settings_routes', routes)
         self.assertIn('register_print_settings_routes(app, server_state)', routes)
-        database_source = (ROOT / 'database.py').read_text(encoding='utf-8')
+        database_source = (ROOT / 'server/core/database.py').read_text(encoding='utf-8')
         self.assertIn('CREATE TABLE IF NOT EXISTS print_settings', database_source)
-        source = (ROOT / 'routes_print_settings.py').read_text(encoding='utf-8')
+        source = (ROOT / 'server/routes/routes_print_settings.py').read_text(encoding='utf-8')
         self.assertIn("'/api/print-settings'", source.replace('"', "'"))
 
     def test_all_print_templates_open_with_token_and_report_name(self):

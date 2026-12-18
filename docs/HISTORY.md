@@ -877,6 +877,22 @@
 - **تست قرمز اول:** دو آزمون در `test_auth_guard` — (۱) پاسخ ۵۰۰ ورود باید `message` واقعی («تنظیم نشده») داشته باشد؛ (۲) فرانت باید `data.message || data.error` داشته باشد. پیش از اصلاح هر دو شکست خوردند، حالا ۹/۹ سبز است.
 - **راه‌حل عملی برای کاربر:** کنار EXE فایل `configure_database.bat` را یک بار اجرا و رمز root MySQL را وارد کند (ذخیره امن DPAPI کنار همان EXE)؛ اگر رمز حساب برنامه را فراموش کرده، `reset_users.bat` حساب اصلی را به `admin`/`admin` بازمی‌نشاند.
 
+### ۰.۱۱۳ — معماری ماژولار سمت سرور: پکیج server/ با core و routes (۱۴۰۵/۰۹/۲۳)
+
+**درخواست کاربر:** «اونم انجام بده» — ادامهٔ بازآرایی ۰.۱۱۲ برای فایل‌های پایتون سرور، با همان قید «نباید برنامه اصلاً از کار بیفته».
+
+**تغییرات:**
+- **۲۰ فایل پایتون از ریشه به پکیج `server/` منتقل شد:** `server/core/` (config، database، services، auth_utils، auth_session، db_secrets، cors_policy، usd_sources، print_settings، legacy_backup، purchase_excel) و `server/routes/` (routes.py + هشت `routes_*`). نقطه‌ورودها `warehouse_app.py`، `offline_setup.py` و `reset_users.py` **در ریشه ماندند** چون `tools/*.bat`، نشانگر safe_config_update و ساخت اینستالر مستقیماً همین‌ها را صدا می‌زنند.
+- **بازنویسی import ها:** ۴۷ خط import داخلی در کد + همهٔ import های تست‌ها به فرم `from server.core.config import ...` / `import server.core.database as database` بازنویسی شد (الگوی واحد، صفر باقی‌مانده).
+- **اصلاح مسیرهای `__file__`:** `BASE_DIR` در `config.py` حالا دو سطح بالاتر (ریشهٔ پروژه) حساب می‌شود؛ مسیر آیکون در `services.py` هم‌طور. فقط همین دو مکان در کل پروژه از `__file__` استفاده می‌کردند.
+- **`offline_setup.py`:** فهرست `SOURCE_FILES` به مسیرهای نسبت جدید + سه `__init__.py` به‌روز شد (۲۶ فایل) و `stage_sources` پوشه‌های مقصد را می‌سازد تا ساخت نسخهٔ اجرایی (PyInstaller) بسته را دنبال کند. `build_installer.bat` نسخه را از `server/core/config.py` می‌خواند.
+- **تست‌های مسیری به‌روز شدند:** `test_project_structure` (فایل‌های ضروری + اسکن sqlite)، `test_api_contract` و `test_endpoint_inventory` (پیمایش `server/routes/`)، `test_security_audit`، `test_version_consistency`، `test_release_hygiene`، `test_print_settings`، `test_jalali_date`، `test_settings_menu`، `test_backup_routes` + رفع importهای چندتایی و `patch`های رشته‌ای (`server.core.database.get_db_connection` و …).
+- **مستندات:** `server/README.md` + `CHANGELOG.md` و برای هر ماژول `core/` و `routes/` همین دو فایل؛ درخت `README.md` ریشه به‌روز شد.
+
+**تست‌ها:** کل مجموعه از ریشه بعد از این تغییر: **۶۰۳ تست OK (۱۵ اسکیپ)**.
+
+- **نسخه ۰.۱۱۳.**
+
 ### ۰.۱۱۲ — معماری ماژولار: پوشه‌های موضوعی + مستندات هر ماژول (۱۴۰۵/۰۹/۲۳)
 
 **درخواست کاربر:** «میخوام پروژه مرتب و ماژولار باشه و در زمان پیدا کردن بشه راحت پیداشون کرد. میخوام معماری یک برنامه حرفه ای رو داشته باشه و در هر پوشه یک توضیح و تاریخچه تغییرات اون ماژول وجود داشته باشه» + «نباید برنامه اصلاً از کار بیفته.»

@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112
+# نسخه: 0.113
 # فایل: routes_auth.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -9,18 +9,18 @@
 # اتصال با register_routes در routes.py انجام می‌شود.
 # ==============================================================================
 
-import routes_common
+import server.routes.routes_common as routes_common
 import os
 import time
 import threading
 
 from flask import jsonify, request, Response, g
 
-import config
-import database
-from auth_utils import hash_password, verify_password, password_needs_upgrade, parse_permissions_recursive
-from auth_session import create_session, get_session, revoke_session
-from routes_common import PUBLIC_API_PATHS, current_username, extract_request_token
+import server.core.config as config
+import server.core.database as database
+from server.core.auth_utils import hash_password, verify_password, password_needs_upgrade, parse_permissions_recursive
+from server.core.auth_session import create_session, get_session, revoke_session
+from server.routes.routes_common import PUBLIC_API_PATHS, current_username, extract_request_token
 
 
 def register_auth_routes(app, server_state):

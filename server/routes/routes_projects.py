@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112
+# نسخه: 0.113
 # فایل: routes_projects.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -12,10 +12,10 @@
 
 import time
 from flask import jsonify, request, send_file
-from purchase_excel import build_purchase_xlsx
+from server.core.purchase_excel import build_purchase_xlsx
 
-import database
-from routes_common import current_username, get_current_jalali_date
+import server.core.database as database
+from server.routes.routes_common import current_username, get_current_jalali_date
 
 
 def register_projects_routes(app, server_state):

@@ -11,8 +11,9 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def route_files():
     """همهٔ فایل‌های مسیر: routes.py و ماژول‌های routes_*.py"""
-    return [os.path.join(ROOT, name) for name in sorted(os.listdir(ROOT))
-            if name == "routes.py" or (name.startswith("routes_") and name.endswith(".py"))]
+    routes_dir = os.path.join(ROOT, "server", "routes")
+    return [os.path.join(routes_dir, name) for name in sorted(os.listdir(routes_dir))
+            if name.startswith("routes") and name.endswith(".py")]
 
 ROUTES = route_files()
 JS_DIR = os.path.join(ROOT, "static", "js")

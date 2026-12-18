@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 try:
     import mysql.connector
-    import database
+    import server.core.database as database
     # کلاس خطای واقعی در لحظه import ذخیره می‌شود؛ چون برخی تست‌های دیگر
     # (مثلاً test_backup_routes) آن را سراسری به فیک عوض می‌کنند و برمی‌گردانند.
     REAL_ERROR = mysql.connector.Error

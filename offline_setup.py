@@ -17,12 +17,17 @@ ROOT = Path(__file__).resolve().parent
 WHEELS = ROOT / 'vendor' / 'app-wheels'
 VENV = ROOT / '.warehouse-venv'
 PORTABLE_ASSETS = ('index.html', 'static')
-SOURCE_FILES = ('warehouse_app.py', 'offline_setup.py', 'config.py', 'database.py',
-                'legacy_backup.py', 'auth_session.py', 'auth_utils.py', 'cors_policy.py', 'db_secrets.py', 'purchase_excel.py',
-                'print_settings.py', 'routes_print_settings.py',
-                'routes.py', 'routes_admin.py', 'routes_auth.py', 'routes_backup.py',
-                'routes_common.py', 'routes_entry_receipts.py', 'routes_parts.py',
-                'routes_projects.py', 'reset_users.py', 'services.py', 'usd_sources.py')
+SOURCE_FILES = ('warehouse_app.py', 'offline_setup.py', 'reset_users.py',
+                'server/__init__.py', 'server/core/__init__.py', 'server/routes/__init__.py',
+                'server/core/config.py', 'server/core/database.py', 'server/core/legacy_backup.py',
+                'server/core/auth_session.py', 'server/core/auth_utils.py', 'server/core/cors_policy.py',
+                'server/core/db_secrets.py', 'server/core/purchase_excel.py', 'server/core/print_settings.py',
+                'server/core/services.py', 'server/core/usd_sources.py',
+                'server/routes/routes.py', 'server/routes/routes_common.py',
+                'server/routes/routes_auth.py', 'server/routes/routes_parts.py',
+                'server/routes/routes_entry_receipts.py', 'server/routes/routes_projects.py',
+                'server/routes/routes_admin.py', 'server/routes/routes_backup.py',
+                'server/routes/routes_print_settings.py')
 CLEAN_DB_CONFIG = "DB_CONFIG = {'host': '127.0.0.1', 'user': 'root', " \
                   "'database': 'HY', 'port': 3306, 'charset': 'utf8mb4', " \
                   "'collation': 'utf8mb4_unicode_ci'}\n"
@@ -116,8 +121,10 @@ def stage_sources(stage):
         source = ROOT / name
         if source.is_symlink() or not source.is_file():
             raise RuntimeError('Missing or unsafe source file: ' + name)
-        if name != 'config.py':
-            shutil.copy2(source, stage / name)
+        destination = stage / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if Path(name).name != 'config.py':
+            shutil.copy2(source, destination)
             continue
         text = source.read_text(encoding='utf-8')
         tree = ast.parse(text)
@@ -128,7 +135,7 @@ def stage_sources(stage):
         node = assignments[0]
         lines = text.splitlines(keepends=True)
         lines[node.lineno - 1:node.end_lineno] = [CLEAN_DB_CONFIG]
-        (stage / name).write_text(''.join(lines), encoding='utf-8')
+        destination.write_text(''.join(lines), encoding='utf-8')
 
 
 def copy_portable_assets(destination):

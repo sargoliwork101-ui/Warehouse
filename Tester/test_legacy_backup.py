@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 try:
-    import legacy_backup
+    import server.core.legacy_backup as legacy_backup
     DEPS_OK = True
 except ImportError:
     DEPS_OK = False

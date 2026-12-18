@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.113 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -16,8 +16,8 @@ import urllib.request
 import webbrowser
 
 # نام‌های قدیمی برای سازگاری کدهای بیرونی؛ پیاده‌سازی در ماژول نرخ دلار است.
-from usd_sources import USD_CACHE, USD_RETRY_SECONDS, SCRAPING_AVAILABLE
-from usd_sources import fetch_daily_usd_price, _use_saved_usd_price, _mark_usd_failure
+from server.core.usd_sources import USD_CACHE, USD_RETRY_SECONDS, SCRAPING_AVAILABLE
+from server.core.usd_sources import fetch_daily_usd_price, _use_saved_usd_price, _mark_usd_failure
 
 
 # ------------------------------------------------------------------------------
@@ -65,8 +65,9 @@ def watchdog_service(server_state, timeout):
 # دسترس نبود، پنجره مثل قبل باز شود.
 # ------------------------------------------------------------------------------
 def _window_ico_path():
-    """مسیر ico در هر دو حالت اجرا: منبع (کنار services.py) و نسخه فشرده (_internal)."""
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'installer_config', 'warehouse.ico')
+    """مسیر ico در هر دو حالت اجرا: منبع (ریشهٔ پروژه/‌installer_config) و نسخه فشرده (_internal)."""
+    return os.path.abspath(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), '..', '..', 'installer_config', 'warehouse.ico'))
 
 
 def _apply_window_icon(window):

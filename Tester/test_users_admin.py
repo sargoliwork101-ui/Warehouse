@@ -20,11 +20,11 @@ sys.path.insert(0, HERE)
 try:
     from flask import Flask
 
-    import routes as routes_module
-    from auth_session import clear_all_sessions
-    import database as database_module
-    from auth_utils import hash_password, verify_password, parse_permissions_recursive
-    from config import DEFAULT_COMPONENT_CONFIG
+    import server.routes.routes as routes_module
+    from server.core.auth_session import clear_all_sessions
+    import server.core.database as database_module
+    from server.core.auth_utils import hash_password, verify_password, parse_permissions_recursive
+    from server.core.config import DEFAULT_COMPONENT_CONFIG
     from fake_mysql import FakeConnection, FakeMySQLError, create_schema
     DEPS_OK = True
 except ImportError:
@@ -226,7 +226,7 @@ class UsersTest(unittest.TestCase):
         self.assertEqual(self.client.post(url, json={'id': uid, 'password': 'admin'}, headers=headers).status_code, 409)
 
     def test_primary_rename_updates_existing_session_identity(self):
-        from auth_session import get_session
+        from server.core.auth_session import get_session
         user = self.client.get('/api/users', headers=self.headers).get_json()[0]
         response = self.post('/api/users/save', {'id': user['id'], 'username': 'manager', 'role':'admin', 'permissions': {}})
         self.assertEqual(response.status_code, 200)

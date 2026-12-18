@@ -103,7 +103,7 @@ class EntryReceiptsTest(FlowBase):
         self.assertEqual(self.get('/api/entry-receipts/' + self.key).status_code, 404)
 
     def test_reject_unauthorized_session(self):
-        from auth_session import create_session
+        from server.core.auth_session import create_session
         token = create_session('other', 'operator', {})
         r = self.client.post('/api/entry-receipts', json={'request_id':self.key,'items':[self.row(self.parts[0])]}, headers={'Authorization':'Bearer '+token})
         self.assertEqual(r.status_code, 403)
@@ -171,7 +171,7 @@ class EntryReceiptsUiTest(FlowBase):
                 self.assertIn('FOOTERMARK',text)
 
     def test_buy_date_validation_handles_persian_and_leap_year(self):
-        from routes_entry_receipts import normalize_purchase_date
+        from server.routes.routes_entry_receipts import normalize_purchase_date
         self.assertEqual(normalize_purchase_date('۱۴۰۳/۱۲/۳۰'), '1403/12/30')
         self.assertEqual(normalize_purchase_date('1405/9/1'), '1405/09/01')
         for bad in ('1405/12/30', '1405/13/01', '1405/07/31', 'wrong'):

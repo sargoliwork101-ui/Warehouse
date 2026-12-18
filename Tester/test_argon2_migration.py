@@ -1,7 +1,7 @@
 """Argon2id migration must preserve existing accounts and never accept wrong passwords."""
 import hashlib
 from test_integration_flows import FlowBase
-from auth_utils import hash_password
+from server.core.auth_utils import hash_password
 
 
 def old_hash(password):
@@ -20,7 +20,7 @@ class PasswordMigrationTest(FlowBase):
         return self.client.post('/api/login',json={'username':username,'password':password})
 
     def test_hash_is_random_argon2id_and_verifiable(self):
-        from auth_utils import verify_password
+        from server.core.auth_utils import verify_password
         first, second = hash_password('یک رمز امن'),hash_password('یک رمز امن')
         self.assertTrue(first.startswith('$argon2id$'))
         self.assertNotEqual(first,second)
@@ -47,7 +47,7 @@ class PasswordMigrationTest(FlowBase):
 
     def test_migration_commit_failure_does_not_issue_token_or_lose_old_password(self):
         from unittest.mock import patch
-        from auth_session import session_count
+        from server.core.auth_session import session_count
         self.legacy()
         before = session_count()
         with patch.object(self.db, 'commit', side_effect=RuntimeError('commit failed')):

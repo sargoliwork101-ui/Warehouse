@@ -11,7 +11,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from auth_utils import hash_password, verify_password, parse_permissions_recursive  # noqa: E402
+from server.core.auth_utils import hash_password, verify_password, parse_permissions_recursive  # noqa: E402
 
 
 class HashPasswordTest(unittest.TestCase):

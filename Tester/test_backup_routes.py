@@ -22,11 +22,11 @@ sys.path.insert(0, HERE)
 try:
     from flask import Flask
 
-    import database as database_module
-    import config as config_module
-    import routes as routes_module
-    from auth_session import clear_all_sessions
-    from auth_utils import hash_password
+    import server.core.database as database_module
+    import server.core.config as config_module
+    import server.routes.routes as routes_module
+    from server.core.auth_session import clear_all_sessions
+    from server.core.auth_utils import hash_password
     from fake_mysql import FakeConnection, FakeMySQLError, create_schema
     DEPS_OK = True
 except ImportError:
@@ -204,7 +204,7 @@ class BackupRoutesTest(unittest.TestCase):
                 self.assertTrue(os.path.exists(path))
 
     def test_reject_direct_paths_and_windows_drive_names(self):
-        from routes_backup import _resolve_stored_backup
+        from server.routes.routes_backup import _resolve_stored_backup
         for name in ('../outside.sql', r'..\outside.sql', r'C:\outside.sql', 'C:outside.sql', '/tmp/outside.sql', r'outside.sql\x', '.', '..', 'file.txt'):
             with self.subTest(name=name):
                 with self.assertRaises(ValueError): _resolve_stored_backup(name)
@@ -247,7 +247,7 @@ class BackupRoutesTest(unittest.TestCase):
                 os.unlink(path)
                 os.symlink(outside, path)
             return original(filename, flags, *args, **kwargs)
-        with mock.patch('routes_backup.os.open', side_effect=swap_before_open):
+        with mock.patch('server.routes.routes_backup.os.open', side_effect=swap_before_open):
             response = self.client.get('/api/backup/download/normal.sql', headers=self.headers)
         self.assertEqual(response.status_code, 400)
         self.assertNotIn(b'outside secret', response.data)
@@ -319,7 +319,7 @@ class BackupRoutesTest(unittest.TestCase):
     # ------------------------------------- رمز فقط در env، نه در آرگومان فرمان
     def test_backup_source_never_puts_password_on_command_line(self):
         """هیچ فرمان mysqldump/mysql نباید --password داشته باشد (قانون ۶)."""
-        src = open(os.path.join(ROOT, "routes_backup.py"), encoding="utf-8").read()
+        src = open(os.path.join(ROOT, "server", "routes", "routes_backup.py"), encoding="utf-8").read()
         self.assertNotIn("--password", src, "رمز در آرگومان فرمان نوشته شده است")
         self.assertIn("MYSQL_PWD", src, "رمز باید از متغیر محیطی MYSQL_PWD داده شود")
 

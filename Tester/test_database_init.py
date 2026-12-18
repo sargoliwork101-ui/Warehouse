@@ -15,8 +15,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 try:
-    import database
-    from auth_utils import hash_password, verify_password
+    import server.core.database as database
+    from server.core.auth_utils import hash_password, verify_password
     from fake_mysql import FakeConnection, FakeMySQLError
     DEPS_OK = True
 except ImportError:

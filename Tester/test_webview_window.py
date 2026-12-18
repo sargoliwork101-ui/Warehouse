@@ -19,7 +19,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import services  # noqa: E402
+import server.core.services as services  # noqa: E402
 import offline_setup  # noqa: E402
 
 URL = 'http://127.0.0.1:8090/'

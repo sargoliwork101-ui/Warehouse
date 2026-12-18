@@ -20,12 +20,12 @@ if HERE not in sys.path:
 from flask import Flask  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
 
-import database  # noqa: E402
+import server.core.database as database  # noqa: E402
 import mysql.connector  # noqa: E402
-import routes  # noqa: E402
-import usd_sources as services  # noqa: E402
-from auth_utils import hash_password  # noqa: E402
-from config import DEFAULT_COMPONENT_CONFIG  # noqa: E402
+import server.routes.routes as routes  # noqa: E402
+import server.core.usd_sources as services  # noqa: E402
+from server.core.auth_utils import hash_password  # noqa: E402
+from server.core.config import DEFAULT_COMPONENT_CONFIG  # noqa: E402
 from fake_mysql import FakeConnection, FakeMySQLError, create_schema  # noqa: E402
 
 

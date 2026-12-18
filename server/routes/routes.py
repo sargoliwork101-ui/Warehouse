@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112
+# نسخه: 0.113
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -14,7 +14,7 @@
 # تست test_endpoint_inventory فهرست ۳۸ اندپوینت را قفل می‌کند.
 # ==============================================================================
 
-from routes_common import (
+from server.routes.routes_common import (
     GLOBAL_INDEX_CACHE,
     PUBLIC_API_PATHS,
     current_username,
@@ -23,14 +23,14 @@ from routes_common import (
     gregorian_to_jalali,
     remove_empty_file,
 )
-from routes_auth import register_auth_routes
-from routes_parts import register_parts_routes
-from routes_entry_receipts import register_entry_receipts_routes
-from routes_projects import register_projects_routes
-from routes_admin import register_admin_routes
-from routes_backup import register_backup_routes
-from routes_print_settings import register_print_settings_routes
-from cors_policy import install_cors
+from server.routes.routes_auth import register_auth_routes
+from server.routes.routes_parts import register_parts_routes
+from server.routes.routes_entry_receipts import register_entry_receipts_routes
+from server.routes.routes_projects import register_projects_routes
+from server.routes.routes_admin import register_admin_routes
+from server.routes.routes_backup import register_backup_routes
+from server.routes.routes_print_settings import register_print_settings_routes
+from server.core.cors_policy import install_cors
 
 # این نام‌ها برای سازگاری با کد و تست‌های قبلی از routes قابل دسترسی می‌مانند
 __all__ = [

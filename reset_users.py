@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import socket
 
-from auth_utils import hash_password
+from server.core.auth_utils import hash_password
 
 
 class ResetError(RuntimeError):
@@ -60,8 +60,8 @@ def reset_accounts(conn):
 
 
 def main():
-    import database
-    from config import API_PORT
+    import server.core.database as database
+    from server.core.config import API_PORT
     print('WARNING: This deletes all other application users and resets the primary administrator.')
     print('Stop ALL Warehouse servers first, and make a secure MySQL backup before proceeding.')
     print('Inventory, projects and transaction history are not deliberately removed.')

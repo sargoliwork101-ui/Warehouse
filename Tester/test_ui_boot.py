@@ -24,12 +24,12 @@ try:
     from flask import Flask
     from werkzeug.serving import make_server
 
-    import database as database_module
-    import usd_sources as services_module
-    import routes as routes_module
-    from auth_session import clear_all_sessions
-    from auth_utils import hash_password
-    from config import DEFAULT_COMPONENT_CONFIG
+    import server.core.database as database_module
+    import server.core.usd_sources as services_module
+    import server.routes.routes as routes_module
+    from server.core.auth_session import clear_all_sessions
+    from server.core.auth_utils import hash_password
+    from server.core.config import DEFAULT_COMPONENT_CONFIG
     from fake_mysql import FakeConnection, FakeMySQLError, create_schema
     DEPS_OK = True
 except ImportError:

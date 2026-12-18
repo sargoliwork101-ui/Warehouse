@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.112 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.113 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -12,9 +12,9 @@ import mysql.connector
 import json 
 import os
 import re
-from config import DB_CONFIG, DEFAULT_COMPONENT_CONFIG, BASE_DIR
-import db_secrets
-from auth_utils import hash_password
+from server.core.config import DB_CONFIG, DEFAULT_COMPONENT_CONFIG, BASE_DIR
+import server.core.db_secrets as db_secrets
+from server.core.auth_utils import hash_password
 
 # مسیر فایل تنظیمات سرور برای زمانی که دیتابیس توسط ادمین در پنل تغییر یافته است
 SERVER_CONFIG_FILE = os.path.join(BASE_DIR, 'server_config.json')

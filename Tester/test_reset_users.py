@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fake_mysql import FakeConnection, create_schema
-from auth_utils import hash_password, verify_password
+from server.core.auth_utils import hash_password, verify_password
 
 class ResetUsersTest(unittest.TestCase):
     def setUp(self):
@@ -35,7 +35,7 @@ class ResetUsersTest(unittest.TestCase):
         self.assertEqual(self.db.raw.execute('SELECT COUNT(*) FROM users').fetchone()[0],2)
 
     def test_empty_database_default_admin_password_is_lowercase(self):
-        import database
+        import server.core.database as database
         db=FakeConnection(); create_schema(db)
         with mock.patch.object(database, 'get_db_connection', return_value=db): database.init_db()
         row=db.raw.execute("SELECT password FROM users WHERE username='admin'").fetchone()
@@ -75,13 +75,13 @@ class ResetUsersTest(unittest.TestCase):
         self.assertEqual(db.raw.execute("SELECT value FROM app_config WHERE `key`='primary_admin_id'").fetchone()[0],str(users[0]['id']))
 
     def test_cancelled_cli_does_not_connect_to_database(self):
-        import reset_users, database
+        import reset_users, server.core.database as database
         with mock.patch.object(reset_users.socket, 'create_connection', side_effect=OSError()), mock.patch('builtins.input', return_value='no'), mock.patch.object(database,'get_db_connection') as connect:
             self.assertEqual(reset_users.main(), 1)
             connect.assert_not_called()
 
     def test_running_server_prevents_cli_reset(self):
-        import reset_users, database
+        import reset_users, server.core.database as database
         with mock.patch.object(reset_users.socket, 'create_connection') as sock, mock.patch.object(database,'get_db_connection') as connect:
             self.assertEqual(reset_users.main(),1);connect.assert_not_called()
 
@@ -107,7 +107,7 @@ class ResetUsersTest(unittest.TestCase):
         self.assertIn('nexus_warehouse.db-wal', ignore)
 
     def test_closed_prompt_cancels_without_database_connection(self):
-        import reset_users, database
+        import reset_users, server.core.database as database
         with mock.patch.object(reset_users.socket, 'create_connection', side_effect=OSError()), mock.patch('builtins.input', side_effect=EOFError), mock.patch.object(database,'get_db_connection') as connect:
             self.assertEqual(reset_users.main(), 1)
             connect.assert_not_called()

@@ -11,11 +11,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 VERSIONED_FILES = [
     "warehouse_app.py",
-    "config.py",
-    "database.py",
-    "routes.py",
-    "services.py",
-    "auth_utils.py",
+    "server/core/config.py",
+    "server/core/database.py",
+    "server/routes/routes.py",
+    "server/core/services.py",
+    "server/core/auth_utils.py",
     "index.html",
 ]
 
@@ -45,7 +45,7 @@ class VersionConsistencyTest(unittest.TestCase):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
             badge = README_BADGE_RE.search(fh.read())
         self.assertIsNotNone(badge, "بج نسخه در README پیدا نشد")
-        code_version = header_version(os.path.join(ROOT, "database.py"))
+        code_version = header_version(os.path.join(ROOT, "server/core/database.py"))
         self.assertEqual(
             badge.group(1), code_version,
             f"نسخه README ({badge.group(1)}) با نسخه کد ({code_version}) یکی نیست",

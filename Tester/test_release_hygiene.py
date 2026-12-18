@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def current_version():
-    head = (ROOT / 'config.py').read_text(encoding='utf-8')[:500]
+    head = (ROOT / 'server/core/config.py').read_text(encoding='utf-8')[:500]
     match = re.search(r'نسخه:\s*([0-9.]+)', head)
     if not match:
         raise AssertionError('نسخهٔ جاری در سربرگ config.py پیدا نشد')
@@ -49,7 +49,7 @@ class WindowIconUsesWin32Test(unittest.TestCase):
     """آیکون پنجره باید با Win32 (ctypes) اعمال شود، نه pythonnet بی‌صدا."""
 
     def test_services_uses_wm_seticon_not_system_drawing(self):
-        src = (ROOT / 'services.py').read_text(encoding='utf-8')
+        src = (ROOT / 'server/core/services.py').read_text(encoding='utf-8')
         self.assertIn('_apply_window_icon', src)
         self.assertIn('events.shown', src)
         self.assertIn('WM_SETICON', src, 'آیکون باید با پیام Win32 WM_SETICON باشد')

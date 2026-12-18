@@ -6,7 +6,7 @@ import tempfile
 from urllib.parse import urlsplit
 
 from flask import request
-import config
+import server.core.config as config
 
 ORIGINS_FILE = os.path.join(config.BASE_DIR, 'allowed_origins.json')
 MAX_ORIGINS = 32

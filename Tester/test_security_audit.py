@@ -11,9 +11,12 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-ROUTE_FILES = ["routes.py", "routes_common.py", "routes_auth.py", "routes_parts.py",
-               "routes_projects.py", "routes_admin.py", "routes_backup.py"]
-FILES = ["warehouse_app.py", "config.py", "database.py", "services.py", "auth_utils.py"] + ROUTE_FILES
+ROUTE_FILES = ["server/routes/routes.py", "server/routes/routes_common.py",
+               "server/routes/routes_auth.py", "server/routes/routes_parts.py",
+               "server/routes/routes_projects.py", "server/routes/routes_admin.py",
+               "server/routes/routes_backup.py"]
+FILES = ["warehouse_app.py", "server/core/config.py", "server/core/database.py",
+         "server/core/services.py", "server/core/auth_utils.py"] + ROUTE_FILES
 
 
 def read(name):
@@ -38,7 +41,7 @@ def find_lines(name, pattern):
 class SecurityAuditTest(unittest.TestCase):
     def test_password_not_hardcoded(self):
         """رمز دیتابیس نباید در کد پایتون هارد‌کد باشد."""
-        self.assertEqual(find_lines("config.py", r"['\"]password['\"]\s*:"), [],
+        self.assertEqual(find_lines("server/core/config.py", r"['\"]password['\"]\s*:"), [],
                          "رمز در config.py هارد‌کد شده (config.py:36)")
 
     def test_secret_files_not_committed(self):
@@ -74,7 +77,7 @@ class SecurityAuditTest(unittest.TestCase):
 
     def test_password_hash_is_salted(self):
         """رمز یکسان باید هر بار Argon2id متفاوت و قابل اعتبارسنجی تولید کند."""
-        from auth_utils import hash_password, verify_password
+        from server.core.auth_utils import hash_password, verify_password
         first, second = hash_password('sample password'), hash_password('sample password')
         self.assertTrue(first.startswith('$argon2id$'))
         self.assertNotEqual(first, second)
@@ -109,7 +112,7 @@ class SecurityAuditTest(unittest.TestCase):
         الگوی خط‌به‌خط بالا فقط `except: pass` در یک خط را می‌گیرد؛ این آزمون
         خط `except:` را حتی اگر `pass` در خط بعد باشد شناسایی می‌کند.
         """
-        hits = find_lines("database.py", r"^\s*except\s*:\s*$")
+        hits = find_lines("server/core/database.py", r"^\s*except\s*:\s*$")
         self.assertEqual(hits, [], f"except لخت بدون ثبت خطا: {hits}")
 
 

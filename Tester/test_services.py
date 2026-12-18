@@ -17,8 +17,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 try:
-    import services
-    import usd_sources
+    import server.core.services as services
+    import server.core.usd_sources as usd_sources
     from fake_mysql import FakeConnection, create_schema
     DEPS_OK = usd_sources.SCRAPING_AVAILABLE
 except ImportError:

@@ -39,7 +39,7 @@ if not defined SRCDIR (
 
 rem App version from the config.py header (first d+.d+ in the first bytes)
 set "APPVER="
-for /f "usebackq delims=" %%v in (`%PY% -c "import re,io;print(re.search(r'\d+\.\d+',io.open('config.py',encoding='utf-8').read(300)).group(0))"`) do set "APPVER=%%v"
+for /f "usebackq delims=" %%v in (`%PY% -c "import re,io;print(re.search(r'\d+\.\d+',io.open('server/core/config.py',encoding='utf-8').read(300)).group(0))"`) do set "APPVER=%%v"
 if not defined APPVER (
   echo [ERROR] Could not read the version from config.py.
   pause

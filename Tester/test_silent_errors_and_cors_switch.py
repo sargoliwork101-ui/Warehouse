@@ -14,7 +14,7 @@ class SilentBackupTest(BackupRoutesTest):
         stored = os.path.join(self.backup_dir, 'backup.sql')
         with open(stored, 'w', encoding='utf-8') as f:
             f.write('CREATE TABLE t (id int);')
-        with patch('routes_backup.subprocess.run') as run:
+        with patch('server.routes.routes_backup.subprocess.run') as run:
             responses = [self.client.post('/api/backup/create', json={}, headers=self.headers),
                          self.client.post('/api/backup/restore/backup.sql', headers=self.headers),
                          self.client.post('/api/backup/restore_upload', data={'file': (io.BytesIO(b'SELECT 1;'), 'x.sql')}, headers=self.headers)]
@@ -76,7 +76,7 @@ class CorsSwitchTest(CorsPolicyTest):
 
     def test_legacy_list_and_unauthorized_toggle(self):
         import json
-        from auth_session import create_session
+        from server.core.auth_session import create_session
         with open(self.config_path, 'w') as f: json.dump(['https://trusted.example'], f)
         path='/api/admin/allowed-origins'
         self.assertTrue(self.get(path).get_json()['protection_enabled'])

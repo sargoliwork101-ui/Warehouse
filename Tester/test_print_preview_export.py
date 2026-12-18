@@ -76,7 +76,7 @@ class PrintPreviewExportTest(FlowBase):
                 [1, 'CODE', 'نام', 'مشخصات', 'فروشنده', 'A1', 5, 2, 3, 4, 0, .3969, 115490],
                 [2, 'CODE2', 'نام', 'مشخصات', 'فروشنده', 'A2', 5, 2, 3, 4, None, .053429, 15547]]
         original = json.loads(json.dumps(rows))
-        from purchase_excel import build_purchase_xlsx
+        from server.core.purchase_excel import build_purchase_xlsx
         build_purchase_xlsx(rows)
         self.assertEqual(rows, original)
         res = self.post('/api/projects/purchase-xlsx', {'rows': rows})
