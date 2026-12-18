@@ -62,7 +62,7 @@ const EntryPage = (props) => {
                                 />
 
                                 {/* هدر لیست */}
-                                <div className="grid grid-cols-12 gap-2 bg-black/30 p-3 border-b border-white/5 text-[11px] text-gray-400 font-bold items-center sticky top-0 z-20">
+                                <div className="grid grid-cols-12 gap-2 bg-black/30 p-3 border-b border-white/5 text-[11px] text-gray-400 font-bold items-center sticky z-20 entry-list-header">
                                     
                                     {/* ستون کد اختصاصی */}
                                     <div className="col-span-2 text-right pr-2 flex items-center gap-2 relative">

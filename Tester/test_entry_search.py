@@ -39,4 +39,36 @@ class EntrySearchTest(unittest.TestCase):
         finally:
             server.stop()
 
+class SearchPanelStickyTest(unittest.TestCase):
+    """مورد ۱ — پنل «جستجوی قطعه» هنگام اسکرول نباید برود پایین؛ بالای صفحه ثابت بماند."""
+
+    def _read(self, *parts):
+        return (ROOT.joinpath(*parts)).read_text(encoding='utf8')
+
+    def test_panel_css_is_sticky_with_opaque_background(self):
+        css = self._read('static', 'js', 'entry', 'styles.css')
+        match = __import__('re').search(r'\.entry-search-panel\s*\{([^}]*)\}', css)
+        self.assertIsNotNone(match, 'rule اصلی .entry-search-panel پیدا نشد')
+        block = match.group(1)
+        self.assertIn('position: sticky', block, 'پنل جستجو sticky نیست (با اسکرول می‌رود پایین)')
+        self.assertIn('top:', block, 'پنل sticky بدون top ندارد')
+        self.assertIn('background', block,
+                      'پنل sticky به پس‌زمینهٔ مات نیاز دارد تا محتوا از زیرش دیده نشود')
+
+    def test_list_header_sticks_below_the_panel(self):
+        """هدر ستون لیست نباید پشت پنل ثابت پنهان شود؛ زیر آن بچسبد"""
+        page = self._read('static', 'js', 'entry', 'page.jsx')
+        css = self._read('static', 'js', 'entry', 'styles.css')
+        self.assertIn('entry-list-header', page, 'کلاس entry-list-header به هدر لیست داده نشده')
+        self.assertNotIn('sticky top-0 z-20', page,
+                         'هدر لیست هنوز top-0 دارد؛ باید با متغیر پنل جا به جا شود')
+        self.assertIn('var(--entry-search-h', css,
+                      'هدر لیست از متغیر ارتفاع پنل استفاده نمی‌کند')
+
+    def test_panel_height_is_published_to_css_variable(self):
+        panel = self._read('static', 'js', 'entry', 'search-panel.jsx')
+        self.assertIn('--entry-search-h', panel,
+                      'پنل ارتفاع خود را به متغیر CSS نمی‌دهد؛ هدر نمی‌داند کجا بچسبد')
+
+
 if __name__ == '__main__': unittest.main()

@@ -10,6 +10,24 @@
         const [field, setField] = React.useState('name');
         const [value, setValue] = React.useState('');
         const [editing, setEditing] = React.useState(null);
+        // مورد ۱: ارتفاع واقعی پنل به متغیر CSS داده می‌شود تا هدر لیست زیر پنل ثابت بچسبد
+        const panelRef = React.useRef(null);
+        React.useEffect(() => {
+            const el = panelRef.current;
+            if (!el) return undefined;
+            const apply = () => {
+                const host = el.closest('.glass-panel');
+                if (host) host.style.setProperty('--entry-search-h', el.offsetHeight + 'px');
+            };
+            apply();
+            if (window.ResizeObserver) {
+                const observer = new ResizeObserver(apply);
+                observer.observe(el);
+                return () => observer.disconnect();
+            }
+            window.addEventListener('resize', apply);
+            return () => window.removeEventListener('resize', apply);
+        });
         const label = key => (fields.find(item => item[0] === key) || [key, key])[1];
         const append = token => setTokens(previous => {
             const last = previous[previous.length - 1];
@@ -40,7 +58,7 @@
         };
         const clear = () => { setTokens([]); setValue(''); setEditing(null); };
         return (
-            <section className="entry-search-panel" aria-label="جستجوی قطعات">
+            <section ref={panelRef} className="entry-search-panel" aria-label="جستجوی قطعات">
                 <div className="entry-search-heading"><strong>جستجوی قطعه</strong></div>
                 <div className="entry-search-inputs">
                     <select aria-label="نوع شرط جستجو" value={field} onChange={e => setField(e.target.value)}>

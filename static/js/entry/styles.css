@@ -191,7 +191,7 @@
 }
 .filter-chip button:hover { background: rgba(239, 68, 68, 0.8); color: white; }
 /* جستجوی مستقل قطعات */
-.entry-search-panel { padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); color: #cbd5e1; }
+.entry-search-panel { padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); color: #cbd5e1; position: sticky; top: 0; z-index: 25; background: #0d1320; }
 .entry-search-heading, .entry-search-inputs, .entry-search-actions, .entry-search-expression { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .entry-search-heading { justify-content:space-between; margin-bottom:8px; color:#67e8f9; font-size:13px; }
 .entry-search-panel button, .entry-search-panel select, .entry-search-panel input { background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:7px; padding:6px 9px; font-size:12px; }
@@ -208,6 +208,18 @@
 .entry-search-panel .entry-search-paren { color:#67e8f9; }
 .entry-search-error { color:#fca5a5; margin-top:8px; font-size:12px; }
 .entry-search-hint { margin-top:7px; }
+
+/* مورد ۱: در موبایل (اسکرول پنجره) پنل ثابت زیر هدر ثابت صفحه (h-16) می‌نشیند؛
+   در دسکتاپ (اسکرول ستون) قاعدهٔ بالا با top:0 روی سرِ ستون می‌چسبد. */
+@media (max-width: 1023px) {
+    .entry-search-panel { top: 64px; }
+}
+/* هدر ستون لیست هم sticky است؛ باید زیر پنل ثابت بچسبد نه پشت آن —
+   جای دقیقش را متغیر --entry-search-h (اندازهٔ واقعی پنل) تعیین می‌کند. */
+.entry-list-header { top: 0; }
+@media (min-width: 1024px) {
+    .entry-list-header { top: var(--entry-search-h, 0px); }
+}
 
 /* صفحه ورود: هر ستون مستقل از دیگری پیمایش می‌شود. */
 @media (min-width: 1024px) {
