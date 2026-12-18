@@ -51,7 +51,8 @@ class UserGuideTest(unittest.TestCase):
         """
         import re
         section_ids = ('start', 'entry', 'minimum', 'withdraw', 'inventory', 'projects',
-                       'log', 'contacts', 'users', 'settings', 'print', 'backup')
+                       'log', 'contacts', 'users', 'settings', 'print', 'backup',
+                       'altium', 'bom_import')
         for section_id in section_ids:
             part = self.guide.split(f"id:'{section_id}'", 1)[1]
             chunk = part.split(']}', 1)[0]  # بدنهٔ همان بخش (آرایهٔ paragraphs)

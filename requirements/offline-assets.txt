@@ -37,6 +37,7 @@ static/js/main shell.js
 static/js/print-preview.js
 static/js/print-profile.js
 static/js/projects page-bom.js
+static/js/projects page-import.js
 static/js/projects page-list.js
 static/js/projects page-logic.js
 static/js/projects page-print.js

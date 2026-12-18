@@ -82,6 +82,7 @@ window.renderProjectsList = (logic) => {
                         >
                             <i data-lucide="plus" className="w-5 h-5"></i> پروژه جدید
                         </button>
+                        <window.ProjectsBomImport loadProjects={logic.loadProjects} handleOpenBOM={handleOpenBOM} />
                     </div>
                 </div>
 
@@ -177,6 +178,7 @@ window.renderProjectsList = (logic) => {
                         </div>
                     </div>
                 )}
+
             </div>
     );
 };
