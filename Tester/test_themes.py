@@ -27,7 +27,11 @@ class ThemesStructureTest(unittest.TestCase):
         self.assertIn('/static/js/core/theme-boot.js', html, 'core/theme-boot.js در index.html لینک نشده')
         assets = (ROOT / 'requirements' / 'offline-assets.txt').read_text(encoding='utf-8')
         self.assertIn('static/themes.css', assets, 'themes.css در offline-assets نیست (در EXE نخواهد بود)')
-        self.assertIn('static/js/core/theme-boot.js', assets, 'core/theme-boot.js در offline-assets نیست')
+        # ۰.۱۱۶: منابع خوانا دیگر به EXE نمی‌روند؛ نسخهٔ کامپایل‌شده باید باشد
+        self.assertIn('static/compiled/core/theme-boot.js', assets,
+                      'نسخهٔ کامپایل‌شدهٔ theme-boot در offline-assets نیست (در EXE نخواهد بود)')
+        self.assertNotIn('static/js/core/theme-boot.js', assets,
+                         'منبع خوانا نباید به offline-assets برود (کدِ نهایی پیدا باشد)')
 
     def test_every_css_rule_is_scoped_to_non_default_theme(self):
         css = (ROOT / 'static' / 'themes.css').read_text(encoding='utf-8')

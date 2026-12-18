@@ -10,6 +10,7 @@
  *        اعلان مجدد ندهد — همان رفتار قدیمی text/babel). test_js_syntax فقط
  *        صحت کامپایل را می‌سنجد؛ این‌جا خروجی اجرایی تولید می‌شود.
  * @rule  فایل‌های static/compiled تولیدشده‌اند؛ دست نزنید. منبع تغییر، همان static/js است.
+ *        خروجی عمداً فشرده و بدون کامنت است تا کدِ خوانا در بستهٔ نهایی نباشد (مورد ۰).
  */
 'use strict';
 
@@ -21,10 +22,6 @@ const JS_DIR = path.join(ROOT, 'static', 'js');
 const OUT_DIR = path.join(ROOT, 'static', 'compiled');
 const BABEL = path.join(ROOT, 'static', 'libs', 'babel.min.js');
 const Babel = require(BABEL);
-
-const HEADER =
-  '// تولیدشده توسط tools/build_jsx.js — دست نزنید؛ منبع همین مسیر static/js است.\n' +
-  '// تازه‌سازی بعد از هر تغییر منبع: node tools/build_jsx.js\n';
 
 function walk(dir) {
   const out = [];
@@ -48,11 +45,14 @@ for (const full of sources) {
   const rel = path.relative(JS_DIR, full).split(path.sep).join('/');
   const destRel = outName(rel);
   expected.add(destRel);
+  // خروجی فشرده و بدون کامنت تا در فایل نهایی کدِ خوانا نباشد (مورد ۰)
   const code = Babel.transform(fs.readFileSync(full, 'utf8'), {
     presets: ['react', 'env'],
+    comments: false,
+    compact: true,
     filename: full,
   }).code;
-  const output = HEADER + '// منبع: static/js/' + rel + '\n' + code + '\n';
+  const output = code + '\n';
   const dest = path.join(OUT_DIR, destRel);
   const current = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
   if (current === output) continue;

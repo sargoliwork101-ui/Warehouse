@@ -86,6 +86,38 @@ class CompiledFreshnessTest(unittest.TestCase):
                          + (result.stdout + result.stderr))
 
 
+class ShippedOutputIsNotReadableTest(unittest.TestCase):
+    """مورد ۰ — فایل نهایی نباید کدِ خوانا داشته باشد: فقط خروجی فشردهٔ کامپایل‌شده."""
+
+    def test_offline_assets_have_no_readable_js_sources(self):
+        lines = ASSETS.read_text(encoding='utf-8').splitlines()
+        readable = [line for line in lines
+                    if line.startswith('static/js/') and line.endswith(('.js', '.jsx'))]
+        self.assertEqual(readable, [],
+                         'منبع خوانا در خروجی نهایی است (فقط static/compiled باید برود): '
+                         + ', '.join(readable[:6]))
+
+    def test_module_css_stays_in_offline_assets(self):
+        """css ماژول‌ها کد نیست و باید برای ظاهر صفحه بماند"""
+        lines = ASSETS.read_text(encoding='utf-8').splitlines()
+        css = [line for line in lines if line.startswith('static/js/') and line.endswith('.css')]
+        self.assertTrue(css, 'css های ماژول از offline-assets حذف شده‌اند')
+
+    def test_compiled_output_has_no_comments(self):
+        """خروجی پیش‌کامپایل باید فشرده و بدون کامنت باشد (خوانا نباشد)"""
+        offenders = []
+        for path in sorted(COMPILED.rglob('*.js')):
+            text = path.read_text(encoding='utf-8')
+            if 'تولیدشده توسط' in text:
+                offenders.append(str(path.relative_to(COMPILED)) + ' (سربرگ تولید)')
+            for number, line in enumerate(text.splitlines(), 1):
+                if line.lstrip().startswith('//'):
+                    offenders.append(f'{path.relative_to(COMPILED)}:{number}')
+                    break
+        self.assertEqual(offenders, [],
+                         'کامنت/کد خوانا در خروجی پیش‌کامپایل: ' + ', '.join(offenders[:8]))
+
+
 class ServerServesPrecompiledTest(unittest.TestCase):
     """سرور به‌جای منبع JSX، خروجی پیش‌کامپایل را با MIME جاوااسکریپت بدهد."""
 
