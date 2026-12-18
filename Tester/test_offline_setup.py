@@ -132,3 +132,81 @@ class OfflineSafetyTest(unittest.TestCase):
         from unittest.mock import patch
         with patch.object(self.mod.importlib.metadata, 'version', return_value='0.0.invalid'):
             self.assertFalse(self.mod.runtime_ready())
+
+
+class FastVenvTest(unittest.TestCase):
+    """سرعت بالا آمدن (۰.۱۱۴): محیط سالم ⇒ بدون hash دوبارهٔ wheelها و بدون pip در هر بار اجرا."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('offline_fast_setup', ROOT / 'offline_setup.py')
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+
+    @staticmethod
+    def _fake_env(env):
+        env.mkdir(parents=True, exist_ok=True)
+        (env / '.warehouse-managed').write_text('Managed by H&Y Warehouse\n')
+        pydir = env / ('Scripts' if __import__('os').name == 'nt' else 'bin')
+        pydir.mkdir(exist_ok=True)
+        (pydir / ('python.exe' if __import__('os').name == 'nt' else 'python')).write_text('')
+        return env
+
+    def test_healthy_environment_skips_verify_and_pip(self):
+        import os
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._fake_env(Path(tmp) / 'env')
+            with patch.object(self.mod, 'VENV', env):
+                # اثر انگشت سالمِ همین لحظه را می‌سازیم (اولین اجرای موفق)
+                stamp = self.mod._stage_stamp('requirements-offline.txt')
+                (env / '.warehouse-stamp').write_text(stamp, encoding='utf-8')
+                with patch.object(self.mod, 'verify_wheels') as verify, \
+                        patch.object(self.mod.subprocess, 'run') as run:
+                    py = self.mod.ensure_venv_ready()
+                verify.assert_not_called(), 'محیط سالم نباید دوباره wheel ها را hash کند'
+                run.assert_not_called(), 'محیط سالم نباید هر بار pip اجرا کند'
+                self.assertTrue(str(py).endswith('python.exe' if os.name == 'nt' else 'python'))
+
+    def test_stale_stamp_runs_full_prepare_and_refreshes_stamp(self):
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._fake_env(Path(tmp) / 'env')
+            (env / '.warehouse-stamp').write_text('stale-from-old-requirements', encoding='utf-8')
+            fake_py = env / 'bin' / 'python'
+            with patch.object(self.mod, 'VENV', env), \
+                    patch.object(self.mod, 'prepare_venv', return_value=fake_py) as prepare:
+                py = self.mod.ensure_venv_ready()
+                expected = self.mod._stage_stamp('requirements-offline.txt')
+            prepare.assert_called_once(), 'اثر انگشت کهنه باید مسیر کامل را اجرا کند'
+            self.assertEqual(py, fake_py)
+            self.assertEqual(
+                (env / '.warehouse-stamp').read_text(encoding='utf-8'),
+                expected,
+                'بعد از آماده‌سازی، اثر انگشت باید تازه شود')
+
+    def test_missing_stamp_is_first_run_full_prepare(self):
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._fake_env(Path(tmp) / 'env')
+            fake_py = env / 'bin' / 'python'
+            with patch.object(self.mod, 'VENV', env), \
+                    patch.object(self.mod, 'prepare_venv', return_value=fake_py) as prepare:
+                self.mod.ensure_venv_ready()
+            prepare.assert_called_once(), 'بدون اثر انگشت (اولین اجرا) باید مسیر کامل برود'
+            self.assertTrue((env / '.warehouse-stamp').is_file())
+
+    def test_wiped_venv_invalidates_stamp(self):
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            env = Path(tmp) / 'env'
+            env.mkdir()
+            # اثر انگشت هست ولی venv سالم نیست (پایتون یا marker ندارد)
+            with patch.object(self.mod, 'VENV', env), \
+                    patch.object(self.mod, 'prepare_venv', return_value=env / 'bin' / 'python') as prepare, \
+                    patch.object(self.mod, 'verify_wheels'):
+                self.mod.ensure_venv_ready()
+            prepare.assert_called_once(), 'venv بدون پایتون/ marker نباید اثر انگشت را بپذیرد'

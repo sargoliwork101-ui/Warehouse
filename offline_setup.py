@@ -102,6 +102,41 @@ def prepare_venv(build=False):
     return py
 
 
+def _stage_stamp(req_name):
+    """اثر انگشت محیط سالم (۰.۱۱۴): requirements + manifest + وضعیت wheel ها + پایتون venv.
+    تا این مقدار عوض نشود، verify_wheels و pip در هر بار اجرا لازم نیست."""
+    digest = hashlib.sha256()
+    digest.update((ROOT / 'requirements' / req_name).read_bytes())
+    digest.update((WHEELS / 'SHA256SUMS').read_bytes())
+    for wheel in sorted(WHEELS.glob('*.whl')):
+        stat = wheel.stat()
+        digest.update(f'{wheel.name}:{stat.st_size}:{int(stat.st_mtime)}'.encode('utf-8'))
+    digest.update(str(python_in_venv()).encode('utf-8'))
+    return digest.hexdigest()
+
+
+def ensure_venv_ready(build=False):
+    """آماده‌سازی سریع محیط: اگر اثر انگشت سالم است همان را برمی‌گرداند (بدون hash و pip)؛
+    وگرنه مسیر کامل verify_wheels + pip را اجرا و اثر انگشت را تازه می‌کند.
+    خودِِ runtime_ready در فرایند اجرا می‌ماند تا شکستنِ نصب‌شده همچنان ترمیم شود."""
+    req_name = 'requirements-build-offline.txt' if build else 'requirements-offline.txt'
+    stamp = VENV / '.warehouse-stamp'
+    try:
+        if (stamp.is_file()
+                and stamp.read_text(encoding='utf-8') == _stage_stamp(req_name)
+                and python_in_venv().is_file()
+                and (VENV / '.warehouse-managed').is_file()):
+            return python_in_venv()
+    except OSError:
+        pass
+    py = prepare_venv(build=build)
+    try:
+        stamp.write_text(_stage_stamp(req_name), encoding='utf-8')
+    except OSError:
+        pass
+    return py
+
+
 def ensure_runtime_for_script():
     """When invoked directly, use existing imports or restart in the local offline environment."""
     if Path(sys.prefix).resolve() == VENV.resolve():
@@ -110,7 +145,7 @@ def ensure_runtime_for_script():
             if not runtime_ready():
                 raise RuntimeError('Offline packages failed to import after installation')
         return
-    py = prepare_venv()
+    py = ensure_venv_ready()
     raise SystemExit(subprocess.call([str(py), str(ROOT / 'warehouse_app.py'), *sys.argv[1:]], cwd=str(ROOT)))
 
 
@@ -210,7 +245,7 @@ def main():
     try:
         action = sys.argv[1] if len(sys.argv) > 1 else 'run'
         if action == 'run':
-            py = prepare_venv()
+            py = ensure_venv_ready()
             return subprocess.call([str(py), str(ROOT / 'warehouse_app.py'), *sys.argv[2:]], cwd=str(ROOT))
         if action == 'build':
             build_portable()
