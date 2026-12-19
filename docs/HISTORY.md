@@ -877,6 +877,16 @@
 - **تست قرمز اول:** دو آزمون در `test_auth_guard` — (۱) پاسخ ۵۰۰ ورود باید `message` واقعی («تنظیم نشده») داشته باشد؛ (۲) فرانت باید `data.message || data.error` داشته باشد. پیش از اصلاح هر دو شکست خوردند، حالا ۹/۹ سبز است.
 - **راه‌حل عملی برای کاربر:** کنار EXE فایل `configure_database.bat` را یک بار اجرا و رمز root MySQL را وارد کند (ذخیره امن DPAPI کنار همان EXE)؛ اگر رمز حساب برنامه را فراموش کرده، `reset_users.bat` حساب اصلی را به `admin`/`admin` بازمی‌نشاند.
 
+### ۰.۱۱۸ — رفع توقف کامپایل نصب‌کنندهٔ آفلاین ویندوز (۱۴۰۵/۰۹/۲۳)
+
+**ریشهٔ خطا:** `installer_config/warehouse-installer.iss` در بخش `[Setup]` دو بار `UninstallDisplayIcon` داشت؛ Inno Setup با پیام «already specified» متوقف می‌شد، با اینکه ساخت پوشهٔ قابل‌حمل و `HY-Warehouse.exe` موفق بود.
+
+**رفع:** directive تکراری `UninstallDisplayIcon=warehouse.ico` حذف شد. `SetupIconFile=warehouse.ico` برای خود نصب‌کننده باقی ماند و `UninstallDisplayIcon={app}\HY-Warehouse.exe` برای آیکون برنامهٔ نصب‌شده حفظ شد.
+
+**آزمایش:** تست `test_uninstall_display_icon_is_declared_once` ابتدا با دو directive شکست خورد و پس از اصلاح سبز شد؛ نسخهٔ فایل `.iss` نیز به تست هماهنگی نسخه اضافه شد. سربرگ‌های `نسخه:` و بج README به ۰.۱۱۸ به‌روز شدند؛ رفتار برنامه تغییر نکرد.
+
+**تست‌ها:** کل مجموعه **۶۳۱ سبز، ۱۵ اسکیپ، ۰ شکست و ۰ خطای اجرا**. کامپایل خود Inno Setup در محیط لینوکسی در دسترس نیست؛ پس از این اصلاح، `build_all.bat` باید روی Windows اجرا شود تا مرحلهٔ نهایی هم تأیید شود.
+
 ### ۰.۱۱۷ — رفع پنل «جستجوی قطعه» با اثبات در مرورگر واقعی (۱۴۰۵/۰۹/۲۳)
 
 **ریشهٔ گزارش کاربر («پنل باید ثابت بمونه»):** تست واقعی Chromium (puppeteer + `@sparticuz/chromium`) نشان داد `position:sticky` درست تعریف شده ولی `.glass-panel` در `static/js/inventory/styles.css` با `overflow: hidden` (برای کلیپ افکت بلور) یک scrollport می‌سازد و پنل را به گوی شیشه‌ای گره می‌زند؛ با اسکرول ستون فهرست، پنل با محتوا می‌رفت (تغییر موقعیت ۲۲۵→۷۵− پیکسل).

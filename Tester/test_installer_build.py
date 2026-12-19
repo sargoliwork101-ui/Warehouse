@@ -51,6 +51,15 @@ class InstallerBuildChainTest(unittest.TestCase):
         iss = (ROOT / 'installer_config' / 'warehouse-installer.iss').read_text(encoding='utf-8')
         self.assertIn('HY-Warehouse.exe', iss)
 
+    def test_uninstall_display_icon_is_declared_once(self):
+        iss = (ROOT / 'installer_config' / 'warehouse-installer.iss').read_text(encoding='utf-8')
+        directives = re.findall(r'(?im)^\s*UninstallDisplayIcon\s*=\s*(.+?)\s*$', iss)
+        self.assertEqual(
+            directives,
+            [r'{app}\HY-Warehouse.exe'],
+            'UninstallDisplayIcon باید فقط یک بار و به exe نصب‌شده اشاره کند',
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
