@@ -51,6 +51,14 @@ class InstallerBuildChainTest(unittest.TestCase):
         iss = (ROOT / 'installer_config' / 'warehouse-installer.iss').read_text(encoding='utf-8')
         self.assertIn('HY-Warehouse.exe', iss)
 
+    def test_build_logger_records_stderr_and_always_writes_step_footer(self):
+        logger = (ROOT / 'tools' / 'build_log.ps1').read_text(encoding='utf-8')
+        self.assertIn("$ErrorActionPreference = 'Continue'", logger,
+                      'stderr برنامهٔ فرزند نباید اجرای ثبت‌کننده را متوقف کند')
+        self.assertIn('finally', logger, 'پایان مرحله باید حتی پس از خطای logger ثبت شود')
+        self.assertIn('[LOGGER ERROR]', logger, 'خطای خود logger هم باید قابل‌مشاهده باشد')
+        self.assertIn('END exit={1}', logger, 'هر مرحله باید کد خروج نهایی داشته باشد')
+
     def test_uninstall_display_icon_is_declared_once(self):
         iss = (ROOT / 'installer_config' / 'warehouse-installer.iss').read_text(encoding='utf-8')
         directives = re.findall(r'(?im)^\s*UninstallDisplayIcon\s*=\s*(.+?)\s*$', iss)

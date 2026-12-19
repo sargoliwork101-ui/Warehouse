@@ -9,7 +9,7 @@ param(
     [int]$ExitCode = 0
 )
 
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'
 $script:LogPath = $env:WAREHOUSE_BUILD_LOG
 
 if ([string]::IsNullOrWhiteSpace($script:LogPath)) {
@@ -125,12 +125,39 @@ switch ($Mode) {
         Write-Logged ("Batch: {0}" -f $BatchPath)
 
         $command = 'call "' + $BatchPath + '"'
-        & $env:ComSpec /d /c $command 2>&1 |
-            Tee-Object -FilePath $script:LogPath -Append
-        $code = $LASTEXITCODE
+        $code = 1
+        $runError = $null
+        try {
+            & $env:ComSpec /d /c $command 2>&1 |
+                Tee-Object -FilePath $script:LogPath -Append
+            if ($null -ne $LASTEXITCODE) {
+                $code = [int]$LASTEXITCODE
+            }
+        }
+        catch {
+            $runError = $_.Exception.Message
+        }
+        finally {
+            $timer.Stop()
+            if ($runError) {
+                try {
+                    Write-Logged ("[LOGGER ERROR] {0}" -f $runError)
+                }
+                catch {
+                    Write-Host ("[LOGGER ERROR] {0}" -f $runError)
+                }
+                $code = 1
+            }
 
-        $timer.Stop()
-        Write-Logged ("=== {0} END exit={1} elapsed={2:N2}s ===" -f $StepName, $code, $timer.Elapsed.TotalSeconds)
+            $footer = ("=== {0} END exit={1} elapsed={2:N2}s ===" -f $StepName, $code, $timer.Elapsed.TotalSeconds)
+            try {
+                Write-Logged $footer
+            }
+            catch {
+                Write-Host $footer
+                $code = 1
+            }
+        }
         exit $code
     }
 
