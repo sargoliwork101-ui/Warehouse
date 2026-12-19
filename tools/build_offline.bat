@@ -9,7 +9,7 @@ if errorlevel 1 (
   node tools\build_jsx.js
   if errorlevel 1 (
     echo Frontend build failed. Fix the files in static/js and build again.
-    pause
+    if not defined WAREHOUSE_BUILD_ALL pause
     exit /b 1
   )
 )
@@ -20,14 +20,14 @@ if errorlevel 1 (
   python -c "import struct,sys; sys.exit(not(sys.version_info[:2] in ((3,12),(3,13)) and struct.calcsize('P')==8))" >nul 2>&1
   if errorlevel 1 (
     echo Python 3.12 or 3.13 64-bit is required for the offline build.
-    pause
+    if not defined WAREHOUSE_BUILD_ALL pause
     exit /b 1
   )
 )
 %PY% offline_setup.py build
 if errorlevel 1 (
   echo Build failed. No online installation was attempted.
-  pause
+  if not defined WAREHOUSE_BUILD_ALL pause
   exit /b 1
 )
 start "" "%~dp0..\release"

@@ -12,7 +12,7 @@ for /f "delims=" %%p in ('where iscc 2^>nul') do (set "ISCC=%%p" & goto :have_is
 echo [ERROR] Inno Setup 6 ^(ISCC.exe^) was not found.
 echo Install Inno Setup 6 once on this build PC, or copy its installer from
 echo another PC and install it. After that, every build works fully offline.
-pause
+if not defined WAREHOUSE_BUILD_ALL pause
 exit /b 1
 
 :have_iscc
@@ -23,7 +23,7 @@ if errorlevel 1 (
   python -c "import struct,sys; sys.exit(not(sys.version_info[:2] in ((3,12),(3,13)) and struct.calcsize('P')==8))" >nul 2>&1
   if errorlevel 1 (
     echo Python 3.12 or 3.13 64-bit is required.
-    pause
+    if not defined WAREHOUSE_BUILD_ALL pause
     exit /b 1
   )
 )
@@ -33,7 +33,7 @@ set "SRCDIR="
 for /f "usebackq delims=" %%d in (`%PY% -c "import pathlib;ds=[p for p in pathlib.Path('release').glob('HY-Warehouse-*') if p.is_dir()];print(max(ds,key=lambda p:p.stat().st_mtime) if ds else '')"`) do set "SRCDIR=%%d"
 if not defined SRCDIR (
   echo [ERROR] No portable build found in release\. Run build_offline.bat first.
-  pause
+  if not defined WAREHOUSE_BUILD_ALL pause
   exit /b 1
 )
 
@@ -42,14 +42,14 @@ set "APPVER="
 for /f "usebackq delims=" %%v in (`%PY% -c "import re,io;print(re.search(r'\d+\.\d+',io.open('server/core/config.py',encoding='utf-8').read(300)).group(0))"`) do set "APPVER=%%v"
 if not defined APPVER (
   echo [ERROR] Could not read the version from config.py.
-  pause
+  if not defined WAREHOUSE_BUILD_ALL pause
   exit /b 1
 )
 
 "%ISCC%" /DAppVersion=%APPVER% "/DSourceDir=%CD%\%SRCDIR%" "%~dp0..\installer_config\warehouse-installer.iss"
 if errorlevel 1 (
   echo [ERROR] Installer build failed.
-  pause
+  if not defined WAREHOUSE_BUILD_ALL pause
   exit /b 1
 )
 echo Done: release\HY-Warehouse-Setup-%APPVER%.exe

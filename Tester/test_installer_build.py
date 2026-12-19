@@ -60,6 +60,35 @@ class InstallerBuildChainTest(unittest.TestCase):
             'UninstallDisplayIcon باید فقط یک بار و به exe نصب‌شده اشاره کند',
         )
 
+    def test_build_all_recreates_and_streams_full_log(self):
+        bat = (ROOT / 'tools' / 'build_all.bat').read_text(encoding='utf-8')
+        logger_path = ROOT / 'tools' / 'build_log.ps1'
+        self.assertTrue(logger_path.is_file(), 'ثبت‌کنندهٔ لاگ ساخت وجود ندارد')
+        logger = logger_path.read_text(encoding='utf-8')
+        self.assertIn('set "WAREHOUSE_BUILD_LOG=%~dp0build_all.log"', bat)
+        self.assertIn('>"%WAREHOUSE_BUILD_LOG%"', bat, 'هر اجرا باید لاگ قبلی را پاک کند')
+        self.assertIn('-Mode Start', bat)
+        self.assertIn('-Mode Finish', bat)
+        self.assertIn('-Mode Run', bat)
+        self.assertIn('set "WAREHOUSE_BUILD_ALL=1"', bat)
+        self.assertIn('if defined WAREHOUSE_BUILD_NO_TEE goto :run_step_file_only', bat)
+        self.assertIn('call "%WAREHOUSE_BUILD_SCRIPT%" >>"%WAREHOUSE_BUILD_LOG%" 2>&1', bat)
+        self.assertIn('build_offline.bat', bat)
+        self.assertIn('build_installer.bat', bat)
+        self.assertIn('Tee-Object', logger, 'خروجی باید هم‌زمان روی صفحه و در لاگ ثبت شود')
+        self.assertIn('2>&1', logger, 'خطاهای stderr هم باید وارد لاگ شوند')
+        self.assertIn('Stopwatch', logger, 'مدت هر مرحله باید ثبت شود')
+        self.assertIn('Environment variables are not dumped', logger,
+                      'متغیرهای محیطی ممکن است رمز داشته باشند')
+        self.assertIn('exit $code', logger, 'کد خطای build باید به فایل bat برگردد')
+        start = re.search(r"(?s)'Start'\s*\{(.*?)'Run'\s*\{", logger)
+        self.assertIsNotNone(start, 'حالت شروع لاگ پیدا نشد')
+        self.assertRegex(start.group(1), r'Tee-Object\s+-FilePath\s+\$script:LogPath(?!\s+-Append)')
+        for name in ('build_offline.bat', 'build_installer.bat'):
+            child = (ROOT / 'tools' / name).read_text(encoding='utf-8')
+            self.assertIn('if not defined WAREHOUSE_BUILD_ALL pause', child)
+        self.assertIn('*.log', (ROOT / '.gitignore').read_text(encoding='utf-8'))
+
 
 if __name__ == '__main__':
     unittest.main()
