@@ -1,0 +1,1 @@
+"use strict";var ProjectsPage=function ProjectsPage(_ref){var user=_ref.user,serverStatus=_ref.serverStatus;var logic=window.useProjectsLogic(user,serverStatus);if(logic.view==='list'){return window.renderProjectsList(logic);}return window.renderProjectsBOM(logic);};window.ProjectsPage=ProjectsPage;

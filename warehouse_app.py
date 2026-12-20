@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.20
+# نسخه: 0.120
 # فایل: warehouse_app.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -13,23 +13,50 @@ import logging
 import os
 import time
 import threading
-import webbrowser
+import sys
+
+# بازیابی رمز، حتی وقتی اتصال بانک و صفحه ورود در دسترس نیست.
+if __name__ == '__main__' and sys.argv[1:] == ['--configure-db']:
+    from server.core.config import BASE_DIR
+    import server.core.db_secrets as db_secrets
+    try:
+        db_secrets.configure_interactively(os.path.join(BASE_DIR, 'server_config.json'))
+        print('Database password saved for this Windows account.')
+    except (db_secrets.SecretError, OSError) as exc:
+        print('Database password setup failed:', exc, file=sys.stderr)
+        raise SystemExit(1)
+    raise SystemExit(0)
+
+# فقط در اجرای مستقیم فایل منبع، وابستگی‌های کمبود از بسته محلی آماده می‌شوند.
+# در فایل اجرایی، همه وابستگی‌ها باید هنگام ساخت داخل بسته قرار گرفته باشند.
+if __name__ == '__main__' and not getattr(sys, 'frozen', False):
+    from offline_setup import ensure_runtime_for_script
+    try:
+        ensure_runtime_for_script()
+    except Exception as exc:
+        print(f'Offline startup failed: {exc}', file=sys.stderr)
+        raise SystemExit(1)
+
+# بازنشانی کاربران فقط با فراخوانی محلی و تأیید صریح اجرا می‌شود، نه هنگام شروع عادی.
+if __name__ == '__main__' and sys.argv[1:] == ['--reset-users']:
+    import reset_users
+    raise SystemExit(reset_users.main())
+
 from flask import Flask
-from flask_cors import CORS
 
 # ایمپورت ماژول‌های داخلی پروژه جهت پیکربندی و اجرا
-from config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT
-from database import init_db
-from routes import register_routes
-from services import watchdog_service
+from server.core.config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT, BASE_DIR
+from server.core.database import init_db
+from server.core.legacy_backup import backup_legacy_databases
+from server.routes.routes import register_routes
+from server.core.services import watchdog_service, open_ui_window, wait_until_ready
 
 # ------------------------------------------------------------------------------
 # [تگ: پیکربندی اپلیکیشن Flask]
-# تنظیم مسیر فایل‌های استاتیک و فعال‌سازی قابلیت CORS برای دسترسی‌های بین دامنه.
+# تنظیم مسیر فایل‌های استاتیک؛ سیاست دسترسی سایت‌ها هنگام ثبت مسیرها فعال می‌شود.
 # ------------------------------------------------------------------------------
-app = Flask(__name__, static_folder='static', static_url_path='/static')
+app = Flask(__name__, static_folder=os.path.join(BASE_DIR, 'static'), static_url_path='/static')
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-CORS(app)
 
 # تنظیمات لاگ سرور: جهت کاهش شلوغی کنسول، فقط خطاهای سطح ERROR نمایش داده می‌شوند.
 log = logging.getLogger('werkzeug')
@@ -55,6 +82,9 @@ def start_app():
     for folder in [UPLOAD_FOLDER, BACKUP_FOLDER]:
         os.makedirs(folder, exist_ok=True)
 
+    # بک‌آپ خودکار فایل بانک قدیمی ریشه، قبل از هر اقدام دیگر (گزینه الف)
+    backup_legacy_databases(BASE_DIR, BACKUP_FOLDER)
+
     # ۲. مقداردهی اولیه دیتابیس (ساخت جداول و مهاجرت داده‌ها)
     init_db()
 
@@ -65,15 +95,23 @@ def start_app():
     # این سرویس در صورت بسته شدن کلاینت، سرور را متوقف می‌کند.
     threading.Thread(target=watchdog_service, args=(server_state, HEARTBEAT_TIMEOUT), daemon=True).start()
 
-    # ۵. باز کردن خودکار رابط کاربری در مرورگر پیش‌فرض سیستم
-    try:
-        webbrowser.open(SERVER_URL)
-    except Exception as e:
-        print(f"Could not open browser: {e}")
-
-    # ۶. اجرای سرور Flask روی پورت تعیین شده در تنظیمات
+    # ۵. اجرای سرور Flask در ترد پس‌زمینه (تا ترد اصلی برای پنجره برنامه آزاد باشد)
     # استفاده از threaded=True برای مدیریت درخواست‌های همزمان
-    app.run(port=API_PORT, debug=False, use_reloader=False, threaded=True)
+    server_thread = threading.Thread(
+        target=lambda: app.run(port=API_PORT, debug=False, use_reloader=False, threaded=True),
+        daemon=True,
+    )
+    server_thread.start()
+
+    # ۶. صبر تا آماده شدن سرور، سپس باز کردن پنجره WebView2
+    # (در صورت نبودن WebView2 به مرورگر پیش‌فرض سقوط می‌کند)
+    if not wait_until_ready(SERVER_URL):
+        print(f"Server did not become ready at {SERVER_URL}")
+        return
+    mode = open_ui_window(SERVER_URL, title='H&Y Warehouse')
+    if mode == 'browser':
+        # رفتار قبلی: تا بسته شدن کلاینت صبر می‌کنیم؛ واچ‌داگ سرور را می‌بندد
+        server_thread.join()
 
 # ------------------------------------------------------------------------------
 # [تگ: نقطه شروع اجرا]

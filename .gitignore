@@ -1,10 +1,38 @@
+# کش پایتون و ابزارهای تست
+__pycache__/
+*.py[cod]
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
 
-# فایل‌های محرمانه و بانک SQLite باید بیرون از گیت بمانند (پاک‌سازی ۰.۸۸)
-server_config.json
+# آدرس‌های مجاز متعلق به نصب محلی هستند
+allowed_origins.json
 server_config.secure.json
-nexus_warehouse.db
+server_config.json
+
+# فایل‌های بک‌آپ دیتابیس: خروجی محلی است و نباید در گیت بیاید
+backups/*.sql
+
+# لاگ‌ها و فایل‌های موقت
+*.log
+*.tmp
+
+# محیط مجازی و ماژول‌های نود
+.warehouse-venv/
+release/
+.venv/
+venv/
+node_modules/
+
+# فایل‌های موقت SQLite قدیمی ممکن است داده کاربر داشته باشند
 nexus_warehouse.db-shm
 nexus_warehouse.db-wal
-# خروجی ساخت و کش پایتون
+# خود فایل بانک SQLite داده واقعی (از جمله کاربران و شماره تماس) دارد و نباید در گیت باشد.
+# ساخت بانک نمونه با test_fast_inventory / fake_mysql انجام می‌شود، نه با فایل کامیت‌شده.
+nexus_warehouse.db
+# خروجی‌های ساخت EXE و کش پایتون هم در مخزن نیایند.
 installer_config/build/
-__pycache__/
+
+# کارهای موقت ممیزی (لاگ‌ها، اسکریپت‌های بازرسی)
+.scratch/
