@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.121
+# نسخه: 0.122
 # فایل: warehouse_app.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -9,11 +9,65 @@
 # اجرای همزمان سرویس نظارتی (Watchdog) و باز کردن مرورگر کلاینت می‌باشد.
 # ==============================================================================
 
+from datetime import datetime, timezone
 import logging
 import os
-import time
+from pathlib import Path
+import tempfile
 import threading
+import time
+import traceback
 import sys
+
+
+def _startup_base_dir():
+    """مسیر پوشه برنامه برای ثبت لاگ خطای شروع (فقط کتابخانه استاندارد)."""
+    if getattr(sys, 'frozen', False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def report_startup_error(exc, base_dir=None, show_dialog=True):
+    """ثبت جزئیات کامل خطای شروع در startup_error.log و نمایش پیام در EXE ویندوز."""
+    target_dir = Path(base_dir) if base_dir is not None else _startup_base_dir()
+    stamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    tb_text = ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    entry = (
+        f'[{stamp}] executable={sys.executable} frozen={bool(getattr(sys, "frozen", False))}\n'
+        f'{tb_text}\n'
+    )
+    log_path = target_dir / 'startup_error.log'
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        with log_path.open('a', encoding='utf-8') as handle:
+            handle.write(entry)
+    except OSError:
+        # اگر پوشه برنامه قابل نوشتن نباشد، لاگ در پوشه موقت سیستم ذخیره می‌شود.
+        fallback_dir = Path(tempfile.gettempdir())
+        log_path = fallback_dir / 'startup_error.log'
+        try:
+            with log_path.open('a', encoding='utf-8') as handle:
+                handle.write(entry)
+        except OSError:
+            pass
+    if sys.stderr is not None:
+        try:
+            print(f'Startup failed: {type(exc).__name__}: {exc}\nLog: {log_path}', file=sys.stderr)
+        except OSError:
+            pass
+    if show_dialog and os.name == 'nt' and getattr(sys, 'frozen', False):
+        try:
+            import ctypes
+            message = (
+                'برنامه نتوانست اجرا شود.\n\n'
+                f'{type(exc).__name__}: {exc}\n\n'
+                f'جزئیات خطا در فایل زیر ثبت شد:\n{log_path}'
+            )
+            ctypes.windll.user32.MessageBoxW(None, message, 'H&Y Warehouse - Startup Error', 0x10)
+        except Exception:
+            pass
+    return str(log_path)
+
 
 # بازیابی رمز، حتی وقتی اتصال بانک و صفحه ورود در دسترس نیست.
 if __name__ == '__main__' and sys.argv[1:] == ['--configure-db']:
@@ -42,14 +96,21 @@ if __name__ == '__main__' and sys.argv[1:] == ['--reset-users']:
     import reset_users
     raise SystemExit(reset_users.main())
 
-from flask import Flask
+try:
+    from flask import Flask
 
-# ایمپورت ماژول‌های داخلی پروژه جهت پیکربندی و اجرا
-from server.core.config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT, BASE_DIR
-from server.core.database import init_db
-from server.core.legacy_backup import backup_legacy_databases
-from server.routes.routes import register_routes
-from server.core.services import watchdog_service, open_ui_window, wait_until_ready
+    # ایمپورت ماژول‌های داخلی پروژه جهت پیکربندی و اجرا
+    from server.core.config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT, BASE_DIR
+    from server.core.database import init_db
+    from server.core.legacy_backup import backup_legacy_databases
+    from server.routes.routes import register_routes
+    from server.core.services import watchdog_service, open_ui_window, wait_until_ready
+except Exception as exc:
+    # در اجرای مستقیم (EXE یا اسکریپت)، کرش import باید ثبت و نمایش داده شود؛ در تست‌ها بالا می‌رود.
+    if __name__ == '__main__':
+        report_startup_error(exc)
+        raise SystemExit(1)
+    raise
 
 # ------------------------------------------------------------------------------
 # [تگ: پیکربندی اپلیکیشن Flask]
@@ -97,17 +158,23 @@ def start_app():
 
     # ۵. اجرای سرور Flask در ترد پس‌زمینه (تا ترد اصلی برای پنجره برنامه آزاد باشد)
     # استفاده از threaded=True برای مدیریت درخواست‌های همزمان
-    server_thread = threading.Thread(
-        target=lambda: app.run(port=API_PORT, debug=False, use_reloader=False, threaded=True),
-        daemon=True,
-    )
+    server_errors = []
+
+    def _run_server():
+        try:
+            app.run(port=API_PORT, debug=False, use_reloader=False, threaded=True)
+        except Exception as exc:
+            server_errors.append(exc)
+
+    server_thread = threading.Thread(target=_run_server, daemon=True)
     server_thread.start()
 
     # ۶. صبر تا آماده شدن سرور، سپس باز کردن پنجره WebView2
     # (در صورت نبودن WebView2 به مرورگر پیش‌فرض سقوط می‌کند)
     if not wait_until_ready(SERVER_URL):
-        print(f"Server did not become ready at {SERVER_URL}")
-        return
+        if server_errors:
+            raise RuntimeError(f'Local server failed to start at {SERVER_URL}: {server_errors[0]}') from server_errors[0]
+        raise RuntimeError(f'Server did not become ready at {SERVER_URL}')
     mode = open_ui_window(SERVER_URL, title='H&Y Warehouse')
     if mode == 'browser':
         # رفتار قبلی: تا بسته شدن کلاینت صبر می‌کنیم؛ واچ‌داگ سرور را می‌بندد
@@ -118,4 +185,8 @@ def start_app():
 # بررسی اینکه فایل مستقیماً اجرا شده است و فراخوانی تابع شروع.
 # ------------------------------------------------------------------------------
 if __name__ == '__main__':
-    start_app()
+    try:
+        start_app()
+    except Exception as exc:
+        report_startup_error(exc)
+        raise SystemExit(1)

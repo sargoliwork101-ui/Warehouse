@@ -210,3 +210,176 @@ class FastVenvTest(unittest.TestCase):
                     patch.object(self.mod, 'verify_wheels'):
                 self.mod.ensure_venv_ready()
             prepare.assert_called_once(), 'venv بدون پایتون/ marker نباید اثر انگشت را بپذیرد'
+
+
+class PortableStagingAndStartupLogTest(unittest.TestCase):
+    """جلوگیری از جاافتادن ماژول‌های سرور در بیلد EXE و ثبت خطای شروع (۰.۱۲۲)."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('offline_staging_setup', ROOT / 'offline_setup.py')
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+
+    def test_all_server_modules_are_in_source_files(self):
+        actual = {
+            p.relative_to(ROOT).as_posix()
+            for p in (ROOT / 'server').rglob('*.py')
+            if '__pycache__' not in p.parts
+        }
+        listed = set(self.mod.SOURCE_FILES)
+        self.assertEqual(
+            sorted(actual - listed),
+            [],
+            'ماژول‌های سرور از SOURCE_FILES در offline_setup.py جا افتاده‌اند و EXE کرش می‌کند',
+        )
+        missing_on_disk = [name for name in sorted(listed) if not (ROOT / name).is_file()]
+        self.assertEqual(missing_on_disk, [], 'فایل‌های لیست‌شده در SOURCE_FILES روی دیسک نیستند')
+
+    def test_staged_sources_import_and_serve_without_missing_modules(self):
+        import subprocess
+        import sys
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp) / 'stage'
+            self.mod.stage_sources(stage)
+            self.mod.copy_portable_assets(stage)
+            script = (
+                "import sys\n"
+                "sys.path.insert(0, '.')\n"
+                "import warehouse_app\n"
+                "warehouse_app.app.testing = True\n"
+                "from server.routes.routes import register_routes\n"
+                "register_routes(warehouse_app.app, warehouse_app.server_state)\n"
+                "client = warehouse_app.app.test_client()\n"
+                "assert client.get('/').status_code == 200\n"
+                "resp = client.get('/static/js/core/user-guide.jsx')\n"
+                "assert resp.status_code == 200 and resp.mimetype == 'application/javascript'\n"
+            )
+            result = subprocess.run(
+                [sys.executable, '-I', '-c', script],
+                cwd=str(stage),
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+        self.assertEqual(
+            result.returncode,
+            0,
+            f'اجرای warehouse_app از پوشهٔ stage ناموفق بود:\n{result.stderr}',
+        )
+
+    def test_startup_error_helper_logs_traceback_and_notifies_frozen_windows(self):
+        import tempfile
+        import types
+        from unittest.mock import MagicMock, patch
+        import warehouse_app
+
+        self.assertTrue(
+            hasattr(warehouse_app, 'report_startup_error'),
+            'warehouse_app باید تابع report_startup_error را برای ثبت کرش شروع داشته باشد',
+        )
+        try:
+            raise RuntimeError('boom-startup-check')
+        except RuntimeError as exc:
+            sample_exc = exc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log_path = warehouse_app.report_startup_error(sample_exc, base_dir=tmp, show_dialog=False)
+            self.assertEqual(Path(log_path).parent.resolve(), Path(tmp).resolve())
+            self.assertEqual(Path(log_path).name, 'startup_error.log')
+            content = Path(log_path).read_text(encoding='utf-8')
+            self.assertIn('RuntimeError', content)
+            self.assertIn('boom-startup-check', content)
+            self.assertIn('Traceback', content)
+
+            # مسیر غیرقابل نوشتن (یک فایل به جای پوشه) نباید خود گزارشگر را کرش دهد.
+            blocker = Path(tmp) / 'not-a-dir'
+            blocker.write_text('x', encoding='utf-8')
+            fallback_dir = Path(tmp) / 'fallback-tmp'
+            fallback_dir.mkdir()
+            with patch('tempfile.gettempdir', return_value=str(fallback_dir)):
+                fb_path = warehouse_app.report_startup_error(sample_exc, base_dir=str(blocker), show_dialog=False)
+            self.assertTrue(Path(fb_path).is_file())
+            self.assertIn('boom-startup-check', Path(fb_path).read_text(encoding='utf-8'))
+
+            # فقط در ویندوز و حالت EXE (frozen) دیالوگ MessageBoxW نمایش داده می‌شود.
+            # برای جلوگیری از ساخت WindowsPath در لینوکس، فقط ارجاع os داخل ماژول warehouse_app شبیه‌سازی می‌شود.
+            fake_msg = MagicMock()
+            fake_ctypes = types.SimpleNamespace(
+                windll=types.SimpleNamespace(user32=types.SimpleNamespace(MessageBoxW=fake_msg))
+            )
+            fake_nt_os = types.SimpleNamespace(name='nt')
+            with patch.object(warehouse_app, 'os', fake_nt_os), \
+                    patch.object(warehouse_app.sys, 'frozen', True, create=True), \
+                    patch.dict('sys.modules', {'ctypes': fake_ctypes}):
+                dialog_log = warehouse_app.report_startup_error(sample_exc, base_dir=tmp, show_dialog=True)
+            fake_msg.assert_called_once()
+            self.assertIn('startup_error.log', fake_msg.call_args.args[1])
+            self.assertEqual(Path(dialog_log).name, 'startup_error.log')
+
+            # خارج از حالت frozen حتی روی ویندوز نباید دیالوگ باز شود.
+            fake_msg.reset_mock()
+            with patch.object(warehouse_app, 'os', fake_nt_os), \
+                    patch.object(warehouse_app.sys, 'frozen', False, create=True), \
+                    patch.dict('sys.modules', {'ctypes': fake_ctypes}):
+                warehouse_app.report_startup_error(sample_exc, base_dir=tmp, show_dialog=True)
+            fake_msg.assert_not_called()
+
+    def test_main_entrypoint_guards_imports_and_start_app(self):
+        import ast
+        tree = ast.parse((ROOT / 'warehouse_app.py').read_text(encoding='utf-8'))
+        text = (ROOT / 'warehouse_app.py').read_text(encoding='utf-8')
+        self.assertIn('report_startup_error', text)
+        main_ifs = [
+            node for node in tree.body
+            if isinstance(node, ast.If)
+            and isinstance(node.test, ast.Compare)
+            and isinstance(node.test.left, ast.Name)
+            and node.test.left.id == '__name__'
+        ]
+        self.assertTrue(any(
+            any(isinstance(stmt, ast.Try) for stmt in node.body)
+            for node in main_ifs
+        ), 'بلوک __main__ باید اجرای برنامه و importهای شروع را با try/except محافظت کند')
+        # فراخوانی importهای Flask/server هم هنگام اجرای __main__ باید با report_startup_error محافظت شود.
+        top_tries = [node for node in tree.body if isinstance(node, ast.Try)]
+        self.assertTrue(any(
+            'register_routes' in ast.unparse(node) and 'report_startup_error' in ast.unparse(node)
+            for node in top_tries
+        ), 'importهای سرور در سطح ماژول باید هنگام __main__ با report_startup_error محافظت شوند')
+
+    def test_frozen_main_logs_missing_module_instead_of_silent_exit(self):
+        import subprocess
+        import sys
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp) / 'stage'
+            self.mod.stage_sources(stage)
+            (stage / 'server' / 'core' / 'precompiled.py').unlink()
+            fake_exe = stage / 'HY-Warehouse.exe'
+            fake_exe.write_bytes(b'')
+            script = (
+                "import runpy, sys\n"
+                "sys.frozen = True\n"
+                f"sys.executable = {str(fake_exe)!r}\n"
+                "sys.path.insert(0, '.')\n"
+                "runpy.run_path('warehouse_app.py', run_name='__main__')\n"
+            )
+            result = subprocess.run(
+                [sys.executable, '-I', '-c', script],
+                cwd=str(stage),
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            log_file = stage / 'startup_error.log'
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('ModuleNotFoundError', result.stderr)
+            self.assertIn('server.core.precompiled', result.stderr)
+            self.assertTrue(log_file.is_file(), 'باید startup_error.log کنار فایل اجرایی ساخته شود')
+            log_text = log_file.read_text(encoding='utf-8')
+            self.assertIn('ModuleNotFoundError', log_text)
+            self.assertIn('server.core.precompiled', log_text)
+            self.assertIn('frozen=True', log_text)
+
+

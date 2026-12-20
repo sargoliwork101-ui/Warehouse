@@ -920,6 +920,30 @@
   2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
   3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
 
+### ۰.۱۲۲ — رفع کرش فوری نسخه نصب‌شده (افزودن `precompiled.py` به بیلد) و ثبت/نمایش خطای شروع EXE (۲۰۲۶-۱۲-۲۰)
+
+**درخواست کاربر:** «الان برنامرو که اینستال میکنم بعدش که میزنم ران بشه نمیشه — همینجوری بسته میشه و هیچی نشون نمیده» (انتخاب گزینه ۲: اصلاح اصلی + تست ضدبازگشت + ثبت/نمایش خطای شروع).
+
+**علت اصلی (بازتولید‌شده روی خروجی `stage_sources()`):**
+- فایل `server/core/precompiled.py` (افزوده‌شده در ۰.۱۱۵) که `server/routes/routes.py` خط ۳۴ مستقیم آن را `import` می‌کند، از فهرست `SOURCE_FILES` در `offline_setup.py` جا افتاده بود.
+- در نتیجه، نسخهٔ EXE با PyInstaller بدون این ماژول ساخته می‌شد و بلافاصله پس از اجرا با `ModuleNotFoundError: No module named 'server.core.precompiled'` و بدون هیچ پیام یا لاگی بسته می‌شد.
+
+**تغییرات:**
+- **`offline_setup.py`:** افزودن `'server/core/precompiled.py'` به `SOURCE_FILES`.
+- **`warehouse_app.py`:**
+  - افزودن `_startup_base_dir()` و `report_startup_error(exc, base_dir=None, show_dialog=True)` (فقط کتابخانه استاندارد) برای ثبت کامل زمان، مسیر فایل اجرایی، حالت `frozen` و traceback در `startup_error.log` (با سقوط ایمن به پوشه موقت سیستم در صورت غیرقابل‌نوشتن بودن پوشه برنامه) و نمایش `MessageBoxW` ویندوز فقط در حالت EXE روی ویندوز (`os.name == 'nt'` و `sys.frozen`).
+  - محافظت از بلوک `import` ماژول‌های Flask/`server.*` در سطح ماژول (فقط وقتی `__name__ == '__main__'` خطا را ثبت و با کد `1` خارج می‌شود؛ در `import` تست‌ها مثل قبل خطا بالا می‌رود).
+  - محافظت از `start_app()` داخل `if __name__ == '__main__':` و گزارش خطای `server_thread` یا عدم آماده‌شدن سرور در `wait_until_ready(SERVER_URL)` به‌جای خروج بی‌صدا.
+- **بازبینی راهنمای کاربر (قانون ۱۴):** یک جمله دربارهٔ نمایش پیام خطا و فایل `startup_error.log` هنگام باز نشدن EXE به بخش `start` در `static/js/core/user-guide.jsx` اضافه و `static/compiled/core/user-guide.js` بازسازی شد.
+- **افزایش نسخه (قانون ۱۰):** ۶۳ فایل نسخه‌دار و بج `README.md` هم‌زمان به **`0.122`** ارتقا یافتند (`static/libs/`، `docs/` و `vendor/` دست‌نخورده).
+- **تست‌های ضدبازگشت (`Tester/test_offline_setup.py` — کلاس `PortableStagingAndStartupLogTest`):** ۵ تست جدید (ابتدا همگی قرمز): بررسی قرار داشتن همه فایل‌های `server/**/*.py` در `SOURCE_FILES`، اجرای واقعی `warehouse_app` از خروجی `stage_sources()` و دریافت `200` از `/` و `/static/js/core/user-guide.jsx`، بررسی `report_startup_error` (نوشتن لاگ، fallback مسیر غیرقابل نوشتن، و نمایش `MessageBoxW` فقط در ویندوز `frozen`)، بررسی محافظت از بلوک import و `__main__`، و شبیه‌سازی کامل کرش `frozen` با حذف `precompiled.py` و ایجاد `startup_error.log`.
+
+**بازگشت‌پذیری (Rollback):** برگشت کمیت این نسخه در گیت. توجه: چون مشکل داخل بستهٔ EXE بود، روی ویندوز باید `tools\build_all.bat` دوباره اجرا و نصب‌کنندهٔ جدید `0.122` نصب شود.
+
+**نتیجه کامل تست‌ها (قوانین ۱۳ و ۱۵):**
+اجرا با `.warehouse-venv`، `PYTHONPATH=.venv/test-deps`، `RUN_PRINT_BROWSER_TEST=1`، `EXCELJS_MODULE=/home/user/Warehouse/node_modules/exceljs` و `LD_LIBRARY_PATH=/tmp/al2023-libs/lib` (۵۴۴.۷ ثانیه، خروج `0`):
+- **۶۴۰ آزمون کل:** **۶۳۷ موفق | ۰ شکست | ۰ خطای اجرا | ۳ رد‌شده (محدودیت محیط: همان ۳ مورد قبلی) | ۰ شکست مورد انتظار | ۰ موفقیت غیرمنتظره**.
+
 ### ۰.۱۲۱ — به‌روزرسانی راهنمای کاربر با مثال‌های واضح و اصلاح تست مرورگر راهنما (۲۰۲۶-۱۲-۲۰)
 
 **درخواست کاربر:** «راهنمارو با مثال واضح آپدیت کن».

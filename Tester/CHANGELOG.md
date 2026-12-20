@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات Tester
 
+- ۰.۱۲۲ — ۲۰۲۶-۱۲-۲۰ — افزودن کلاس `PortableStagingAndStartupLogTest` در `test_offline_setup.py` (۵ تست ضدبازگشت برای پوشش `SOURCE_FILES`، اجرای واقعی از پوشه stage، `report_startup_error` و شبیه‌سازی کرش `frozen`) و اجرای کامل ۶۴۰ آزمون با تمام ابزارهای قانون ۱۵ (۶۳۷ موفق، ۰ شکست، ۳ رد‌شده محیطی).
 - ۰.۱۲۱ — ۲۰۲۶-۱۲-۲۰ — افزودن `test_guide_covers_recent_features_with_clear_examples`، اصلاح انتظار قدیمی `ui_user_guide.js` مطابق تغییر ۰.۱۰۷، و اجرای کامل ۶۳۵ آزمون با Chromium/jsdom/ExcelJS (۶۳۲ موفق، ۰ شکست، ۳ رد‌شده محیطی).
 - ۰.۱۲۰ — تست رگرسیون برای اینکه stderr مرحلهٔ ساخت logger را قطع نکند و footer مرحله حتی هنگام خطا نوشته شود.
 - ۰.۱۱۹ — قفل‌کردن رفتار لاگ ساخت: بازنویسی فایل در شروع، ثبت هم‌زمان stdout/stderr، سنجش زمان مراحل و نادیده‌گرفتن فایل لاگ در Git.
