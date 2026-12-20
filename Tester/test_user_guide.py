@@ -21,6 +21,28 @@ class UserGuideTest(unittest.TestCase):
         for word in ('ورود قطعه', 'برداشت', 'موجودی', 'پروژه', 'تاریخچه', 'پشتیبان', 'صفر'):
             self.assertIn(word, self.guide)
 
+    def test_guide_covers_recent_features_with_clear_examples(self):
+        """پوشش قابلیت‌های واقعی تا نسخه ۰.۱۲۰ با مثال روشن (بدون حذف متن‌های قبلی)."""
+        expected_phrases = (
+            'build_all.log',
+            'جستجوی قطعه',
+            'AND',
+            'OR',
+            'دریافت خودکار نرخ از اینترنت',
+            'الان‌چند',
+            'نرخ‌سنج',
+            'مدیریت لیست‌ها',
+            'ظاهر برنامه',
+            'زمردی',
+            'بنفش مدرن',
+            'کهربایی',
+            'inventory-a5.json',
+            'RES000000001',
+        )
+        for phrase in expected_phrases:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.guide, f'راهنما درباره «{phrase}» توضیح/مثال ندارد')
+
     def test_guide_is_modal_not_tab(self):
         """راهنمای دیگر تب بدنه نیست؛ پاپ‌آپ است و از سایدبار حذف شده."""
         self.assertIn('UserGuideModal', self.main)
