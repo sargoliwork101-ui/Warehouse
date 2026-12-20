@@ -113,7 +113,10 @@ class LocalMysqlUnitTest(unittest.TestCase):
                         captured_init_sql.append(p.read_text(encoding='utf-8'))
                 return fake_proc
 
+            connect_calls = []
+
             def fake_connect(**kwargs):
+                connect_calls.append(kwargs)
                 self.assertEqual(kwargs.get('host'), '127.0.0.1')
                 self.assertEqual(kwargs.get('password'), 'MyStrongTestPassword123')
                 conn = MagicMock()
@@ -142,12 +145,13 @@ class LocalMysqlUnitTest(unittest.TestCase):
             self.assertNotIn('MyStrongTestPassword123', json.dumps(result))
             self.assertTrue(any('--initialize-insecure' in c for c in commands))
             self.assertTrue(any('--bind-address=127.0.0.1' in c and '--port=3307' in c for c in commands))
-            # جلوگیری از خطای 1130: رمز root@localhost و root@127.0.0.1 باید با --init-file قبل از اتصال TCP اعمال شود.
+            # جلوگیری از خطای 1130 و 1044: رمز و مجوز کامل root@127.0.0.1 باید با --init-file اعمال شود.
             self.assertEqual(len(captured_init_sql), 1)
             sql_text = captured_init_sql[0]
             self.assertIn("ALTER USER 'root'@'localhost'", sql_text)
             self.assertIn("CREATE USER IF NOT EXISTS 'root'@'127.0.0.1'", sql_text)
             self.assertIn("ALTER USER 'root'@'127.0.0.1'", sql_text)
+            self.assertIn("GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION", sql_text)
             self.assertIn('FLUSH PRIVILEGES', sql_text)
             # فایل موقت SQL حاوی رمز باید بلافاصله پاک شود.
             self.assertFalse(captured_init_paths[0].exists())
@@ -159,9 +163,60 @@ class LocalMysqlUnitTest(unittest.TestCase):
             self.assertTrue(saved_data['mysqldump_path'].endswith('mysqldump.exe'))
             self.assertTrue(saved_data['mysql_client_path'].endswith('mysql.exe'))
             init_db_mock.assert_called_once()
-            # metadata روی دیسک هیچ رمزی ندارد.
+            # بعد از init_db باید اتصال واقعی به خود دیتابیس مقصد هم تأیید شود تا 1044 بی‌صدا رد نشود.
+            self.assertTrue(any(call.get('database') == 'HY' for call in connect_calls))
+            # metadata روی دیسک هیچ رمزی ندارد و نشانگر grants_v2 ثبت می‌شود.
             meta_raw = (base / local_mysql.LOCAL_MYSQL_META_FILE).read_text(encoding='utf-8')
             self.assertNotIn('MyStrongTestPassword123', meta_raw)
+            self.assertTrue(json.loads(meta_raw).get('grants_v2'))
+            local_mysql.stop_local_mysql()
+
+    def test_start_upgrades_existing_local_mysql_missing_grants_v2(self):
+        from server.core import local_mysql
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / 'app'
+            data_dir = Path(tmp) / 'data'
+            bin_dir = base / 'mysql' / 'bin'
+            bin_dir.mkdir(parents=True)
+            (bin_dir / 'mysqld.exe').write_bytes(b'')
+            (data_dir / 'mysql').mkdir(parents=True)
+            # شبیه‌سازی نصب ۰.۱۲۴: local_mysql.json فعال است ولی grants_v2 ندارد (خطای 1044).
+            local_mysql.save_local_mysql_meta(base, {
+                'enabled': True, 'port': 3307, 'data_dir': str(data_dir), 'mysql_bin_dir': str(bin_dir),
+            })
+
+            captured_sql = []
+            captured_files = []
+            fake_proc = MagicMock()
+            fake_proc.poll.return_value = None
+
+            def fake_popen(cmd, **kwargs):
+                for arg in cmd:
+                    if arg.startswith('--init-file='):
+                        p = Path(arg.split('=', 1)[1])
+                        captured_files.append(p)
+                        captured_sql.append(p.read_text(encoding='utf-8'))
+                return fake_proc
+
+            with patch.object(local_mysql, 'is_tcp_port_open', side_effect=[False, True]), \
+                    patch.object(local_mysql.subprocess, 'Popen', side_effect=fake_popen):
+                status = local_mysql.start_local_mysql_if_configured(base)
+            self.assertTrue(status['started'])
+            self.assertEqual(len(captured_sql), 1)
+            self.assertIn("GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION", captured_sql[0])
+            self.assertIn('FLUSH PRIVILEGES', captured_sql[0])
+            self.assertNotIn('IDENTIFIED BY', captured_sql[0])
+            self.assertFalse(captured_files[0].exists())
+            self.assertTrue(local_mysql.load_local_mysql_meta(base).get('grants_v2'))
+            local_mysql.stop_local_mysql()
+
+            # اجرای بعدی دیگر --init-file لازم ندارد.
+            captured_sql.clear()
+            with patch.object(local_mysql, 'is_tcp_port_open', side_effect=[False, True]), \
+                    patch.object(local_mysql.subprocess, 'Popen', side_effect=fake_popen):
+                status2 = local_mysql.start_local_mysql_if_configured(base)
+            self.assertTrue(status2['started'])
+            self.assertEqual(captured_sql, [])
             local_mysql.stop_local_mysql()
 
     def test_retry_after_partial_init_reapplies_init_file_only_without_user_schema(self):

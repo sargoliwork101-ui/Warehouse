@@ -920,6 +920,32 @@
   2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
   3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
 
+### ۰.۱۲۵ — رفع خطای MySQL `1044` (`Access denied for 'root'@'127.0.0.1' to database`) با اعطای مجوز کامل و ترمیم خودکار نصب قبلی (۲۰۲۶-۱۲-۲۰)
+
+**گزارش کاربر (همراه تصویر):** پس از نسخه ۰.۱۲۴، دیتابیس ساخته شد اما هنگام ورود این خطا نمایش داده شد: `Access denied for user 'root'@'127.0.0.1' to database 'warehouse' :(42000) 1044`.
+
+**علت اصلی:**
+- در ۰.۱۲۴، دستور `CREATE USER IF NOT EXISTS 'root'@'127.0.0.1'` در `--init-file` حساب را بدون هیچ مجوز دیتابیس (فقط `USAGE`) می‌ساخت؛ پس اتصال اولیه موفق می‌شد اما `init_db()` بی‌صدا با خطای `1044` شکست می‌خورد و هنگام ورود `admin`/`admin` همان خطای `1044` ظاهر می‌شد.
+
+**تغییرات:**
+- **`server/core/local_mysql.py`:**
+  - استخراج `_write_temp_sql_file` (مشترک) و افزودن ثابت `_GRANT_ROOT_LOOPBACK_SQL` (`GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; FLUSH PRIVILEGES;`).
+  - قرار دادن `GRANT ALL PRIVILEGES` داخل `--init-file` هنگام ساخت اولیه در `initialize_local_mysql()`.
+  - **تأیید واقعی ساخت دیتابیس:** بلافاصله پس از `database.init_db()` یک اتصال واقعی با `database=clean_db` گرفته می‌شود تا شکست خاموش `init_db()` دیگر به شکل `success: True` برنگردد.
+  - **ترمیم خودکار نصب‌های ۰.۱۲۴:** افزودن نشانگر غیرمحرمانه `grants_v2` به `ALLOWED_META_KEYS` در `local_mysql.json`؛ در `start_local_mysql_if_configured()` اگر `grants_v2` نباشد، یک `--init-file` موقت بدون رمز حاوی `GRANT ALL PRIVILEGES ...` اعمال می‌شود، بلافاصله حذف می‌گردد و `grants_v2: True` ثبت می‌شود تا نیاز به پاک‌کردن پوشه داده نباشد.
+- **`Tester/test_release_hygiene.py`:** شماره نسخه **`0.125`** تصادفاً با مقدار واقعی CSS داخل `static/libs/tailwind.js` (`0.125rem`) هم‌خوان شد؛ بررسی به تطبیق دقیق نسخه (به‌جز واحد `rem`) همراه با قفل صریح دو مقدار اصلی `sm:"0.125rem"` و `.5:"0.125rem"` اصلاح شد تا هم خطای کاذب رفع شود و هم `tailwind.js` دست‌نخورده بماند.
+- **بازبینی راهنمای کاربر (قانون ۱۴):** جریان کاربری تغییری نکرده؛ متن بخش `start` در `static/js/core/user-guide.jsx` بدون تغییر باقی ماند (`node tools/build_jsx.js --check`: `تازه: 38 فایل`).
+- **افزایش نسخه (قانون ۱۰):** ۶۶ فایل نسخه‌دار و بج `README.md` هم‌زمان به **`0.125`** ارتقا یافتند (`static/libs/`، `docs/` و `vendor/` دست‌نخورده).
+- **تست‌ها (`Tester/test_first_run_setup.py`):** بررسی `GRANT ALL PRIVILEGES` و `grants_v2` و اتصال پس از `init_db` + افزودن تست `test_start_upgrades_existing_local_mysql_missing_grants_v2` (ابتدا قرمز، پس از اصلاح سبز).
+
+**نتیجه کامل تست‌ها (قوانین ۱۳ و ۱۵):**
+اجرا با `.warehouse-venv`، `PYTHONPATH=.venv/test-deps`، `RUN_PRINT_BROWSER_TEST=1`، `EXCELJS_MODULE=/home/user/Warehouse/node_modules/exceljs` و `LD_LIBRARY_PATH=/tmp/al2023-libs/lib`:
+- **۶۵۶ آزمون کل:** **۶۵۳ موفق | ۰ شکست | ۰ خطای اجرا | ۳ رد‌شده | ۰ شکست مورد انتظار | ۰ موفقیت غیرمنتظره**.
+- **۳ تست رد‌شده (محدودیت محیط):**
+  1. `test_tracked_database_has_no_personal_data` (`فایل بانک محلی وجود ندارد`).
+  2. `test_generated_xlsx_conforms_to_ooxml_schema` (`optional OOXML schema validation`).
+  3. `test_real_spreadsheet_engine_renders_form_and_decimals` (`optional LibreOffice renderer`).
+
 ### ۰.۱۲۴ — رفع خطای MySQL `1130` (`Host '127.0.0.1' is not allowed`) هنگام ساخت MySQL داخلی (۲۰۲۶-۱۲-۲۰)
 
 **گزارش کاربر (همراه تصویر):** پس از دانلود `mysql-8.0.46-winx64.zip` و کلیک روی «ساخت و شروع»، این خطا نمایش داده شد: `Host '127.0.0.1' is not allowed to connect to this MySQL server :(HY000) 1130`.

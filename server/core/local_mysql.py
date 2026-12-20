@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.124
+# نسخه: 0.125
 # فایل: server/core/local_mysql.py
 # توضیح توابع و ماژول:
 # مدیریت MySQL داخلی قابل حمل (Portable) برای سیستم‌های خام بدون MySQL:
@@ -31,11 +31,15 @@ logger = logging.getLogger(__name__)
 
 LOCAL_MYSQL_DEFAULT_PORT = 3307
 LOCAL_MYSQL_META_FILE = 'local_mysql.json'
-ALLOWED_META_KEYS = frozenset({'enabled', 'port', 'data_dir', 'mysql_bin_dir'})
+ALLOWED_META_KEYS = frozenset({'enabled', 'port', 'data_dir', 'mysql_bin_dir', 'grants_v2'})
 _PASSWORD_ALPHABET = string.ascii_letters + string.digits
 _VALID_DB_NAME_RE = re.compile(r'^[A-Za-z0-9_$]{1,64}$')
 _VALID_HOST_RE = re.compile(r'^[A-Za-z0-9._:-]{1,255}$')
 _SYSTEM_SCHEMAS = frozenset({'mysql', 'sys', 'performance_schema', 'information_schema'})
+_GRANT_ROOT_LOOPBACK_SQL = (
+    "GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;\n"
+    "FLUSH PRIVILEGES;\n"
+)
 
 _process_lock = threading.RLock()
 _managed_process: subprocess.Popen | None = None
@@ -177,15 +181,8 @@ def _has_user_schema(data_dir: Path) -> bool:
     )
 
 
-def _write_init_sql_file(data_dir: Path, root_password: str) -> Path:
-    """ساخت فایل موقت SQL برای تنظیم رمز root@localhost و root@127.0.0.1 پیش از پذیرش TCP."""
-    literal = _sql_string_literal(root_password)
-    sql = (
-        f"ALTER USER 'root'@'localhost' IDENTIFIED BY {literal};\n"
-        f"CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY {literal};\n"
-        f"ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY {literal};\n"
-        "FLUSH PRIVILEGES;\n"
-    )
+def _write_temp_sql_file(data_dir: Path, sql: str) -> Path:
+    """نوشتن فایل موقت SQL با مجوز محدود داخل پوشه داده برای --init-file."""
     fd, temp_name = tempfile.mkstemp(prefix='.hy-init-', suffix='.sql', dir=str(data_dir))
     path = Path(temp_name)
     try:
@@ -202,6 +199,18 @@ def _write_init_sql_file(data_dir: Path, root_password: str) -> Path:
             path.unlink()
         raise
     return path
+
+
+def _write_init_sql_file(data_dir: Path, root_password: str) -> Path:
+    """ساخت فایل موقت SQL برای تنظیم رمز و مجوز کامل root@127.0.0.1 پیش از پذیرش TCP."""
+    literal = _sql_string_literal(root_password)
+    sql = (
+        f"ALTER USER 'root'@'localhost' IDENTIFIED BY {literal};\n"
+        f"CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY {literal};\n"
+        f"ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY {literal};\n"
+        f"{_GRANT_ROOT_LOOPBACK_SQL}"
+    )
+    return _write_temp_sql_file(data_dir, sql)
 
 
 def _spawn_mysqld(bin_dir: Path, data_dir: Path, port: int, init_file: Path | None = None) -> subprocess.Popen:
@@ -274,10 +283,26 @@ def start_local_mysql_if_configured(base_dir: str | Path | None = None, timeout:
     data_dir = Path(meta.get('data_dir') or default_data_dir())
     if not (data_dir / 'mysql').is_dir():
         return {'started': False, 'reason': 'missing_data_dir', 'port': port}
-    proc = _spawn_mysqld(bin_dir, data_dir, port)
-    if not _wait_for_port('127.0.0.1', port, timeout=timeout):
-        stop_local_mysql()
-        return {'started': False, 'reason': 'timeout', 'port': port, 'returncode': proc.poll()}
+    # ترمیم خودکار نصب‌های ۰.۱۲۴ که root@127.0.0.1 بدون مجوز کامل ساخته شده بود (خطای 1044).
+    needs_grant_upgrade = not bool(meta.get('grants_v2'))
+    init_file_path: Path | None = None
+    try:
+        if needs_grant_upgrade:
+            init_file_path = _write_temp_sql_file(data_dir, _GRANT_ROOT_LOOPBACK_SQL)
+        proc = _spawn_mysqld(bin_dir, data_dir, port, init_file=init_file_path)
+        if not _wait_for_port('127.0.0.1', port, timeout=timeout):
+            stop_local_mysql()
+            return {'started': False, 'reason': 'timeout', 'port': port, 'returncode': proc.poll()}
+        if needs_grant_upgrade:
+            updated = dict(meta)
+            updated['grants_v2'] = True
+            save_local_mysql_meta(base_dir, updated)
+    finally:
+        if init_file_path is not None and init_file_path.exists():
+            try:
+                init_file_path.unlink()
+            except OSError:
+                logger.warning('Unable to remove temporary MySQL grant file: %s', init_file_path)
     return {'started': True, 'reason': 'ok', 'port': port}
 
 
@@ -368,10 +393,23 @@ def initialize_local_mysql(
             'port': clean_port,
             'data_dir': str(target_data),
             'mysql_bin_dir': str(bin_dir),
+            'grants_v2': True,
         })
 
         from server.core import database
         database.init_db()
+        # اطمینان از اینکه دیتابیس مقصد واقعاً ساخته شده و قابل دسترسی است (جلوگیری از خطای 1044 خاموش).
+        verify_db = _mysql_connect(
+            host='127.0.0.1',
+            port=clean_port,
+            user='root',
+            password=root_password,
+            database=clean_db,
+            charset='utf8mb4',
+            collation='utf8mb4_unicode_ci',
+            connection_timeout=10,
+        )
+        verify_db.close()
     except Exception:
         stop_local_mysql()
         raise

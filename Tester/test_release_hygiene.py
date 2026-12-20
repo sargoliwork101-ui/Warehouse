@@ -33,14 +33,19 @@ class VersionBumpCollateralTest(unittest.TestCase):
         self.assertIn(
             'M11.965 10.105v4', src,
             'مختصات اصلی lucide (10.105) با bump کور نسخه خراب شده است')
+        tw = (ROOT / 'static/libs/tailwind.js').read_text(encoding='utf-8')
+        self.assertIn('sm:"0.125rem"', tw, 'مقدار اصلی borderRadius در tailwind.js دست‌خورده است')
+        self.assertIn('.5:"0.125rem"', tw, 'مقدار اصلی spacing در tailwind.js دست‌خورده است')
 
     def test_no_lib_file_contains_current_version(self):
         ver = current_version()
+        # واحدهای CSS مثل 0.125rem در tailwind.js مقدار واقعی کتابخانه هستند، نه نسخه برنامه.
+        pattern = re.compile(rf'(?<![0-9.]){re.escape(ver)}(?![0-9.]|rem\b)')
         libs = ROOT / 'static/libs'
         for path in sorted(p for p in libs.iterdir() if p.is_file()):
             text = path.read_text(encoding='utf-8', errors='ignore')
-            self.assertNotIn(
-                ver, text,
+            self.assertIsNone(
+                pattern.search(text),
                 f'{path.name} شامل رشتهٔ نسخهٔ {ver} است — '
                 'دامنهٔ bump نسخه به کتابخانه‌ها نباید برسد')
 
