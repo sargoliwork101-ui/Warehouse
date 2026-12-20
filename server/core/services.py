@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.122 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.123 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -25,6 +25,14 @@ from server.core.usd_sources import fetch_daily_usd_price, _use_saved_usd_price,
 # این سرویس در یک ترد (Thread) جداگانه اجرا شده و فعالیت کلاینت را رصد می‌کند.
 # اگر کلاینت غیرفعال شود یا سیگنال خروج بفرستد، سرور را متوقف می‌کند.
 # ------------------------------------------------------------------------------
+def _stop_managed_mysql():
+    try:
+        from server.core.local_mysql import stop_local_mysql
+        stop_local_mysql()
+    except Exception as exc:
+        print(f"[INFO] local MySQL stop skipped: {exc}")
+
+
 def watchdog_service(server_state, timeout):
     """سرویس نظارت برای بستن خودکار برنامه در صورت عدم فعالیت کلاینت"""
     time.sleep(3) # وقفه اولیه برای لود شدن کامل برنامه
@@ -38,11 +46,13 @@ def watchdog_service(server_state, timeout):
             time.sleep(3) 
             if server_state["shutdown_trigger"]:
                 print("--- Graceful Shutdown ---")
+                _stop_managed_mysql()
                 os._exit(0)
                 
         # بررسی انقضای زمان Heartbeat (عدم پاسخگویی کلاینت)
         if current_time - server_state["last_heartbeat"] > timeout:
             print(f"--- Watchdog Timeout ({timeout}s) ---")
+            _stop_managed_mysql()
             os._exit(0)
             
         time.sleep(5) # وقفه بین هر نوبت بررسی وضعیت

@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.122
+# نسخه: 0.123
 # فایل: routes_auth.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -77,7 +77,14 @@ def register_auth_routes(app, server_state):
 
     @app.route('/api/exit_app', methods=['POST'])
     def exit_app() -> Response:
-        def shutdown(): time.sleep(0.5); os._exit(0)
+        def shutdown():
+            time.sleep(0.5)
+            try:
+                from server.core.local_mysql import stop_local_mysql
+                stop_local_mysql()
+            except Exception as exc:
+                print(f"[INFO] local MySQL stop skipped: {exc}")
+            os._exit(0)
         threading.Thread(target=shutdown).start()
         return jsonify({"status": "exiting"}), 200
 

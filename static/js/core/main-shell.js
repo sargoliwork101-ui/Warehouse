@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.122
+// نسخه: 0.123
 // فایل: core/main-shell.js
 // تهیه کننده: ------
 //
@@ -99,8 +99,32 @@ const LoginPage = ({ onLogin }) => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [setupStatus, setSetupStatus] = useState(null);
+  const [adminNotice, setAdminNotice] = useState(false);
   const notify = useNotify();
   useLucide([]); // فعال‌سازی آیکون‌ها
+
+  useEffect(() => {
+    let active = true;
+    fetchAPI('/setup/status')
+      .then(({ ok, data }) => {
+        if (active && ok && data && data.needs_setup === true) setSetupStatus(data);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  if (setupStatus && setupStatus.needs_setup && window.SetupWizard) {
+    return (
+      <window.SetupWizard
+        status={setupStatus}
+        onComplete={(info) => {
+          setSetupStatus({ needs_setup: false });
+          if (info && info.adminNotice) setAdminNotice(true);
+        }}
+      />
+    );
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -141,6 +165,12 @@ const LoginPage = ({ onLogin }) => {
         </div>
 
         <form onSubmit={handleLogin} className="space-y-6">
+          {adminNotice && (
+            <div className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs text-center leading-relaxed">
+              راه‌اندازی انجام شد. با نام کاربری <b dir="ltr">admin</b> و رمز <b dir="ltr">admin</b> وارد شوید
+              و پس از ورود، رمز و تنظیمات را تغییر دهید.
+            </div>
+          )}
           <div className="space-y-4">
             <NexusInput label="نام کاربری" value={username} onChange={e=>setUsername(e.target.value)} dir="ltr" className="text-center font-bold !rounded-2xl bg-white/5 border-white/10 focus:border-blue-500/50 transition-all" />
             <NexusInput label="رمز عبور" type="password" value={password} onChange={e=>setPassword(e.target.value)} dir="ltr" className="text-center font-bold !rounded-2xl bg-white/5 border-white/10 focus:border-blue-500/50 transition-all" />

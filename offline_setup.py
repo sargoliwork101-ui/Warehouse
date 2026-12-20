@@ -21,10 +21,11 @@ SOURCE_FILES = ('warehouse_app.py', 'offline_setup.py', 'reset_users.py',
                 'server/__init__.py', 'server/core/__init__.py', 'server/routes/__init__.py',
                 'server/core/config.py', 'server/core/database.py', 'server/core/legacy_backup.py',
                 'server/core/auth_session.py', 'server/core/auth_utils.py', 'server/core/cors_policy.py',
-                'server/core/db_secrets.py', 'server/core/precompiled.py', 'server/core/purchase_excel.py', 'server/core/print_settings.py',
+                'server/core/db_secrets.py', 'server/core/local_mysql.py', 'server/core/precompiled.py',
+                'server/core/purchase_excel.py', 'server/core/print_settings.py',
                 'server/core/services.py', 'server/core/usd_sources.py',
                 'server/routes/routes.py', 'server/routes/routes_common.py',
-                'server/routes/routes_auth.py', 'server/routes/routes_parts.py',
+                'server/routes/routes_auth.py', 'server/routes/routes_setup.py', 'server/routes/routes_parts.py',
                 'server/routes/routes_entry_receipts.py', 'server/routes/routes_projects.py',
                 'server/routes/routes_admin.py', 'server/routes/routes_backup.py',
                 'server/routes/routes_print_settings.py')
@@ -228,6 +229,18 @@ def build_portable():
         if not built.is_dir() or not any((built / x).is_file() for x in ('HY-Warehouse.exe', 'HY-Warehouse')):
             raise RuntimeError('Portable executable was not produced')
         copy_portable_assets(built)
+        bundled_mysql = ROOT / 'vendor' / 'mysql'
+        if (bundled_mysql / 'bin' / 'mysqld.exe').is_file():
+            if bundled_mysql.is_symlink():
+                raise RuntimeError('Unsafe symbolic link: vendor/mysql')
+            shutil.copytree(
+                bundled_mysql,
+                built / 'mysql',
+                ignore=shutil.ignore_patterns('data', '*.log', '*.pid'),
+            )
+            print('Bundled portable MySQL from vendor/mysql into build.')
+        else:
+            print('[INFO] vendor/mysql not found; building without bundled MySQL.')
         (built / 'server_config.example.json').write_text(
             '{\n  "host": "127.0.0.1",\n  "user": "root",\n'
             '  "database": "HY",\n  "port": 3306\n}\n', encoding='utf-8')

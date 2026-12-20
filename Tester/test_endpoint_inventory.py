@@ -31,6 +31,9 @@ EXPECTED = [
     ("/api/backup/delete/<filename>", ('DELETE',), "delete_backup"),
     ("/api/login", ('POST',), "login"),
     ("/api/logout", ('POST',), "logout"),
+    ("/api/setup/status", ('GET',), "setup_status"),
+    ("/api/setup/connect", ('POST',), "setup_connect"),
+    ("/api/setup/init-local", ('POST',), "setup_init_local"),
     ("/api/users", ('GET',), "get_users"),
     ("/api/users/primary-admin", ('POST',), "select_primary_admin"),
     ("/api/users/save", ('POST',), "save_user"),
@@ -105,7 +108,7 @@ class EndpointInventoryTest(unittest.TestCase):
         self.assertEqual(duplicates, [], f"نام تابع تکراری: {duplicates}")
 
     def test_route_count_is_stable(self):
-        self.assertEqual(len(current_routes()), 50)
+        self.assertEqual(len(current_routes()), 53)
 
     def test_routes_py_is_only_wiring(self):
         """routes.py باید فقط سیم‌کشی باشد؛ هیچ اندپوینتی داخلش تعریف نشود."""
@@ -118,6 +121,7 @@ class EndpointInventoryTest(unittest.TestCase):
         """هر ماژول مسیر باید تابع register_xxx_routes داشته باشد."""
         modules = {
             "server/routes/routes_auth.py": "register_auth_routes",
+            "server/routes/routes_setup.py": "register_setup_routes",
             "server/routes/routes_parts.py": "register_parts_routes",
             "server/routes/routes_projects.py": "register_projects_routes",
             "server/routes/routes_admin.py": "register_admin_routes",

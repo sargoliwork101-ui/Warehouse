@@ -920,6 +920,38 @@
   2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
   3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
 
+### ۰.۱۲۳ — راه‌اندازی اولیه (First-Run Setup) و پشتیبانی از MySQL داخلی قابل حمل (۲۰۲۶-۱۲-۲۰)
+
+**درخواست کاربر:** در نصب تازه روی سیستم خام، صفحه اول ابتدا تنظیمات MySQL موجود را بپرسد و اگر کاربر نداشت و ساخت خودکار را زد، برنامه MySQL داخلی را بسازد و بالا بیاورد (با رمز تصادفی قابل مشاهده/کپی و قابل ویرایش، پورت اختصاصی `3307`، و یادآوری ورود با `admin`/`admin` و تغییر رمز و تنظیمات پس از ورود).
+
+**تغییرات:**
+- **بک‌اند (`server/core/local_mysql.py`):**
+  - تشخیص باینری همراه برنامه (`mysql/bin/mysqld.exe` یا `vendor/mysql/bin/mysqld.exe`)، ذخیره داده بیرون از پوشه نصب (`%LOCALAPPDATA%\HY-Warehouse\mysql-data` تا ارتقا داده‌ها را پاک نکند)، تولید رمز تصادفی امن با `secrets.choice`، اعتبارسنجی ورودی‌ها، ذخیره اطلاعات غیرمحرمانه در `local_mysql.json` (بدون هیچ رمزی)، اجرای فقط-محلی روی `127.0.0.1:3307` با `--initialize-insecure` + تنظیم رمز `root@localhost` و `root@127.0.0.1`، تنظیم خودکار `mysqldump_path` و `mysql_client_path`، ذخیره امن با Windows DPAPI و فراخوانی `database.init_db()` برای ایجاد `HY` و `admin`/`admin`.
+  - توقف مرتب فرایند `mysqld` مدیریت‌شده هنگام خطای راه‌اندازی و هنگام خروج برنامه (`atexit` در `warehouse_app.py`، `exit_app` در `routes_auth.py` و `watchdog_service` در `services.py`).
+- **مسیرهای راه‌اندازی اولیه (`server/routes/routes_setup.py` + `routes_common.py` + `routes.py`):**
+  - ۳ اندپوینت عمومی فقط-محلی (`127.0.0.1` / `::1`؛ سایر آدرس‌ها `403`): `GET /api/setup/status` (بدون افشای رمز ذخیره‌شده)، `POST /api/setup/connect` و `POST /api/setup/init-local`.
+  - پس از تکمیل راه‌اندازی و برقراری اتصال، دو اندپوینت نوشتنی خودکار با `409 Conflict` قفل می‌شوند و `suggested_password` دیگر برگردانده نمی‌شود.
+- **رابط کاربری (`static/js/core/setup-wizard.jsx` + `main-shell.js` + `index.html` + `requirements/offline-assets.txt`):**
+  - فقط وقتی `/api/setup/status` مقدار `needs_setup: true` برگرداند نمایش داده می‌شود (روی نصب‌های تنظیم‌شده هیچ تغییری در صفحه ورود یا ظاهر ایجاد نمی‌شود).
+  - شامل ۲ مسیر واضح («MySQL دارم (ورود تنظیمات)» و «MySQL ندارم (ساخت و راه‌اندازی خودکار)»)، کادر رمز مدیر MySQL پرشده با رمز تصادفی (قابل ویرایش، نمایش/مخفی و دکمه «کپی رمز»)، پیام راهنما در صورت نبودن باینری `vendor/mysql/` در بیلد، و نمایش پیام یادآوری ورود با `admin`/`admin` و تغییر رمز پس از تکمیل.
+- **بیلد و گیت (`offline_setup.py` + `.gitignore`):**
+  - افزودن `server/core/local_mysql.py` و `server/routes/routes_setup.py` به `SOURCE_FILES`.
+  - بسته‌بندی اختیاری `vendor/mysql/` داخل `built/mysql/` هنگام وجود `bin/mysqld.exe` (با نادیده‌گرفتن `data/`, `*.log`, `*.pid` و رد کردن symlink).
+  - افزودن `vendor/mysql/` و `local_mysql.json` به `.gitignore` تا باینری بزرگ MySQL و فایل محلی نصب در گیت قرار نگیرند.
+- **راهنمای کاربر (قانون ۱۴):** به‌روزرسانی بخش `start` در `static/js/core/user-guide.jsx` با توضیح و مثال صفحه راه‌اندازی اولیه و بازسازی کل `static/compiled/` با `node tools/build_jsx.js` (`تازه: 38 فایل`).
+- **افزایش نسخه (قانون ۱۰):** ۶۳ فایل نسخه‌دار و بج `README.md` هم‌زمان به **`0.123`** ارتقا یافتند (`static/libs/`، `docs/` و `vendor/` دست‌نخورده).
+- **تست‌ها:** افزودن `Tester/test_first_run_setup.py` (۱۳ تست واحد/مسیر/قرارداد UI و بیلد؛ ابتدا قرمز با ۱۱ خطا و ۲ شکست، سپس سبز) و به‌روزرسانی `Tester/test_endpoint_inventory.py` (`50 → 53` اندپوینت + `routes_setup.py`).
+
+**بازگشت‌پذیری (Rollback) و نکته ویندوز:** برگشت کمیت این نسخه در گیت. روی کامپیوتر بیلد ویندوز، برای فعال‌شدن گزینه «ساخت خودکار MySQL»، بسته ZIP رسمی **MySQL 8.0 x64** را استخراج کرده و داخل `vendor/mysql/` قرار دهید (به‌طوری که `vendor/mysql/bin/mysqld.exe` وجود داشته باشد) و سپس `tools\build_all.bat` را اجرا کنید.
+
+**نتیجه کامل تست‌ها (قوانین ۱۳ و ۱۵):**
+اجرا با `.warehouse-venv`، `PYTHONPATH=.venv/test-deps`، `RUN_PRINT_BROWSER_TEST=1`، `EXCELJS_MODULE=/home/user/Warehouse/node_modules/exceljs` و `LD_LIBRARY_PATH=/tmp/al2023-libs/lib` (۵۴۳.۵ ثانیه، کد خروج `0`):
+- **۶۵۳ آزمون کل:** **۶۵۰ موفق | ۰ شکست | ۰ خطای اجرا | ۳ رد‌شده | ۰ شکست مورد انتظار | ۰ موفقیت غیرمنتظره**.
+- **۳ تست رد‌شده (محدودیت محیط):**
+  1. `test_tracked_database_has_no_personal_data` (`فایل بانک محلی وجود ندارد`).
+  2. `test_generated_xlsx_conforms_to_ooxml_schema` (`optional OOXML schema validation`).
+  3. `test_real_spreadsheet_engine_renders_form_and_decimals` (`optional LibreOffice renderer`).
+
 ### ۰.۱۲۲ — رفع کرش فوری نسخه نصب‌شده (افزودن `precompiled.py` به بیلد) و ثبت/نمایش خطای شروع EXE (۲۰۲۶-۱۲-۲۰)
 
 **درخواست کاربر:** «الان برنامرو که اینستال میکنم بعدش که میزنم ران بشه نمیشه — همینجوری بسته میشه و هیچی نشون نمیده» (انتخاب گزینه ۲: اصلاح اصلی + تست ضدبازگشت + ثبت/نمایش خطای شروع).

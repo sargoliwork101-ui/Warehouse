@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.122
+# نسخه: 0.123
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -24,6 +24,7 @@ from server.routes.routes_common import (
     remove_empty_file,
 )
 from server.routes.routes_auth import register_auth_routes
+from server.routes.routes_setup import register_setup_routes
 from server.routes.routes_parts import register_parts_routes
 from server.routes.routes_entry_receipts import register_entry_receipts_routes
 from server.routes.routes_projects import register_projects_routes
@@ -57,6 +58,7 @@ def register_routes(app, server_state):
     register_precompiled_static(app)
     install_cors(app)
     register_auth_routes(app, server_state)
+    register_setup_routes(app, server_state)
     register_parts_routes(app, server_state)
     register_entry_receipts_routes(app, server_state)
     register_projects_routes(app, server_state)

@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.122
+# نسخه: 0.123
 # فایل: warehouse_app.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -9,6 +9,7 @@
 # اجرای همزمان سرویس نظارتی (Watchdog) و باز کردن مرورگر کلاینت می‌باشد.
 # ==============================================================================
 
+import atexit
 from datetime import datetime, timezone
 import logging
 import os
@@ -103,6 +104,7 @@ try:
     from server.core.config import API_PORT, UPLOAD_FOLDER, BACKUP_FOLDER, SERVER_URL, HEARTBEAT_TIMEOUT, BASE_DIR
     from server.core.database import init_db
     from server.core.legacy_backup import backup_legacy_databases
+    from server.core.local_mysql import start_local_mysql_if_configured, stop_local_mysql
     from server.routes.routes import register_routes
     from server.core.services import watchdog_service, open_ui_window, wait_until_ready
 except Exception as exc:
@@ -145,6 +147,12 @@ def start_app():
 
     # بک‌آپ خودکار فایل بانک قدیمی ریشه، قبل از هر اقدام دیگر (گزینه الف)
     backup_legacy_databases(BASE_DIR, BACKUP_FOLDER)
+
+    # ۱.۵. اگر MySQL داخلی در راه‌اندازی اولیه فعال شده، پیش از init_db بالا آورده شود
+    atexit.register(stop_local_mysql)
+    mysql_status = start_local_mysql_if_configured(BASE_DIR)
+    if mysql_status.get('started'):
+        print(f"Local MySQL started on 127.0.0.1:{mysql_status.get('port')}")
 
     # ۲. مقداردهی اولیه دیتابیس (ساخت جداول و مهاجرت داده‌ها)
     init_db()

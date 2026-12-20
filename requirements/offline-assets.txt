@@ -33,6 +33,7 @@ static/compiled/core/main-application.js
 static/compiled/core/main-shell.js
 static/compiled/core/print-preview.js
 static/compiled/core/print-profile.js
+static/compiled/core/setup-wizard.js
 static/compiled/core/theme-boot.js
 static/compiled/core/ui-components.js
 static/compiled/core/usd-status.js

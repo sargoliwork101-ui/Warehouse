@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.122
+# نسخه: 0.123
 # فایل: routes_common.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -18,7 +18,10 @@ GLOBAL_INDEX_CACHE = None
 # [تگ: مسیرهای عمومی API]
 # این مسیرها بدون توکن در دسترس‌اند: ورود، ضربان زنده‌بودن کلاینت و اعلام بستن پنجره.
 # هر مسیر تازه‌ای که اضافه می‌شود، به‌صورت پیش‌فرض توکن لازم دارد.
-PUBLIC_API_PATHS = {'/api/login', '/api/heartbeat', '/api/client_closed'}
+PUBLIC_API_PATHS = {
+    '/api/login', '/api/heartbeat', '/api/client_closed',
+    '/api/setup/status', '/api/setup/connect', '/api/setup/init-local',
+}
 
 
 # [تگ: خواندن توکن درخواست]
