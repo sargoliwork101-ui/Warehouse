@@ -920,6 +920,40 @@
   2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
   3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
 
+### ۰.۱۲۶ — اصلاح رنگ‌بندی و حذف خطای قرمز کاذب PowerShell 5.1 در `tools/build_all.bat` و `tools/build_log.ps1` (۲۰۲۶-۱۲-۲۰)
+
+**درخواست کاربر (همراه `build_all.log`):** کارهایی که درست انجام می‌شوند باید سبز باشند نه قرمز، و رنگ‌بندی فایل bat اصلاح و بهینه شود.
+
+**علت اصلی (از لاگ واقعی `build_all.log`):**
+- در `tools/build_log.ps1` خط ۱۳۱، دستور `& $env:ComSpec /d /c $command 2>&1 | Tee-Object` باعث می‌شد PowerShell 5.1 هر خط stderr عادی (از جمله تمام پیام‌های `INFO:` پیشرفت PyInstaller در خطوط ۵۶–۲۴۶) را داخل `ErrorRecord` (`NativeCommandError`) بپیچد و با **قرمز پررنگ** همراه استک‌ترس کاذب نشان دهد.
+- همچنین در `build_all.log` کاربر یک **خطای واقعی فضای دیسک** هم ثبت شده بود: `[WinError 112] There is not enough space on the disk` هنگام کپی پوشه `dist\HY-Warehouse` به `release\HY-Warehouse-*` (به‌دلیل کپی ۲–۳ برابری هم‌زمان `vendor/mysql` و باقی‌ماندن بیلدهای قبلی). این مورد جداگانه به کاربر گزارش و راهکار بهینه‌سازی `offline_setup.py` پیشنهاد شد (بدون تغییر خارج از درخواست).
+
+**تغییرات:**
+- **`tools/build_log.ps1` (Pure ASCII با `\uXXXX` برای سازگاری کامل با PowerShell 5.1 بدون BOM):**
+  - افزودن `ConvertTo-PlainLine` برای بازکردن `System.Management.Automation.ErrorRecord` (`NativeCommandError`) به متن ساده و حذف کامل کادرهای قرمز کاذب `cmd.exe : ... RemoteException`.
+  - افزودن `Invoke-NativeQuery` (مشترک برای `node --version`، `py -0p` و `python --version`) جهت جلوگیری از خطای کاذب در بخش `Tool discovery`.
+  - افزودن `Get-LogEncoding` (تشخیص انکودینگ از BOM با `FileStream`) تا سازگاری UTF-16LE در PowerShell 5.1 و UTF-8 در PowerShell 7+ حفظ شود و `StreamWriter` خطوط را بدون شکستگی ۸۰ ستونه `Tee-Object` و بدون کد خام ANSI ثبت کند.
+  - افزودن تابع متمرکز `Get-BuildLineColor` با پالت معنایی بهینه:
+    - **Cyan:** سرفصل‌ها، شروع مراحل (`===`) و مسیر ابزارها.
+    - **Green:** خطوط `INFO:` PyInstaller (پیش از بررسی `warning`/`error` تا `Warnings written to` و `client_error` سبز بمانند)، `completed successfully`، `Build complete!`، `Bundled portable MySQL`، خروجی `build_jsx.js` (`نوشته شد`/`تازه:`)، نسخه ابزارها، `END exit=0`، `BUILD SUCCESS` و پیام نهایی `Done:`.
+    - **DarkGreen:** بسته‌های قبلاً نصب‌شده (`Requirement already satisfied:`).
+    - **DarkGray:** مسیرها و خطوط پی‌درپی پس‌زمینه.
+    - **Yellow:** فقط هشدارهای واقعی (`[WARNING]`، `WARNING:`، `not found`).
+    - **Red:** فقط خطاهای واقعی (`[ERROR]`، `[LOGGER ERROR]`، `Offline setup failed:`، `[WinError ...]`, `Traceback`, `END exit>=1`, `BUILD FAILED`).
+- **`tools/build_all.bat`:** جلوگیری از چاپ تکراری و بی‌رنگ بنرهای شروع/پایان وقتی `build_log.ps1` فعال است (مسیر fallback با `WAREHOUSE_BUILD_NO_TEE` کاملاً حفظ شد).
+- **تست‌ها (`Tester/test_installer_build.py`):** افزودن دو تست `test_build_logger_unwraps_native_stderr_and_colors_semantically` و `test_build_all_avoids_duplicate_plain_banners_when_color_logger_active` (ابتدا قرمز، پس از اصلاح سبز) + شبیه‌سازی کامل الگوریتم رنگ‌بندی روی تمام ۴۰۰ خط `build_all.log` واقعی کاربر (۱۳۲ سبز، ۳۲ سبز تیره، ۱۴ فیروزه‌ای، ۰ زرد کاذب، قرمز فقط روی خطای واقعی `WinError 112`).
+- **بازبینی راهنمای کاربر (قانون ۱۴):** رابط وب برنامه تغییری نکرده؛ `static/js/core/user-guide.jsx` بدون تغییر ماند (`node tools/build_jsx.js --check`: `تازه: 38 فایل`).
+- **افزایش نسخه (قانون ۱۰):** ۶۶ فایل نسخه‌دار و بج `README.md` هم‌زمان به **`0.126`** ارتقا یافتند (`static/libs/tailwind.js`، `Tester/test_release_hygiene.py` و تاریخچه‌ها دست‌نخورده).
+- **ریسک و بازگشت (قانون ۱۲):** `pwsh` در محیط لینوکس نصب نیست؛ اجرای زنده در PowerShell 5.1 ویندوز هنگام بیلد کاربر باید تأیید شود. در صورت نیاز به بازگشت، کامیت قبلی `c34c0d8` (`0.125`) قابل بازگردانی است.
+
+**نتیجه کامل تست‌ها (قوانین ۱۳ و ۱۵):**
+اجرا با `.warehouse-venv`، `PYTHONPATH=.venv/test-deps`، `RUN_PRINT_BROWSER_TEST=1`، `EXCELJS_MODULE=/home/user/Warehouse/node_modules/exceljs` و `LD_LIBRARY_PATH=/tmp/al2023-libs/lib` (مدت: `528.938s`):
+- **۶۵۸ آزمون کل:** **۶۵۵ موفق | ۰ شکست | ۰ خطای اجرا | ۳ رد‌شده | ۰ شکست مورد انتظار | ۰ موفقیت غیرمنتظره**.
+- **۳ تست رد‌شده (محدودیت محیط):**
+  1. `test_tracked_database_has_no_personal_data` (`فایل بانک محلی وجود ندارد`).
+  2. `test_generated_xlsx_conforms_to_ooxml_schema` (`optional OOXML schema validation`).
+  3. `test_real_spreadsheet_engine_renders_form_and_decimals` (`optional LibreOffice renderer`).
+
 ### ۰.۱۲۵ — رفع خطای MySQL `1044` (`Access denied for 'root'@'127.0.0.1' to database`) با اعطای مجوز کامل و ترمیم خودکار نصب قبلی (۲۰۲۶-۱۲-۲۰)
 
 **گزارش کاربر (همراه تصویر):** پس از نسخه ۰.۱۲۴، دیتابیس ساخته شد اما هنگام ورود این خطا نمایش داده شد: `Access denied for user 'root'@'127.0.0.1' to database 'warehouse' :(42000) 1044`.

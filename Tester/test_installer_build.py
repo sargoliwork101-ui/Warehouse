@@ -97,6 +97,57 @@ class InstallerBuildChainTest(unittest.TestCase):
             self.assertIn('if not defined WAREHOUSE_BUILD_ALL pause', child)
         self.assertIn('*.log', (ROOT / '.gitignore').read_text(encoding='utf-8'))
 
+    def test_build_logger_unwraps_native_stderr_and_colors_semantically(self):
+        logger = (ROOT / 'tools' / 'build_log.ps1').read_text(encoding='utf-8')
+        # خطاهای کاذب قرمز PowerShell 5.1 برای stderr عادی (مثل INFO های PyInstaller) نباید رخ دهند
+        self.assertIn('System.Management.Automation.ErrorRecord', logger,
+                      'باید ErrorRecord ناشی از 2>&1 در PowerShell 5.1 به متن خام تبدیل شود')
+        self.assertIn('function Get-BuildLineColor', logger,
+                      'منطق رنگ‌بندی باید در یک تابع واحد و بدون تکرار باشد')
+        self.assertIn('function Write-BuildLine', logger,
+                      'ثبت لاگ و چاپ رنگی باید از یک تابع مشترک انجام شود')
+        self.assertIn('function ConvertTo-PlainLine', logger,
+                      'تبدیل خروجی نیتیو به متن ساده باید متمرکز باشد')
+        self.assertIn('-ForegroundColor', logger,
+                      'خروجی کنسول باید با رنگ معنایی چاپ شود')
+        for color in ('Green', 'DarkGreen', 'Cyan', 'Yellow', 'Red'):
+            self.assertIn(f"'{color}'", logger, f'رنگ {color} در پالت build_log.ps1 تعریف نشده')
+        # بررسی برچسب INFO قبل از warning/error در خود تابع Get-BuildLineColor تا خطوطی مثل Warnings written یا client_error زرد/قرمز نشوند
+        classifier_match = re.search(r'(?s)function Get-BuildLineColor\s*\{(.*?)\n\}', logger)
+        self.assertIsNotNone(classifier_match, 'بدنه تابع Get-BuildLineColor پیدا نشد')
+        classifier = classifier_match.group(1)
+        idx_info = classifier.find(r'^\s*\d+\s+INFO:')
+        idx_warn = classifier.find(r'\[WARNING\]')
+        idx_err = classifier.find(r'\[ERROR\]')
+        self.assertGreater(idx_info, -1, 'الگوی خطوط INFO در PyInstaller پیدا نشد')
+        self.assertGreater(idx_warn, idx_info, 'بررسی INFO باید پیش از هشدار باشد')
+        self.assertGreater(idx_err, idx_info, 'بررسی INFO باید پیش از خطا باشد')
+        # نباید کاراکتر کنترل ANSI وارد فایل لاگ یا اسکریپت شود
+        self.assertNotIn('\x1b', logger, 'کد خام ANSI نباید در build_log.ps1 باشد')
+        # حفظ سازگاری انکودینگ بین Tee-Object در Start و نوشتن خطوط در Run/Finish
+        self.assertIn('Get-LogEncoding', logger,
+                      'باید انکودینگ فایل لاگ از روی BOM تشخیص داده شود تا متن فارسی خراب نشود')
+        # در build_log.ps1 هیچ خطوط خروجی مستقیمی از node/py/python نباید بدون unwrap به Tee-Object بروند
+        self.assertNotRegex(
+            logger,
+            r'&\s+\$(?:node|py|python)\.Source[^\r\n]*2>&1\s*\|\s*Tee-Object',
+            'خروجی node/py/python هم باید از ConvertTo-PlainLine عبور کند تا NativeCommandError تولید نشود',
+        )
+        # بررسی متوازن بودن آکولاد و پرانتز
+        self.assertEqual(logger.count('{'), logger.count('}'), 'تعداد آکولادهای build_log.ps1 متوازن نیست')
+        self.assertEqual(logger.count('('), logger.count(')'), 'تعداد پرانتزهای build_log.ps1 متوازن نیست')
+
+    def test_build_all_avoids_duplicate_plain_banners_when_color_logger_active(self):
+        bat = (ROOT / 'tools' / 'build_all.bat').read_text(encoding='utf-8')
+        logger = (ROOT / 'tools' / 'build_log.ps1').read_text(encoding='utf-8')
+        self.assertIn('if defined WAREHOUSE_BUILD_NO_TEE echo Build EXE and offline installer', bat)
+        self.assertIn('if defined WAREHOUSE_BUILD_NO_TEE echo Step 1 of 2:', bat)
+        self.assertIn('if defined WAREHOUSE_BUILD_NO_TEE echo Step 2 of 2:', bat)
+        self.assertIn('Done: release\\HY-Warehouse-Setup-*.exe', logger)
+        self.assertIn('Build failed with exit code', logger)
+        # بدون کد ANSI خام در فایل bat
+        self.assertNotIn('\x1b', bat, 'کد خام ANSI نباید در build_all.bat باشد')
+
 
 if __name__ == '__main__':
     unittest.main()

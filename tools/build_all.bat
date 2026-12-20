@@ -45,17 +45,17 @@ where iscc >>"%WAREHOUSE_BUILD_LOG%" 2>&1
 goto :logging_ready
 
 :logging_ready
-echo Build EXE and offline installer - Windows x64
-echo Log file: "%WAREHOUSE_BUILD_LOG%"
+if defined WAREHOUSE_BUILD_NO_TEE echo Build EXE and offline installer - Windows x64
+if defined WAREHOUSE_BUILD_NO_TEE echo Log file: "%WAREHOUSE_BUILD_LOG%"
 
-echo Step 1 of 2: portable folder and HY-Warehouse.exe (offline_setup)
+if defined WAREHOUSE_BUILD_NO_TEE echo Step 1 of 2: portable folder and HY-Warehouse.exe (offline_setup)
 set "WAREHOUSE_BUILD_STEP=Step 1 of 2: portable folder and HY-Warehouse.exe"
 set "WAREHOUSE_BUILD_SCRIPT=%~dp0build_offline.bat"
 call :run_step
 set "BUILD_RC=%ERRORLEVEL%"
 if not "%BUILD_RC%"=="0" goto :failed
 
-echo Step 2 of 2: offline installer (Inno Setup 6)
+if defined WAREHOUSE_BUILD_NO_TEE echo Step 2 of 2: offline installer (Inno Setup 6)
 set "WAREHOUSE_BUILD_STEP=Step 2 of 2: offline installer (Inno Setup 6)"
 set "WAREHOUSE_BUILD_SCRIPT=%~dp0build_installer.bat"
 call :run_step
@@ -66,7 +66,7 @@ if defined WAREHOUSE_BUILD_NO_TEE goto :fallback_success_summary
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%WAREHOUSE_BUILD_LOGGER%" -Mode Finish -ExitCode 0
 set "WAREHOUSE_FINISH_RC=%ERRORLEVEL%"
 if not "%WAREHOUSE_FINISH_RC%"=="0" goto :finish_logger_warning
-goto :success_message
+goto :success_pause
 
 :fallback_success_summary
 >>"%WAREHOUSE_BUILD_LOG%" echo === BUILD SUCCESS exit=0 ended=%DATE% %TIME% ===
@@ -80,6 +80,7 @@ echo.
 echo Done: release\HY-Warehouse-Setup-*.exe plus the portable folder and zip.
 echo Log saved beside this script: "%WAREHOUSE_BUILD_LOG%"
 echo Everything builds and runs fully offline. MySQL server is separate.
+:success_pause
 pause
 exit /b 0
 
@@ -102,7 +103,7 @@ if defined WAREHOUSE_BUILD_NO_TEE goto :fallback_failure_summary
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%WAREHOUSE_BUILD_LOGGER%" -Mode Finish -ExitCode %BUILD_RC%
 set "WAREHOUSE_FINISH_RC=%ERRORLEVEL%"
 if not "%WAREHOUSE_FINISH_RC%"=="0" goto :failure_logger_warning
-goto :failure_message
+goto :failure_pause
 
 :fallback_failure_summary
 >>"%WAREHOUSE_BUILD_LOG%" echo === BUILD FAILED exit=%BUILD_RC% ended=%DATE% %TIME% ===
@@ -115,5 +116,6 @@ echo [WARNING] Build failed with code %BUILD_RC%; the final log summary could no
 echo.
 echo [ERROR] Build failed with exit code %BUILD_RC%.
 echo Send this log for diagnosis: "%WAREHOUSE_BUILD_LOG%"
+:failure_pause
 pause
 exit /b %BUILD_RC%

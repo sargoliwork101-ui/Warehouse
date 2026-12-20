@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات Tester
 
+- ۰.۱۲۶ — ۲۰۲۶-۱۲-۲۰ — اصلاح رنگ‌بندی و حذف قرمز کاذب PowerShell 5.1 در `tools/build_log.ps1` و `tools/build_all.bat` (`ConvertTo-PlainLine`، `Get-BuildLineColor`، `Get-LogEncoding`، `Invoke-NativeQuery`، بدون کد ANSI در لاگ)، افزودن ۲ تست به `Tester/test_installer_build.py` و اجرای کامل ۶۵۸ آزمون (۶۵۵ موفق، ۰ شکست، ۳ رد‌شده محیطی).
 - ۰.۱۲۵ — ۲۰۲۶-۱۲-۲۰ — رفع خطای MySQL `1044` با `GRANT ALL PRIVILEGES` و ترمیم خودکار `grants_v2`، افزودن تست `test_start_upgrades_existing_local_mysql_missing_grants_v2`، اصلاح بررسی واحد CSS `0.125rem` در `test_release_hygiene.py` و اجرای کامل ۶۵۶ آزمون (۶۵۳ موفق، ۰ شکست، ۳ رد‌شده محیطی).
 - ۰.۱۲۴ — ۲۰۲۶-۱۲-۲۰ — رفع خطای MySQL `1130` در راه‌اندازی داخلی با `--init-file`، افزودن تست تلاش مجدد پس از ساخت ناقص و تست `_sql_string_literal`، و اجرای کامل ۶۵۵ آزمون با تمام ابزارهای قانون ۱۵ (۶۵۲ موفق، ۰ شکست، ۳ رد‌شده محیطی).
 - ۰.۱۲۳ — ۲۰۲۶-۱۲-۲۰ — افزودن `test_first_run_setup.py` (۱۳ تست برای `local_mysql.py`، `routes_setup.py`، `setup-wizard.jsx` و بسته‌بندی اختیاری `vendor/mysql/`)، به‌روزرسانی `test_endpoint_inventory.py` (`50 → 53`) و اجرای کامل ۶۵۳ آزمون با تمام ابزارهای قانون ۱۵ (۶۵۰ موفق، ۰ شکست، ۳ رد‌شده محیطی).
