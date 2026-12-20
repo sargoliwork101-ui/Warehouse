@@ -895,6 +895,31 @@
 
 **تست‌ها (قانون ۱۳):** اجرای کامل `Tester/run_all_tests.py` روی محیط آفلاین `.warehouse-venv` (Python 3.11.2) با `jsdom` موقت خارج از مخزن (`/tmp/hy-jsdom`): **۶۳۳ آزمون: ۶۱۷ موفق، ۰ شکست، ۰ خطای اجرا، ۱۶ رد‌شده (موارد نیازمند محیط اختیاری مثل Chromium)، ۰ شکست مورد انتظار، ۰ موفقیت غیرمنتظره**.
 
+### ۲۰۲۶-۱۲-۲۰ — افزودن قانون ۱۵ (نصب و آماده‌سازی کامل ابزارهای تست) و اجرای واقعی تست‌های مرورگر
+
+**درخواست کاربر:** نصب همه ابزارهای مورد نیاز تست برای اجرای کامل‌تر و افزودن این مورد به قوانین کاری.
+
+**تغییرات:**
+- بسته‌های تستِ محلی (خارج از گیت، در مسیرهای نادیده‌گرفته‌شده در `.gitignore`) نصب شدند:
+  - `node_modules/` (با `npm install --no-save`، بدون `package.json`): `jsdom`، `puppeteer-core`، `@sparticuz/chromium`، `exceljs`.
+  - `.venv/test-deps/` (با `pip install --target` تا `.warehouse-venv` آفلاین و تمیز بماند): `pypdf`، `Pillow`، `lxml`.
+  - کتابخانه‌های سیستمی Chromium از `node_modules/@sparticuz/chromium/bin/al2023.tar.br` در `/tmp/al2023-libs/lib` استخراج شدند تا Chromium واقعی در این محیط اجرا شود.
+- `docs/WORK_RULES.md`: **قانون ۱۵** و یک ردیف در چک‌لیست هر تغییر اضافه شد.
+- `Tester/test_test_deps_rule.py`: تست قفل قانون ۱۵ اضافه شد (ابتدا قرمز: ۸ خطا، پس از ویرایش سبز).
+- شماره نسخه برنامه همچنان **`0.120`** ماند (تغییر فقط قوانین و تست است؛ کد برنامه تغییر نکرد).
+
+**بررسی راهنمای کاربر (قانون ۱۴):** تغییری در کد، ظاهر یا رفتار برنامه ایجاد نشده؛ راهنمای کاربر نیازی به ویرایش ندارد.
+
+**نتیجه کامل تست‌ها (قانون ۱۳):**
+- اجرا با `PYTHONPATH=.venv/test-deps`، `RUN_PRINT_BROWSER_TEST=1`، `EXCELJS_MODULE=<ریشه>/node_modules/exceljs` و `LD_LIBRARY_PATH=/tmp/al2023-libs/lib`:
+  - **۶۳۴ آزمون کل:** **۶۳۰ موفق | ۱ شکست | ۰ خطای اجرا | ۳ رد‌شده | ۰ شکست مورد انتظار | ۰ موفقیت غیرمنتظره** (از ۶۱۷ موفق/۱۶ رد‌شده به ۶۳۰ موفق/۳ رد‌شده رسید).
+- **شکست از پیش موجود که با فعال‌شدن Chromium آشکار شد (بدون دست‌کاری):**
+  - `test_user_guide.test_guide_navigation_search_and_minimum_link_in_browser` (`Tester/ui_user_guide.js:38`): هنوز منتظر دیالوگ حذف‌شدهٔ `[role="dialog"][aria-label="راهنمای حداقل موجودی"]` است، در حالی که طبق تغییر نسخهٔ `0.107` کلیک مستقیم `[data-testid="guide-minimum"]` را باز می‌کند.
+- **۳ تست رد‌شده (محدودیت محیط):**
+  1. `test_tracked_database_has_no_personal_data` (فایل بانک محلی `nexus_warehouse.db` عمداً در گیت نیست).
+  2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
+  3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
+
 ### ۰.۱۲۰ — ثبت stderr و پایان هر مرحلهٔ ساخت (۱۴۰۵/۰۹/۲۳)
 
 **آنچه از لاگ ویندوز معلوم شد:** مرحلهٔ اول آغاز شد؛ پیش‌کامپایل JSX، با ۳۷ فایل تازه، و بررسی وابستگی‌های Python خروجی داشتند. بعد فقط `BUILD FAILED exit=1` ثبت شده بود؛ نه سطر پایان مرحله و نه خطای PyInstaller. پس علت واقعی شکست build از این فایل قابل تعیین نیست و حتی معلوم نیست کد ۱ از خود build آمده یا از توقف logger.
