@@ -96,7 +96,8 @@ class LocalMysqlUnitTest(unittest.TestCase):
             fake_proc = MagicMock()
             fake_proc.poll.return_value = None
             commands = []
-            executed_sql = []
+            captured_init_sql = []
+            captured_init_paths = []
 
             def fake_run(cmd, **kwargs):
                 commands.append(cmd)
@@ -105,13 +106,17 @@ class LocalMysqlUnitTest(unittest.TestCase):
 
             def fake_popen(cmd, **kwargs):
                 commands.append(cmd)
+                for arg in cmd:
+                    if arg.startswith('--init-file='):
+                        p = Path(arg.split('=', 1)[1])
+                        captured_init_paths.append(p)
+                        captured_init_sql.append(p.read_text(encoding='utf-8'))
                 return fake_proc
 
             def fake_connect(**kwargs):
+                self.assertEqual(kwargs.get('host'), '127.0.0.1')
+                self.assertEqual(kwargs.get('password'), 'MyStrongTestPassword123')
                 conn = MagicMock()
-                cur = MagicMock()
-                cur.execute.side_effect = lambda sql, params=None: executed_sql.append((sql, params))
-                conn.cursor.return_value = cur
                 return conn
 
             saved_calls = []
@@ -137,8 +142,15 @@ class LocalMysqlUnitTest(unittest.TestCase):
             self.assertNotIn('MyStrongTestPassword123', json.dumps(result))
             self.assertTrue(any('--initialize-insecure' in c for c in commands))
             self.assertTrue(any('--bind-address=127.0.0.1' in c and '--port=3307' in c for c in commands))
-            self.assertTrue(any("ALTER USER 'root'@'localhost'" in sql for sql, _ in executed_sql))
-            self.assertTrue(any("ALTER USER 'root'@'127.0.0.1'" in sql for sql, _ in executed_sql))
+            # جلوگیری از خطای 1130: رمز root@localhost و root@127.0.0.1 باید با --init-file قبل از اتصال TCP اعمال شود.
+            self.assertEqual(len(captured_init_sql), 1)
+            sql_text = captured_init_sql[0]
+            self.assertIn("ALTER USER 'root'@'localhost'", sql_text)
+            self.assertIn("CREATE USER IF NOT EXISTS 'root'@'127.0.0.1'", sql_text)
+            self.assertIn("ALTER USER 'root'@'127.0.0.1'", sql_text)
+            self.assertIn('FLUSH PRIVILEGES', sql_text)
+            # فایل موقت SQL حاوی رمز باید بلافاصله پاک شود.
+            self.assertFalse(captured_init_paths[0].exists())
             self.assertEqual(len(saved_calls), 1)
             _, saved_data = saved_calls[0]
             self.assertEqual(saved_data['host'], '127.0.0.1')
@@ -151,6 +163,64 @@ class LocalMysqlUnitTest(unittest.TestCase):
             meta_raw = (base / local_mysql.LOCAL_MYSQL_META_FILE).read_text(encoding='utf-8')
             self.assertNotIn('MyStrongTestPassword123', meta_raw)
             local_mysql.stop_local_mysql()
+
+    def test_retry_after_partial_init_reapplies_init_file_only_without_user_schema(self):
+        from server.core import local_mysql
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / 'app'
+            data_dir = Path(tmp) / 'data'
+            bin_dir = base / 'mysql' / 'bin'
+            bin_dir.mkdir(parents=True)
+            (bin_dir / 'mysqld.exe').write_bytes(b'')
+            (bin_dir / 'mysql.exe').write_bytes(b'')
+            (bin_dir / 'mysqldump.exe').write_bytes(b'')
+            # شبیه‌سازی تلاش اول ناموفق: پوشه داده سیستم ساخته شده اما هیچ دیتابیس کاربری یا local_mysql.json وجود ندارد.
+            (data_dir / 'mysql').mkdir(parents=True)
+            (data_dir / 'sys').mkdir()
+
+            seen_cmds = []
+            seen_files = []
+            fake_proc = MagicMock()
+            fake_proc.poll.return_value = None
+
+            def fake_popen(cmd, **kwargs):
+                seen_cmds.append(cmd)
+                for arg in cmd:
+                    if arg.startswith('--init-file='):
+                        seen_files.append(Path(arg.split('=', 1)[1]))
+                return fake_proc
+
+            with patch.object(local_mysql.subprocess, 'Popen', side_effect=fake_popen), \
+                    patch.object(local_mysql, 'is_tcp_port_open', side_effect=[False, True]), \
+                    patch.object(local_mysql, '_mysql_connect', return_value=MagicMock()), \
+                    patch.object(local_mysql.db_secrets, 'save_settings'), \
+                    patch('server.core.database.init_db'):
+                local_mysql.initialize_local_mysql('RetryPass123', port=3307, database_name='Warehouse',
+                                                   base_dir=base, data_dir=data_dir)
+            self.assertTrue(any(any(a.startswith('--init-file=') for a in cmd) for cmd in seen_cmds))
+            self.assertTrue(seen_files and not seen_files[0].exists())
+            local_mysql.stop_local_mysql()
+
+            # اگر دیتابیس کاربری وجود داشته باشد (مثلاً Warehouse)، نباید رمز را با --init-file بازنویسی کند.
+            (base / local_mysql.LOCAL_MYSQL_META_FILE).unlink()
+            (data_dir / 'Warehouse').mkdir()
+            seen_cmds.clear()
+            with patch.object(local_mysql.subprocess, 'Popen', side_effect=fake_popen), \
+                    patch.object(local_mysql, 'is_tcp_port_open', side_effect=[False, True]), \
+                    patch.object(local_mysql, '_mysql_connect', return_value=MagicMock()), \
+                    patch.object(local_mysql.db_secrets, 'save_settings'), \
+                    patch('server.core.database.init_db'):
+                local_mysql.initialize_local_mysql('RetryPass123', port=3307, database_name='Warehouse',
+                                                   base_dir=base, data_dir=data_dir)
+            self.assertFalse(any(any(a.startswith('--init-file=') for a in cmd) for cmd in seen_cmds))
+            local_mysql.stop_local_mysql()
+
+    def test_sql_string_literal_escapes_and_rejects_control_chars(self):
+        from server.core import local_mysql
+        self.assertEqual(local_mysql._sql_string_literal("a'b\\c"), "'a\\'b\\\\c'")
+        for bad in ('abc\n', 'abc\r', 'abc\x00'):
+            with self.assertRaises(ValueError):
+                local_mysql._sql_string_literal(bad)
 
     def test_initialize_local_mysql_stops_process_on_failure(self):
         from server.core import local_mysql

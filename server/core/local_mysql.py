@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.123
+# نسخه: 0.124
 # فایل: server/core/local_mysql.py
 # توضیح توابع و ماژول:
 # مدیریت MySQL داخلی قابل حمل (Portable) برای سیستم‌های خام بدون MySQL:
@@ -35,6 +35,7 @@ ALLOWED_META_KEYS = frozenset({'enabled', 'port', 'data_dir', 'mysql_bin_dir'})
 _PASSWORD_ALPHABET = string.ascii_letters + string.digits
 _VALID_DB_NAME_RE = re.compile(r'^[A-Za-z0-9_$]{1,64}$')
 _VALID_HOST_RE = re.compile(r'^[A-Za-z0-9._:-]{1,255}$')
+_SYSTEM_SCHEMAS = frozenset({'mysql', 'sys', 'performance_schema', 'information_schema'})
 
 _process_lock = threading.RLock()
 _managed_process: subprocess.Popen | None = None
@@ -158,7 +159,52 @@ def _wait_for_port(host: str, port: int, timeout: float = 25.0) -> bool:
     return False
 
 
-def _spawn_mysqld(bin_dir: Path, data_dir: Path, port: int) -> subprocess.Popen:
+def _sql_string_literal(value: str) -> str:
+    """تبدیل امن مقدار متنی به رشته SQL برای فایل موقت --init-file در MySQL."""
+    if not isinstance(value, str) or any(ch in value for ch in ('\x00', '\r', '\n')):
+        raise ValueError('رمز مدیر MySQL نباید شامل کاراکتر کنترلی یا خط جدید باشد.')
+    escaped = value.replace('\\', '\\\\').replace("'", "\\'")
+    return f"'{escaped}'"
+
+
+def _has_user_schema(data_dir: Path) -> bool:
+    """تشخیص وجود دیتابیس کاربری (غیراز جدول‌های سیستمی MySQL) برای محافظت از داده‌ها."""
+    if not data_dir.is_dir():
+        return False
+    return any(
+        item.is_dir() and item.name.lower() not in _SYSTEM_SCHEMAS and not item.name.startswith('#')
+        for item in data_dir.iterdir()
+    )
+
+
+def _write_init_sql_file(data_dir: Path, root_password: str) -> Path:
+    """ساخت فایل موقت SQL برای تنظیم رمز root@localhost و root@127.0.0.1 پیش از پذیرش TCP."""
+    literal = _sql_string_literal(root_password)
+    sql = (
+        f"ALTER USER 'root'@'localhost' IDENTIFIED BY {literal};\n"
+        f"CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY {literal};\n"
+        f"ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY {literal};\n"
+        "FLUSH PRIVILEGES;\n"
+    )
+    fd, temp_name = tempfile.mkstemp(prefix='.hy-init-', suffix='.sql', dir=str(data_dir))
+    path = Path(temp_name)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(sql)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            logger.debug('Skipping POSIX chmod on %s', path)
+    except Exception:
+        if path.exists():
+            path.unlink()
+        raise
+    return path
+
+
+def _spawn_mysqld(bin_dir: Path, data_dir: Path, port: int, init_file: Path | None = None) -> subprocess.Popen:
     global _managed_process, _managed_port, _managed_bin_dir
     mysqld_exe = bin_dir / 'mysqld.exe'
     mysql_base = bin_dir.parent
@@ -173,6 +219,8 @@ def _spawn_mysqld(bin_dir: Path, data_dir: Path, port: int) -> subprocess.Popen:
         '--collation-server=utf8mb4_unicode_ci',
         '--skip-name-resolve',
     ]
+    if init_file is not None:
+        cmd.append(f'--init-file={init_file}')
     proc = subprocess.Popen(
         cmd,
         cwd=str(mysql_base),
@@ -233,34 +281,6 @@ def start_local_mysql_if_configured(base_dir: str | Path | None = None, timeout:
     return {'started': True, 'reason': 'ok', 'port': port}
 
 
-def _configure_root_password(port: int, root_password: str) -> None:
-    """تنظیم رمز کاربر root روی هر دو میزبان محلی localhost و 127.0.0.1."""
-    conn = _mysql_connect(
-        host='127.0.0.1',
-        port=int(port),
-        user='root',
-        password='',
-        charset='utf8mb4',
-        collation='utf8mb4_unicode_ci',
-        connection_timeout=10,
-    )
-    try:
-        cursor = conn.cursor()
-        try:
-            cursor.execute("ALTER USER 'root'@'localhost' IDENTIFIED BY %s", (root_password,))
-            cursor.execute(
-                "CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY %s",
-                (root_password,),
-            )
-            cursor.execute("ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY %s", (root_password,))
-            cursor.execute('FLUSH PRIVILEGES')
-        finally:
-            cursor.close()
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def initialize_local_mysql(
     root_password: str,
     port: int = LOCAL_MYSQL_DEFAULT_PORT,
@@ -307,12 +327,16 @@ def initialize_local_mysql(
             err = (result.stderr or b'').decode('utf-8', errors='replace').strip()
             raise RuntimeError(f'آماده‌سازی پوشه داده MySQL ناموفق بود: {err or result.returncode}')
 
-    _spawn_mysqld(bin_dir, target_data, clean_port)
+    # در نصب تازه یا تلاش مجدد پس از ساخت ناقص قبلی (بدون دیتابیس کاربری و بدون local_mysql.json)،
+    # رمز root@localhost و root@127.0.0.1 با --init-file قبل از پذیرش اتصال TCP تنظیم می‌شود تا خطای 1130 رخ ندهد.
+    apply_init_file = fresh_data or (not is_local_mysql_enabled(app_root) and not _has_user_schema(target_data))
+    init_file_path: Path | None = None
     try:
+        if apply_init_file:
+            init_file_path = _write_init_sql_file(target_data, root_password)
+        _spawn_mysqld(bin_dir, target_data, clean_port, init_file=init_file_path)
         if not _wait_for_port('127.0.0.1', clean_port, timeout=30.0):
             raise RuntimeError(f'سرویس MySQL داخلی روی پورت {clean_port} پاسخ نداد.')
-        if fresh_data:
-            _configure_root_password(clean_port, root_password)
         verify_conn = _mysql_connect(
             host='127.0.0.1',
             port=clean_port,
@@ -351,6 +375,12 @@ def initialize_local_mysql(
     except Exception:
         stop_local_mysql()
         raise
+    finally:
+        if init_file_path is not None and init_file_path.exists():
+            try:
+                init_file_path.unlink()
+            except OSError:
+                logger.warning('Unable to remove temporary MySQL init file: %s', init_file_path)
 
     return {
         'success': True,

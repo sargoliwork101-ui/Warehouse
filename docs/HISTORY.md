@@ -920,6 +920,30 @@
   2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
   3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
 
+### ۰.۱۲۴ — رفع خطای MySQL `1130` (`Host '127.0.0.1' is not allowed`) هنگام ساخت MySQL داخلی (۲۰۲۶-۱۲-۲۰)
+
+**گزارش کاربر (همراه تصویر):** پس از دانلود `mysql-8.0.46-winx64.zip` و کلیک روی «ساخت و شروع»، این خطا نمایش داده شد: `Host '127.0.0.1' is not allowed to connect to this MySQL server :(HY000) 1130`.
+
+**علت اصلی:**
+- فرمان `mysqld --initialize-insecure` در MySQL 8.0 فقط حساب `'root'@'localhost'` می‌سازد.
+- شروع سرور همراه با `--skip-name-resolve` مانع از تطبیق `127.0.0.1` با `localhost` می‌شود؛ پس اتصال TCP اولیه از `127.0.0.1` برای اجرای `ALTER USER` بلافاصله با خطای `1130` رد می‌شد.
+
+**تغییرات (`server/core/local_mysql.py`):**
+- افزودن `_sql_string_literal` (escape امن `\` و `'` و رد کاراکترهای کنترلی `\x00`/`\r`/`\n`)، `_write_init_sql_file` (با مجوز `0600` و حذف قطعی فایل موقت در `finally`) و `_has_user_schema`.
+- اعمال رمز `'root'@'localhost'` و ایجاد/تنظیم `'root'@'127.0.0.1'` و `FLUSH PRIVILEGES` از طریق **`--init-file=<temp.sql>`** هنگام راه‌اندازی `mysqld` (پیش از باز شدن پورت TCP — بدون وابستگی به DNS/hosts و بدون خطای `1130`) و حذف تابع بلااستفاده `_configure_root_password`.
+- **پشتیبانی امن از تلاش مجدد پس از خطای قبلی:** اگر `fresh_data` باشد **یا** (`local_mysql.json` هنوز ایجاد نشده و هیچ دیتابیس کاربری غیراز `mysql`/`sys`/`performance_schema`/`information_schema` در `data_dir` نباشد)، `--init-file` اعمال می‌شود تا کاربر نیاز به حذف دستی `%LOCALAPPDATA%\HY-Warehouse\mysql-data` نداشته باشد — ولی روی دیتابیس دارای داده هرگز رمز بازنویسی نمی‌شود.
+- **بازبینی راهنمای کاربر (قانون ۱۴):** متن بخش `start` در `static/js/core/user-guide.jsx` همچنان مطابق رفتار فعلی است و نیازی به تغییر نداشت.
+- **افزایش نسخه (قانون ۱۰):** ۶۶ فایل نسخه‌دار و بج `README.md` هم‌زمان به **`0.124`** ارتقا یافتند (`static/libs/`، `docs/` و `vendor/` دست‌نخورده).
+- **تست‌ها (`Tester/test_first_run_setup.py`):** به‌روزرسانی آزمون اصلی به بررسی واقعی محتوای `--init-file` و حذف آن پس از اجرا + افزودن `test_retry_after_partial_init_reapplies_init_file_only_without_user_schema` و `test_sql_string_literal_escapes_and_rejects_control_chars` (ابتدا قرمز، سپس سبز).
+
+**نتیجه کامل تست‌ها (قوانین ۱۳ و ۱۵):**
+اجرا با `.warehouse-venv`، `PYTHONPATH=.venv/test-deps`، `RUN_PRINT_BROWSER_TEST=1`، `EXCELJS_MODULE=/home/user/Warehouse/node_modules/exceljs` و `LD_LIBRARY_PATH=/tmp/al2023-libs/lib` (۵۲۲.۸ ثانیه، کد خروج `0`):
+- **۶۵۵ آزمون کل:** **۶۵۲ موفق | ۰ شکست | ۰ خطای اجرا | ۳ رد‌شده | ۰ شکست مورد انتظار | ۰ موفقیت غیرمنتظره**.
+- **۳ تست رد‌شده (محدودیت محیط):**
+  1. `test_tracked_database_has_no_personal_data` (`فایل بانک محلی وجود ندارد`).
+  2. `test_generated_xlsx_conforms_to_ooxml_schema` (`optional OOXML schema validation`).
+  3. `test_real_spreadsheet_engine_renders_form_and_decimals` (`optional LibreOffice renderer`).
+
 ### ۰.۱۲۳ — راه‌اندازی اولیه (First-Run Setup) و پشتیبانی از MySQL داخلی قابل حمل (۲۰۲۶-۱۲-۲۰)
 
 **درخواست کاربر:** در نصب تازه روی سیستم خام، صفحه اول ابتدا تنظیمات MySQL موجود را بپرسد و اگر کاربر نداشت و ساخت خودکار را زد، برنامه MySQL داخلی را بسازد و بالا بیاورد (با رمز تصادفی قابل مشاهده/کپی و قابل ویرایش، پورت اختصاصی `3307`، و یادآوری ورود با `admin`/`admin` و تغییر رمز و تنظیمات پس از ورود).
