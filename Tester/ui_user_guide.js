@@ -32,13 +32,17 @@ const puppeteer = require('puppeteer-core'), chromium = require('@sparticuz/chro
   // بستن با دکمه
   await page.click('button[aria-label="بستن راهنما"]');
   await page.waitForFunction(()=>!document.querySelector('[data-testid="user-guide"]'),{timeout:5000});
-  // لینک «راهنمای کامل» از راهنمای حداقل موجودی → پاپ‌آپ با بخش خودش
+  // کلیک مستقیم روی «؟» حداقل موجودی → پرش مستقیم به بخش minimum (تغییر نسخه ۰.۱۰۷)
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='ورود قطعه').click());
   await page.waitForSelector('button[aria-label="راهنمای حداقل موجودی"]'); await page.click('button[aria-label="راهنمای حداقل موجودی"]');
-  await page.waitForSelector('[role="dialog"][aria-label="راهنمای حداقل موجودی"]');
-  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent.includes('راهنمای کامل')).click());
   await page.waitForSelector('[data-testid="guide-minimum"]');
   assert((await page.$eval('[data-testid="guide-minimum"]',el=>el.textContent)).includes('صفر'));
+  assert(!(await page.evaluate(()=>!!document.querySelector('[role="dialog"][aria-label="راهنمای حداقل موجودی"]'))),'دیالوگ واسط حداقل موجودی نباید باز شود');
+  // بررسی بخش تنظیمات به‌روزرسانی‌شده (مدیریت لیست‌ها + تب ظاهر برنامه)
+  await page.evaluate(()=>[...document.querySelectorAll('[data-testid="user-guide"] aside button')].find(b=>b.textContent.includes('تنظیمات')).click());
+  await page.waitForSelector('[data-testid="guide-settings"]');
+  const settingsText = await page.$eval('[data-testid="guide-settings"]',el=>el.textContent);
+  assert(settingsText.includes('مدیریت لیست‌ها') && settingsText.includes('ظاهر برنامه') && settingsText.includes('زمردی'),'توضیح/مثال تنظیمات جدید ناقص است');
   console.log('ok');
  } finally {await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exit(1)});
