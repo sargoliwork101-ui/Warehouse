@@ -1,19 +1,28 @@
+# Tester/ — مجموعه تست خودکار (۶۵۸ تست در نسخه ۰.۱۲۶)
 
-# Tester/ — مجموعه تست (۶۰۳ تست)
+شامل **۷۷ فایل `test_*.py`** و **۳۷ اسکریپت `ui_*.js`**.
 
-## اجرا
-از **ریشهٔ پروژه** (نه داخل Tester):
-```bat
-.\.warehouse-venv\bin\python -m unittest discover -s Tester
+## اجرا (قوانین ۱۳ و ۱۵)
+از **ریشهٔ پروژه** (نه داخل `Tester`)، اجرای کامل با تمام ابزارهای آماده خارج از گیت:
+```bash
+PYTHONPATH=.venv/test-deps RUN_PRINT_BROWSER_TEST=1 EXCELJS_MODULE=/home/user/Warehouse/node_modules/exceljs LD_LIBRARY_PATH=/tmp/al2023-libs/lib ./.warehouse-venv/bin/python Tester/run_all_tests.py
 ```
-یک ماژول واحد: همان دستور با `-m unittest Tester.test_bom_import`.
+اجرای یک ماژول واحد روی ویندوز:
+```bat
+.\.warehouse-venv\bin\python -m unittest Tester.test_first_run_setup
+```
+(در لینوکس اگر بدون `run_all_tests.py` اجرا می‌کنید، `PYTHONPATH=.:Tester` بگذارید.)
 
-## قواعد
-- **تست اول، بعد کد (قرمز → سبز).** هر تغییر باید کل مجموعه را سبز نگه دارد (۱۵ اسکیپ عمدی دارد).
-- `test_frontend_inventory.py` فرانت را قفل می‌کند: فایل مرده ممنوع، سقف ۵۰۰ خط، فهرست ماژول‌های `static/js`.
-- تست‌های `ui_*.js` با node/jsdom رفتار صفحه را شبیه‌سازی می‌کنند (npm install jsdom لازم است).
-- تست‌های `test_user_guide.py` قراردادهای راهنما (دسته‌ها، شناسه‌ها، مثال+رقم فارسی) را قفل می‌کنند.
+## وضعیت مرجع در نسخه ۰.۱۲۶
+- **۶۵۸ آزمون کل:** **۶۵۵ موفق | ۰ شکست | ۰ خطای اجرا | ۳ رد‌شده محیطی** (`test_tracked_database_has_no_personal_data`، `test_generated_xlsx_conforms_to_ooxml_schema` و `test_real_spreadsheet_engine_renders_form_and_decimals`).
 
-## فایل‌ها
-- `test_*.py` — تست‌های اصلی (unittest)
-- `ui_*.js` — اسکریپت‌های شبیه‌سازی UI با jsdom که توسط تست‌ها اجرا می‌شوند
+## قواعد و قفل‌های مهم
+- **تست اول، بعد کد (قرمز → سبز).**
+- `test_frontend_inventory.py` فرانت را قفل می‌کند (نبود فایل مرده، سقف ۵۰۰ خط، فهرست ماژول‌های `static/js`).
+- `test_endpoint_inventory.py` فهرست دقیق **۵۳ اندپوینت** API را قفل می‌کند (شامل ۳ مسیر `routes_setup.py`).
+- `test_first_run_setup.py` راه‌اندازی اولیه، `local_mysql.py` (`--init-file`، `GRANT ALL PRIVILEGES`، `grants_v2`)، مسیرهای `routes_setup.py` و `setup-wizard.jsx` را می‌آزماید.
+- `test_offline_setup.py` staging، `precompiled.py`، `startup_error.log` و بسته‌بندی اختیاری `vendor/mysql/` را قفل می‌کند.
+- `test_installer_build.py` زنجیره ساخت، `build_log.ps1` (حذف قرمز کاذب PowerShell 5.1 و رنگ‌بندی معنایی) و `build_all.bat` را قفل می‌کند.
+- `test_release_hygiene.py` دست‌نخوردن `static/libs/` (شامل `lucide.min.js` و مقادیر `0.125rem` در `tailwind.js`) را قفل می‌کند.
+- `test_test_deps_rule.py`، `test_full_suite_rule.py` و `test_user_guide_rule.py` قواعد ۱۱ تا ۱۵ در `docs/WORK_RULES.md` را قفل می‌کنند.
+- برای **تست دستی روی ویندوز واقعی** به پوشه [`../validation/`](../validation/README.md) مراجعه کنید.

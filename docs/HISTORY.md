@@ -920,6 +920,20 @@
   2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
   3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
 
+### ۰.۱۲۶ (مستندات و پوشهٔ `validation/`) — به‌روزرسانی همهٔ مستندات و ساخت چک‌لیست تست دستی (۲۰۲۶-۱۲-۲۰)
+
+**تأیید کاربر:** برنامه روی ویندوز بالا آمده و درست کار می‌کند؛ درخواست به‌روزرسانی مستندات و ایجاد پوشهٔ ولیدیشن برای تست دستی قسمت‌های مختلف برنامه.
+
+**تغییرات (فقط مستندات — بدون تغییر کد برنامه؛ نسخه روی `0.126` باقی ماند):**
+- **ایجاد پوشهٔ `validation/`:**
+  - `validation/README.md`: راهنمای آماده‌سازی، پشتیبان اول، علامت‌گذاری و جدول پیشرفت ۱۵ بخش.
+  - `validation/CHECKLIST.md`: چک‌لیست کامل **۷۸ مورد تست دستی (`V-01` تا `V-78`)** در ۱۵ بخش (بیلد رنگی و فضا، راه‌اندازی اولیه و MySQL داخلی/ترمیم `grants_v2`، ورود و نشست، داشبورد/تم/راهنما، ورود قطعه و جستجوی ترکیبی، حداقل و کسری، حواله برداشت، موجودی و دلار آفلاین، پروژه‌ها/BOM/CSV آلتیوم، تاریخچه تراکنش‌ها، تأمین‌کنندگان، کاربران و مجوز سرور، تنظیمات/DPAPI/CORS، چاپ فیزیکی و پروفایل چاپ، پشتیبان‌گیری/بازیابی/آفلاین و تست خودکار).
+  - `validation/TEST_LOG_TEMPLATE.md`: قالب آمادهٔ گزارش تست دستی.
+  - `validation/CHANGELOG.md`: تاریخچهٔ پوشه.
+- **به‌روزرسانی `README.md` اصلی:** افزودن مسیر دوگانه MySQL (`vendor/mysql/` اختیاری روی پورت `3307` + `grants_v2`)، `startup_error.log`، رنگ‌بندی `build_all.bat`/`build_log.ps1`، نکته فضای دیسک بیلد، تصحیح یادداشت بازنویسی تاریخچه گیت `2026-12-14` (با حفظ هشدار تعویض رمز) و به‌روزرسانی درخت کامل ساختار مخزن (`validation/`, `docs/`, `tools/`, `static/compiled/`, `local_mysql.py`, `routes_setup.py`, `setup-wizard.jsx`, `53` اندپوینت، `658` تست).
+- **به‌روزرسانی READMEهای پوشه‌ای و تاریخچه‌ها:** `Tester/README.md` (`۶۰۳ ← ۶۵۸` تست، `۷۷` ماژول `test_*.py`، `۳۷` اسکریپت `ui_*.js` و دستور قانون ۱۵)، `tools/README.md`، `server/core/README.md` (`local_mysql.py`)، `server/routes/README.md` (`routes_setup.py`، `۵۰ ← ۵۳` اندپوینت)، `static/js/core/README.md` (`setup-wizard.jsx`، پیش‌کامپایل بدون Babel)، `static/compiled/README.md` (`۳۷ ← ۳۸` فایل)، `docs/README.md`، `docs/کارهای باقی مانده.md` (به‌روزرسانی آخرین نتیجه تست از `۰.۸۷` به `۰.۱۲۶` و موارد تأییدشده روی ویندوز) و تاریخچهٔ `CHANGELOG.md` پوشه‌های `docs/`، `tools/`، `server/`، `server/core/`، `server/routes/`، `installer_config/`، `requirements/`، `static/compiled/`، `static/js/`، `static/js/core/` و `Tester/`.
+- **بازبینی راهنمای کاربر (قانون ۱۴):** بدون تغییر کد (یادداشت کوچک برای هماهنگ‌سازی بعدی عبارت «برای من بساز» در `user-guide.jsx` با دکمه واقعی «ساخت و شروع» ثبت شد).
+
 ### ۰.۱۲۶ — اصلاح رنگ‌بندی و حذف خطای قرمز کاذب PowerShell 5.1 در `tools/build_all.bat` و `tools/build_log.ps1` (۲۰۲۶-۱۲-۲۰)
 
 **درخواست کاربر (همراه `build_all.log`):** کارهایی که درست انجام می‌شوند باید سبز باشند نه قرمز، و رنگ‌بندی فایل bat اصلاح و بهینه شود.

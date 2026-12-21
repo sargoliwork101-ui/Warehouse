@@ -1,5 +1,6 @@
 
 # تاریخچهٔ تغییرات server/routes
 
+- ۰.۱۲۳ — افزودن `routes_setup.py` (`/api/setup/status`، `/api/setup/connect`، `/api/setup/init-local` — محدود به `127.0.0.1` با `403` و قفل‌شونده پس از تنظیم با `409`)؛ شمار کل اندپوینت‌ها از `50` به `53` رسید.
 - ۱۴۰۵/۰۹/۲۳ — **۰.۱۱۳:** انتقال از ریشه به `server/routes/` + بازنویسی import ها به `server.routes.*`.
 - `routes_entry_receipts` (۰.۱۰x)، `routes_print_settings` (۰.۸۵) و بقیه در نسخه‌های قبلی اضافه شدند — جزئیات در `docs/HISTORY.md`.

@@ -1,6 +1,10 @@
 
 # تاریخچهٔ تغییرات server/core
 
+- ۰.۱۲۵ — در `local_mysql.py`: افزودن `GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;` در `--init-file`، تأیید واقعی اتصال با `database=clean_db` پس از `init_db()` و ترمیم خودکار نصب‌های `0.124` با نشانگر `grants_v2` در `local_mysql.json` (رفع خطای `1044`).
+- ۰.۱۲۴ — در `local_mysql.py`: راه‌اندازی اولیه با `--init-file` و بازیابی ساخت ناقص (رفع خطای `1130`).
+- ۰.۱۲۳ — افزودن `local_mysql.py` (چرخه حیات MySQL 8.0 x64 قابل‌حمل) و ثبت `stop_local_mysql()` در `services.py`.
+- ۰.۱۲۲ — ثبت و نمایش خطای شروع برنامه (`startup_error.log` و دیالوگ ویندوز در حالت frozen).
 - ۱۴۰۵/۰۹/۲۳ — **۰.۱۱۵:** ماژول جدید `precompiled.py` — درخواست‌های `/static/js/...` را به خروجی `static/compiled` هدایت می‌کند تا مرورگر babel را لود نکند (≈۱.۱ ثانیه کمتر هر باز شدن صفحه)؛ در `register_routes` وصل می‌شود.
 - ۱۴۰۵/۰۹/۲۳ — **۰.۱۱۳:** انتقال از ریشه به `server/core/` + اصلاح `BASE_DIR` (دو سطح بالاتر) و مسیر آیکون در `services.py`.
 - نسخه‌های قبلی: `db_secrets` (۰.۱۰۸)، `cors_policy` (۰.۹x)، پروفایل چاپ (۰.۸۵) و … — جزئیات در `docs/HISTORY.md`.
