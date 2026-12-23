@@ -69,6 +69,7 @@ const ActiveFiltersBar = ({ codeFilter, specConditions, onClearCode, onRemoveSpe
 const SummaryModal = ({ isOpen, onClose, onConfirm, data, globalConfig }) => {
     if (!isOpen) return null;
     const fullCode = getPartCode(data, globalConfig);
+    const isCodePending = !data.id && !data.part_code;
     
     return (
         <ModalOverlay>
@@ -77,7 +78,7 @@ const SummaryModal = ({ isOpen, onClose, onConfirm, data, globalConfig }) => {
                 <div className="space-y-3 text-sm text-gray-300 mb-6">
                     <div className="flex justify-between items-center bg-blue-500/10 p-2 rounded-lg border border-blue-500/20">
                         <span className="text-blue-300 font-bold">کد ۱۲ کاراکتری:</span> 
-                        <span className="text-white font-black font-mono tracking-widest">{fullCode}</span>
+                        <span dir={isCodePending ? 'rtl' : 'ltr'} className={isCodePending ? 'text-white font-sans text-xs text-right' : 'text-white font-black font-mono tracking-widest'}>{fullCode}</span>
                     </div>
                     <div className="flex justify-between items-center border-b border-white/5 pb-2"><span>نوع:</span> <span className="text-white font-bold">{data.type}</span></div>
                     <div className="flex justify-between items-center border-b border-white/5 pb-2"><span>مقدار:</span> <span className="text-white font-bold ltr font-mono">{data.val} {data.unit}</span></div>

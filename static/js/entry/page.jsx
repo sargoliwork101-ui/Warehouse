@@ -155,6 +155,7 @@ const EntryPage = (props) => {
     }, [isFormOpen, showSummary, requestCloseOverlay]);
 
     const codePreview = getPartCode(formData, globalConfig);
+    const isCodePending = !formData.id && !formData.part_code;
 
     const formOverlay = isFormOpen ? ReactDOM.createPortal(
         <div className="entry-overlay-backdrop" onClick={(e) => { if (e.target === e.currentTarget) requestCloseOverlay(); }}>
@@ -169,7 +170,7 @@ const EntryPage = (props) => {
                         </h2>
                         <div className="flex items-center gap-2 bg-nexus-accent/10 border border-nexus-accent/30 rounded-lg px-3 py-1">
                             <span className="text-[10px] text-nexus-accent font-bold">{formData.id ? 'کد اختصاصی:' : 'کد ۱۲ کاراکتری:'}</span>
-                            <span className="text-xs font-mono font-bold text-white ltr">{codePreview}</span>
+                            <span dir={isCodePending ? 'rtl' : 'ltr'} className={`text-xs font-bold text-white ${isCodePending ? 'font-sans' : 'font-mono ltr'}`}>{codePreview}</span>
                         </div>
                         <window.GuideHelp section="entry" label="ورود قطعه" />
                     </div>

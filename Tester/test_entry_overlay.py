@@ -215,6 +215,36 @@ class EntryOverlayStructureTest(unittest.TestCase):
         ):
             self.assertIn(token, page, f'فیلد یا دکمهٔ ضروری «{token}» از صفحهٔ ورود حذف شده است')
 
+    def test_new_part_code_explains_that_it_is_generated_on_save(self):
+        logic = _read(LOGIC)
+        page = _read(PAGE)
+        parts = _read(ROOT / 'static' / 'js' / 'entry' / 'parts.js')
+        message = 'کد پس از ذخیره ساخته می‌شود'
+        self.assertIn(message, logic)
+        self.assertIn('getPartCode(formData, globalConfig)', page)
+        self.assertIn('getPartCode(data, globalConfig)', parts)
+        self.assertIn("dir={isCodePending ? 'rtl' : 'ltr'}", page)
+        self.assertIn("dir={isCodePending ? 'rtl' : 'ltr'}", parts)
+
+        # اجرای تابع واقعی: فرم تازه پیام می‌دهد، ولی کد ذخیره‌شده و حالت قدیمی
+        # با پیشوند همان دسته بدون تغییر باقی می‌ماند.
+        script = r"""
+        const assert = require('assert');
+        const fs = require('fs');
+        const vm = require('vm');
+        const context = { window: {}, React: {} };
+        vm.createContext(context);
+        vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context);
+        const getPartCode = context.window.getPartCode;
+        const config = { Transistor: { prefix: 'TRA' } };
+        assert.strictEqual(getPartCode({ id: null, part_code: '', type: 'Transistor' }, config), 'کد پس از ذخیره ساخته می‌شود');
+        assert.strictEqual(getPartCode(null, config), 'کد پس از ذخیره ساخته می‌شود');
+        assert.strictEqual(getPartCode({ id: 7, part_code: '', type: 'Transistor' }, config), 'TRA000000007');
+        assert.strictEqual(getPartCode({ id: 7, part_code: 'TRA000000007', type: 'Transistor' }, config), 'TRA000000007');
+        """
+        result = subprocess.run(('node', '-e', script, str(LOGIC)), capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_logic_keeps_contract_and_provides_empty_form_and_on_saved(self):
         logic = _read(LOGIC)
         for token in (

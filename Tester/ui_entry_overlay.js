@@ -48,6 +48,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     throw new Error('timeout waiting for: ' + label);
   };
+  const assertPendingCode = (scope) => {
+    const label = [...scope.querySelectorAll('span')].find(x => x.textContent.trim() === 'کد ۱۲ کاراکتری:');
+    assert(label, 'new-part code label missing');
+    const value = label.nextElementSibling;
+    assert(value, 'new-part code value missing');
+    assert.strictEqual(value.textContent.trim(), 'کد پس از ذخیره ساخته می‌شود', 'new-part code must explain server-side generation');
+    assert.strictEqual(value.getAttribute('dir'), 'rtl', 'Persian pending message must use RTL direction');
+  };
 
   // ۱. ورود و رفتن به صفحه ورود قطعه
   await waitFor(() => d.querySelectorAll('input').length >= 2, 'login inputs', 12000);
@@ -83,6 +91,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(overlay.querySelector('[aria-label="توضیحات قطعه"]'), 'part description missing');
   assert(overlay.querySelector('.entry-overlay-footer'), 'sticky footer missing');
   assert(overlay.querySelector('.entry-form-scroll'), 'form scroll container missing');
+  assertPendingCode(overlay);
 
   // ۳ب. فوکوس روی «واحد *» در حالت ثبت جدید مقاومت باید همهٔ گزینه‌های R/k/M را نشان دهد، نه فقط مقدار پیش‌فرض R
   const checkFullDropdown = async (scope, labelPart, expectedItems) => {
@@ -162,6 +171,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await waitFor(() => d.body.textContent.includes('پیش‌نمایش ثبت قطعه'), 'summary modal visible');
   const summaryPanel = [...d.querySelectorAll('h3')].find(h => h.textContent.trim() === 'پیش‌نمایش ثبت قطعه').closest('.glass-panel');
   assert.strictEqual(summaryPanel.parentElement.parentElement, d.body, 'summary modal must be portaled to body so it stays above the entry overlay');
+  const savedCodeLabel = [...summaryPanel.querySelectorAll('span')].find(x => x.textContent.trim() === 'کد ۱۲ کاراکتری:');
+  assert(savedCodeLabel, 'summary code label missing');
+  assert.strictEqual(savedCodeLabel.nextElementSibling.textContent.trim(), 'RES000000001', 'saved part code must remain visible in summary');
+  assert.strictEqual(savedCodeLabel.nextElementSibling.getAttribute('dir'), 'ltr', 'saved code must remain LTR');
   clickBtn('تایید و ثبت نهایی');
   await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay closes after successful save', 10000);
 
@@ -170,6 +183,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const freshOv = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'fresh overlay open');
   assert(freshOv.textContent.includes('ثبت قطعه جدید'), 'should reset to create mode');
   assert(!freshOv.textContent.includes('RES000000001'), 'previous edited part code must not linger');
+  assertPendingCode(freshOv);
   clickBtn('بستن فرم ورود', freshOv);
   await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'fresh overlay closed cleanly');
 

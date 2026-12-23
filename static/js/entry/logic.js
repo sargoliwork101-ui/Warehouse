@@ -33,7 +33,7 @@ const formatEntryUsdPrice = (value) => {
 
 const getPartCode = (p, globalConfig) => {
     if (p && p.part_code) return p.part_code; 
-    if (!p || !p.id) return "---";
+    if (!p || !p.id) return "کد پس از ذخیره ساخته می‌شود";
     const prefix = (globalConfig && globalConfig[p.type]?.prefix) || "PRT";
     const numeric = String(p.id).padStart(9, '0');
     return `${prefix}${numeric}`;
