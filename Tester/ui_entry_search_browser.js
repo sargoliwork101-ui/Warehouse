@@ -12,7 +12,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const click=text=>{const b=[...d.querySelectorAll('button')].find(x=>x.textContent.trim()===text)||[...d.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')===text);assert(b,'button missing: '+text);b.click()};
  await wait(7000);const login=[...d.querySelectorAll('input')];input(login[0],'admin');input(login[1],'admin');const loginButton=[...d.querySelectorAll('button')].find(b=>b.textContent.includes('ورود'));assert(loginButton,'login missing');loginButton.click();await wait(4500);click('ورود قطعه');await wait(1800);
  const panel=d.querySelector('[aria-label="جستجوی قطعات"]');assert(panel,'panel missing');
- const result=()=>[...d.querySelectorAll('.entry-page-container .grid.grid-cols-12.gap-2.items-center.p-3')].map(x=>x.textContent).join(' ');
+ const result=()=>[...d.querySelectorAll('.entry-list-scroll [data-testid="entry-part-row"]')].map(x=>x.textContent).join(' ');
  assert(result().includes('RES000000001'));assert(result().includes('CAP000000002'));
  const box=panel.querySelector('[aria-label="عبارت جستجو"]');
  const row=panel.querySelector('.entry-search-inputs');

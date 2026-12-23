@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 @file  Tester/test_entry_overlay.py
-@brief قفل منطق، ظاهر ۵ستونهٔ فعلی و رفتار صفحهٔ ورود بازشونده (Overlay) روی لیست تمام‌عرض.
+@brief قفل منطق، ظاهر ۶ستونهٔ فعلی و رفتار صفحهٔ ورود بازشونده (Overlay) روی لیست تمام‌عرض.
 @note  تست‌های ساختاری بدون مرورگر اجرا می‌شوند؛ تست تعاملی jsdom در صورت نصب‌بودن jsdom اجرا می‌شود.
 """
 import re
@@ -26,7 +26,7 @@ def _read(path: Path) -> str:
 
 
 class EntryOverlayStructureTest(unittest.TestCase):
-    """حفظ نمایش فعلی ۵ستونه (تمام‌عرض، بدون KPI) + انتقال فرم به صفحهٔ بازشونده."""
+    """حفظ نمایش فعلی ۶ستونه (تمام‌عرض، بدون KPI) + انتقال فرم به صفحهٔ بازشونده."""
 
     def test_full_width_list_without_permanent_side_form_or_kpi_cards(self):
         page = _read(PAGE)
@@ -46,16 +46,17 @@ class EntryOverlayStructureTest(unittest.TestCase):
             self.assertNotIn(forbidden_kpi, page,
                              f'نوار آمار اضافه ({forbidden_kpi}) نباید در صفحهٔ ورود باشد')
 
-    def test_exact_five_column_display_and_row_actions_preserved(self):
+    def test_exact_six_column_display_and_row_actions_preserved(self):
         page = _read(PAGE)
-        for header in ('کد اختصاصی', 'مشخصات فنی', 'تعداد', 'قیمت', 'عملیات'):
+        for header in ('کد اختصاصی', 'مشخصات فنی', 'تعداد', 'قیمت واحد', 'قیمت دلاری', 'عملیات'):
             self.assertIn(header, page, f'ستون فعلی «{header}» نباید حذف یا تغییر نام داده شود')
         for token in (
             'p.val', 'p.package', 'p.type', 'p.watt', 'p.tolerance',
-            'p.tech', 'p.storage_location', 'p.quantity', 'p.toman_price',
+            'p.tech', 'p.storage_location', 'p.quantity', 'p.toman_price', 'p.usd_rate',
+            'p.toman_price / p.usd_rate', 'usdPrice',
             'title="افزودن موجودی"', 'title="ویرایش"', 'title="حذف"',
             'نتیجه‌ای یافت نشد', 'شرط‌های جستجو را تغییر دهید',
-            'grid grid-cols-12 gap-2 items-center p-3',
+            'grid grid-cols-12 gap-2 items-center py-1.5 px-2', 'space-y-0.5',
         ):
             self.assertIn(token, page, f'جزئیات نمایش فعلی ردیف ({token}) باید حفظ شود')
 

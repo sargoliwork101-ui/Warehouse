@@ -53,7 +53,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     throw new Error('timeout waiting for: ' + label);
   };
-  const getRows = () => [...d.querySelectorAll('.entry-list-scroll .grid.grid-cols-12.gap-2.items-center.p-3.rounded-lg')];
+  const getRows = () => [...d.querySelectorAll('.entry-list-scroll [data-testid="entry-part-row"]')];
 
   await waitFor(() => d.querySelectorAll('input').length >= 2, 'login inputs');
   const loginInputs = [...d.querySelectorAll('input')];

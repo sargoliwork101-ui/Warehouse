@@ -51,7 +51,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     throw new Error('timeout waiting for: ' + label);
   };
-  const getRows = () => [...d.querySelectorAll('.entry-list-scroll [data-testid="entry-part-row"], .entry-list-scroll .grid.grid-cols-12.gap-2.items-center.p-3.rounded-lg')];
+  const getRows = () => [...d.querySelectorAll('.entry-list-scroll [data-testid="entry-part-row"]')];
 
   await waitFor(() => d.querySelectorAll('input').length >= 2, 'login inputs');
   const loginInputs = [...d.querySelectorAll('input')];
@@ -63,8 +63,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await waitFor(() => getRows().length > 0, 'parts rendered');
 
   // ۱. بدون هیچ فیلتری باید هم مقاومت، هم خازن و هم آی‌سی در همان ۱۰۰ ردیف اول باشند
-  const headerText = d.querySelector('.entry-page-container header').textContent;
-  assert(headerText.includes(String(totalExpected)), `header count must show total ${totalExpected}: ${headerText}`);
+  const totalCountText = d.querySelector('.entry-list-scroll .glass-panel').textContent;
+  assert(totalCountText.includes('تعداد قطعات موجود') && totalCountText.includes(String(totalExpected)), `footer count must show total ${totalExpected}: ${totalCountText}`);
   assert(partsRequests.some(q => q.includes('paged=1') && q.includes('limit=100') && q.includes('offset=0')),
     `initial load must request SQL page offset=0: ${JSON.stringify(partsRequests)}`);
   const initialRows = getRows();

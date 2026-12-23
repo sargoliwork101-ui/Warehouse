@@ -2,7 +2,7 @@
 // نسخه: 0.131
 // فایل: EntryPage.jsx
 // تغییرات:
-// - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۵ستونه و تمام فیلترها/دکمه‌های فعلی.
+// - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۶ستونه و تمام فیلترها/دکمه‌های فعلی.
 // - انتقال فرم ورود و ویرایش به صفحهٔ بازشونده (Overlay) روی صفحه اصلی با پیش‌نمایش کد،
 //   فوتر ثابت و محافظت از بستن تصادفی تغییرات ذخیره‌نشده (Esc / کلیک بیرون / انصراف).
 // ====================================================================================================
@@ -329,7 +329,7 @@ const EntryPage = (props) => {
 
                                 <ActiveFiltersBar codeFilter={codeFilter} specConditions={specConditions} onClearCode={() => clearFilterGroup('code')} onRemoveSpec={removeSpecCondition} />
 
-                                {/* هدر لیست ۵ستونه — بک‌گراند مات و کاملاً solid تا هنگام اسکرول با متن قطعات قاطی نشود */}
+                                {/* هدر لیست ۶ستونه — بک‌گراند مات و کاملاً solid تا هنگام اسکرول با متن قطعات قاطی نشود */}
                                 <div className="grid grid-cols-12 gap-2 bg-[#0d1320] p-3 border-b border-white/5 text-[11px] text-gray-400 font-bold items-center sticky z-20 entry-list-header">
                                     <div className="col-span-2 text-right pr-2 flex items-center gap-2 relative">
                                         <span>کد اختصاصی</span>
@@ -341,7 +341,7 @@ const EntryPage = (props) => {
                                         )}
                                     </div>
 
-                                    <div className="col-span-5 text-right flex items-center gap-2 relative">
+                                    <div className="col-span-4 text-right flex items-center gap-2 relative">
                                         <span>مشخصات فنی</span>
                                         <div className={`filter-icon-btn ${activeFilterPopup === 'specs' ? 'active' : ''} ${specConditions.some(c => c.value && c.value.trim() !== '') ? 'has-value' : ''}`} onClick={(e) => { e.stopPropagation(); toggleFilterPopup('specs'); }}><i data-lucide="filter" className="w-3.5 h-3.5"></i></div>
                                         {activeFilterPopup === 'specs' && (
@@ -361,18 +361,20 @@ const EntryPage = (props) => {
                                     </div>
 
                                     <div className="col-span-1 text-center">تعداد</div>
-                                    <div className="col-span-2 text-center">قیمت</div>
-                                    <div className="col-span-2 text-center">عملیات</div>
+                                    <div className="col-span-2 text-center">قیمت واحد</div>
+                                    <div className="col-span-2 text-center">قیمت دلاری</div>
+                                    <div className="col-span-1 text-center">عملیات</div>
                                 </div>
 
-                                <div className="p-2 space-y-2 flex-1">
+                                <div className="p-2 space-y-0.5 flex-1">
                                     {visibleParts.length > 0 ? (
                                         visibleParts.map(p => {
                                             const pCode = getPartCode(p, globalConfig);
+                                            const usdPrice = (p.toman_price > 0 && p.usd_rate > 0) ? (p.toman_price / p.usd_rate) : null;
                                             return (
-                                                <div key={p.id} data-testid="entry-part-row" className={`grid grid-cols-12 gap-2 items-center p-3 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
+                                                <div key={p.id} data-testid="entry-part-row" className={`grid grid-cols-12 gap-2 items-center py-1.5 px-2 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
                                                     <div dir="ltr" className="col-span-2 text-right text-nexus-accent font-mono text-[14px] font-bold tracking-tighter">{pCode}</div>
-                                                    <div className="col-span-5 text-right flex flex-col justify-center gap-1">
+                                                    <div className="col-span-4 text-right flex flex-col justify-center gap-1">
                                                         <div className="flex items-center gap-2">
                                                             <span className="text-white text-lg font-black ltr font-sans tracking-wide">{p.val}</span>
                                                             <span className="text-xs text-nexus-accent font-bold px-1.5 py-0.5 bg-nexus-accent/10 rounded">{p.package}</span>
@@ -387,10 +389,11 @@ const EntryPage = (props) => {
                                                     </div>
                                                     <div className="col-span-1 text-center"><span className={`px-2 py-0.5 rounded text-xs font-bold ${p.quantity < p.min_quantity ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}>{p.quantity}</span></div>
                                                     <div className="col-span-2 text-center text-xs text-amber-400 ltr font-mono">{(p.toman_price || 0).toLocaleString()}</div>
-                                                    <div className="col-span-2 flex justify-center gap-3">
-                                                        <button onClick={(e) => { e.stopPropagation(); setEntrySelection(p); }} disabled={!serverStatus} title="افزودن موجودی" aria-label="افزودن موجودی" className="w-9 h-9 rounded-full bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
-                                                        <button onClick={(e) => { e.stopPropagation(); openEditOverlay(p); }} disabled={!serverStatus} title="ویرایش" className="w-9 h-9 rounded-full bg-nexus-primary/20 text-nexus-primary hover:bg-nexus-primary hover:text-white flex items-center justify-center transition-all shadow-lg hover:shadow-primary/50 disabled:opacity-30 disabled:cursor-not-allowed"><i data-lucide="pencil" className="w-5 h-5"></i></button>
-                                                        <button onClick={(e) => { e.stopPropagation(); handleDelete(p.id); }} disabled={!serverStatus} title="حذف" className="w-9 h-9 rounded-full bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"><i data-lucide="trash-2" className="w-5 h-5"></i></button>
+                                                    <div className="col-span-2 text-center text-xs text-sky-400 ltr font-mono">{usdPrice != null ? usdPrice.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—'}</div>
+                                                    <div className="col-span-1 flex justify-center gap-1">
+                                                        <button onClick={(e) => { e.stopPropagation(); setEntrySelection(p); }} disabled={!serverStatus} title="افزودن موجودی" aria-label="افزودن موجودی" className="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
+                                                        <button onClick={(e) => { e.stopPropagation(); openEditOverlay(p); }} disabled={!serverStatus} title="ویرایش" className="w-7 h-7 rounded-full bg-nexus-primary/20 text-nexus-primary hover:bg-nexus-primary hover:text-white flex items-center justify-center transition-all shadow-lg hover:shadow-primary/50 disabled:opacity-30 disabled:cursor-not-allowed"><i data-lucide="pencil" className="w-5 h-5"></i></button>
+                                                        <button onClick={(e) => { e.stopPropagation(); handleDelete(p.id); }} disabled={!serverStatus} title="حذف" className="w-7 h-7 rounded-full bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"><i data-lucide="trash-2" className="w-5 h-5"></i></button>
                                                     </div>
                                                 </div>
                                             );
