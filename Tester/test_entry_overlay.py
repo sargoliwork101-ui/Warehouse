@@ -237,6 +237,16 @@ class EntryOverlayStructureTest(unittest.TestCase):
         self.assertIn('EntryReceipts', _read(RECEIPTS))
         self.assertIn('EntrySearchPanel', _read(SEARCH_PANEL))
 
+    def test_summary_modal_is_portaled_above_entry_overlay(self):
+        page = _read(PAGE)
+        self.assertIn('showSummary ? ReactDOM.createPortal(', page,
+                      'پیش‌نمایش تأیید باید با portal به document.body برود تا پشت فرم ورود نیفتد')
+        summary_start = page.index('<SummaryModal')
+        portal_start = page.rfind('ReactDOM.createPortal(', 0, summary_start)
+        self.assertGreaterEqual(portal_start, 0)
+        portal_end = page.index('{formOverlay}', summary_start)
+        self.assertIn('document.body', page[portal_start:portal_end])
+
     def test_overlay_css_stacks_below_modal_overlay_and_keeps_sticky_search(self):
         css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)
         for selector in (

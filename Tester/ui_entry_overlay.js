@@ -160,6 +160,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   setInput(minInput, '0');
   clickBtn('ذخیره تغییرات', editOv);
   await waitFor(() => d.body.textContent.includes('پیش‌نمایش ثبت قطعه'), 'summary modal visible');
+  const summaryPanel = [...d.querySelectorAll('h3')].find(h => h.textContent.trim() === 'پیش‌نمایش ثبت قطعه').closest('.glass-panel');
+  assert.strictEqual(summaryPanel.parentElement.parentElement, d.body, 'summary modal must be portaled to body so it stays above the entry overlay');
   clickBtn('تایید و ثبت نهایی');
   await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay closes after successful save', 10000);
 

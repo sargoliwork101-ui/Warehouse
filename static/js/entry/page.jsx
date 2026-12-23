@@ -314,7 +314,11 @@ const EntryPage = (props) => {
     return (
         <ErrorBoundary>
             <div className="entry-page-container">
-                <SummaryModal isOpen={showSummary} onClose={() => setShowSummary(false)} onConfirm={handleFinalSubmit} data={formData} globalConfig={globalConfig} />
+                {/* پیش‌نمایش هم باید بیرون context لایه‌ای صفحهٔ اصلی باشد تا پشت فرم z-90 نیفتد. */}
+                {showSummary ? ReactDOM.createPortal(
+                    <SummaryModal isOpen={showSummary} onClose={() => setShowSummary(false)} onConfirm={handleFinalSubmit} data={formData} globalConfig={globalConfig} />,
+                    document.body
+                ) : null}
                 {formOverlay}
 
                 <div className="flex-1 p-4 sm:p-6">
