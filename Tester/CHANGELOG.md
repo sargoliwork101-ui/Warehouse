@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات Tester
 
+- ۰.۱۲۸ — ۲۰۲۶-۱۲-۲۳ — تکمیل `Tester/ui_entry_overlay.js` برای قفل نمایش کامل گزینه‌های لیست `واحد` (`R`/`k`/`M`) هنگام بازکردن، فیلترکردن با تایپ، انتخاب و بازکردن مجدد در هر دو حالت ثبت جدید و ویرایش.
 - ۰.۱۲۷ — ۲۰۲۶-۱۲-۲۳ — افزودن `Tester/test_entry_overlay.py` (۸ تست ساختاری + ۱ تست تعاملی `jsdom`) و `Tester/ui_entry_overlay.js` برای قفل نمایش ۵ستونهٔ تمام‌عرض و صفحهٔ ورود بازشونده، و همگام‌سازی `Tester/ui_entry_receipt_layout.js` و `Tester/ui_minimum_zero.js`.
 - ۰.۱۲۶ (مستندات و ولیدیشن) — ۲۰۲۶-۱۲-۲۰ — به‌روزرسانی `Tester/README.md` (`۶۰۳ ← ۶۵۸` تست، `۷۷` فایل `test_*.py`، `۳۷` فایل `ui_*.js`، دستور اجرای قانون ۱۵ و قفل‌های جدید) و ایجاد پوشهٔ `validation/` برای تست دستی.
 - ۰.۱۲۶ — ۲۰۲۶-۱۲-۲۰ — اصلاح رنگ‌بندی و حذف قرمز کاذب PowerShell 5.1 در `tools/build_log.ps1` و `tools/build_all.bat` (`ConvertTo-PlainLine`، `Get-BuildLineColor`، `Get-LogEncoding`، `Invoke-NativeQuery`، بدون کد ANSI در لاگ)، افزودن ۲ تست به `Tester/test_installer_build.py` و اجرای کامل ۶۵۸ آزمون (۶۵۵ موفق، ۰ شکست، ۳ رد‌شده محیطی).

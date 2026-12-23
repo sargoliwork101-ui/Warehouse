@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.127
+// نسخه: 0.128
 // فایل: entry/parts.js
 // تهیه کننده: ------
 //
@@ -99,31 +99,61 @@ const SummaryModal = ({ isOpen, onClose, onConfirm, data, globalConfig }) => {
 const SearchableDropdown = ({ label, value, options, onChange, disabled, placeholder, error }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
+    const [isFiltering, setIsFiltering] = useState(false);
     const wrapperRef = useRef(null);
+    const blurTimerRef = useRef(null);
     const notify = useNotify();
+
+    const clearBlurTimer = () => {
+        if (blurTimerRef.current) {
+            clearTimeout(blurTimerRef.current);
+            blurTimerRef.current = null;
+        }
+    };
 
     useEffect(() => {
         const handleClickOutside = (event) => {
-            if (wrapperRef.current && !wrapperRef.current.contains(event.target)) setIsOpen(false);
+            if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+                setIsOpen(false);
+                setIsFiltering(false);
+            }
         };
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            clearBlurTimer();
+        };
     }, []);
 
-    useEffect(() => { setSearchTerm(value || ""); }, [value]);
+    useEffect(() => {
+        setSearchTerm(value || "");
+        setIsFiltering(false);
+    }, [value]);
 
-    const filteredOptions = (options || []).filter(item => 
-        String(item).toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    // هنگام باز کردن فهرست با مقدار قبلی/پیش‌فرض، همهٔ گزینه‌ها دیده شوند؛ فیلتر فقط پس از تایپ فعال شود.
+    const filteredOptions = isFiltering
+        ? (options || []).filter(item => String(item).toLowerCase().includes(searchTerm.toLowerCase()))
+        : (options || []);
+
+    const handleSelect = (item) => {
+        clearBlurTimer();
+        onChange(item);
+        setSearchTerm(item);
+        setIsFiltering(false);
+        setIsOpen(false);
+    };
 
     const handleBlur = () => {
-        setTimeout(() => {
+        clearBlurTimer();
+        blurTimerRef.current = setTimeout(() => {
+            blurTimerRef.current = null;
             const exactMatch = (options || []).find(opt => String(opt) === searchTerm);
             if (searchTerm && !exactMatch) {
                 notify.show('خطای انتخاب', `مقدار "${searchTerm}" در لیست مجاز نیست.`, 'error');
                 onChange("");
                 setSearchTerm("");
             }
+            setIsFiltering(false);
             setIsOpen(false);
         }, 200);
     };
@@ -136,8 +166,9 @@ const SearchableDropdown = ({ label, value, options, onChange, disabled, placeho
                     type="text"
                     className={`nexus-input w-full px-3 py-2 text-sm transition-all ${error ? '!border-red-500 focus:!border-red-500 bg-red-500/10 placeholder-red-300/50' : 'bg-black/20 border-white/10 focus:border-nexus-primary'} ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                     value={searchTerm}
-                    onChange={(e) => { setSearchTerm(e.target.value); setIsOpen(true); }}
-                    onFocus={() => setIsOpen(true)}
+                    onChange={(e) => { setSearchTerm(e.target.value); setIsFiltering(true); setIsOpen(true); }}
+                    onFocus={() => { clearBlurTimer(); setIsFiltering(false); setIsOpen(true); }}
+                    onClick={() => { if (!isOpen) { clearBlurTimer(); setIsFiltering(false); setIsOpen(true); } }}
                     onBlur={handleBlur}
                     placeholder={placeholder || "انتخاب..."}
                     disabled={disabled}
@@ -154,7 +185,8 @@ const SearchableDropdown = ({ label, value, options, onChange, disabled, placeho
                         filteredOptions.map((item, idx) => (
                             <div 
                                 key={idx}
-                                onClick={() => { onChange(item); setSearchTerm(item); setIsOpen(false); }}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => handleSelect(item)}
                                 className="px-3 py-2 text-sm text-gray-300 hover:bg-nexus-primary/20 hover:text-white cursor-pointer transition-colors border-b border-white/5 last:border-0 font-mono"
                             >
                                 {item}

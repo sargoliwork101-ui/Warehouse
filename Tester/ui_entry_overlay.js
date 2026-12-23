@@ -78,6 +78,45 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(overlay.querySelector('.entry-overlay-footer'), 'sticky footer missing');
   assert(overlay.querySelector('.entry-form-scroll'), 'form scroll container missing');
 
+  // ۳ب. فوکوس روی «واحد *» در حالت ثبت جدید مقاومت باید همهٔ گزینه‌های R/k/M را نشان دهد، نه فقط مقدار پیش‌فرض R
+  const checkFullDropdown = async (scope, labelPart, expectedItems) => {
+    const lbl = [...scope.querySelectorAll('label')].find(l => l.textContent.includes(labelPart));
+    assert(lbl, 'missing dropdown label: ' + labelPart);
+    const wrap = lbl.parentElement;
+    const inp = wrap.querySelector('input');
+    inp.focus();
+    inp.click();
+    inp.dispatchEvent(new w.FocusEvent('focus', { bubbles: true }));
+    await wait(80);
+    const dd = wrap.querySelector('.absolute.z-50');
+    assert(dd, 'dropdown popup missing for ' + labelPart);
+    const items = [...dd.children].map(c => c.textContent.trim());
+    assert.deepStrictEqual(items, expectedItems, `${labelPart} dropdown filtered out options: ${JSON.stringify(items)}`);
+    return { wrap, inp, dd };
+  };
+  const unitNew = await checkFullDropdown(overlay, 'واحد', ['R', 'k', 'M']);
+  // تایپ کردن همچنان باید فهرست را فیلتر کند و کلیک روی k مقدار را عوض کند
+  setInput(unitNew.inp, 'm');
+  await wait(80);
+  const filteredUnitItems = [...unitNew.wrap.querySelector('.absolute.z-50').children].map(c => c.textContent.trim());
+  assert.deepStrictEqual(filteredUnitItems, ['M'], 'typing filter must still work: ' + JSON.stringify(filteredUnitItems));
+  setInput(unitNew.inp, '');
+  await wait(80);
+  [...unitNew.wrap.querySelector('.absolute.z-50').children].find(c => c.textContent.trim() === 'k').click();
+  await wait(80);
+  assert.strictEqual(unitNew.inp.value, 'k', 'selecting k must update unit value');
+  // دوباره باز کردن با مقدار k باز هم باید همهٔ R/k/M را نشان دهد
+  await checkFullDropdown(overlay, 'واحد', ['R', 'k', 'M']);
+  // بازگرداندن حالت تمیز برای تست Esc در گام ۴
+  unitNew.inp.blur();
+  await wait(250);
+  clickBtn('بستن فرم ورود', overlay);
+  const resetConfirm = await waitFor(() => [...d.querySelectorAll('h3')].find(h => h.textContent.includes('بستن فرم')), 'confirm after unit change');
+  clickBtn('تایید', resetConfirm.closest('.glass-panel'));
+  await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'closed after unit change');
+  clickBtn('ثبت قطعه جدید');
+  await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'clean overlay reopen for Escape');
+
   // ۴. بستن فرم تمیز با Escape بدون دیالوگ مزاحم
   d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'clean overlay closes on Escape');
@@ -107,6 +146,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const editOv = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'edit overlay open');
   assert(editOv.textContent.includes('ویرایش قطعه'), 'edit title missing');
   assert(editOv.textContent.includes('RES000000001'), 'part code preview missing in edit mode');
+  const editUnit = await checkFullDropdown(editOv, 'واحد', ['R', 'k', 'M']);
+  editUnit.inp.blur();
+  await wait(250);
   const minInput = [...editOv.querySelectorAll('label')].find(l => l.textContent.trim() === 'حداقل *').parentElement.querySelector('input');
   setInput(minInput, '0');
   clickBtn('ذخیره تغییرات', editOv);
