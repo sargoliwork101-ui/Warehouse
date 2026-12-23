@@ -221,12 +221,10 @@
 .entry-search-error { color:#fca5a5; margin-top:8px; font-size:12px; }
 .entry-search-hint { margin-top:7px; }
 
-/* جستجو، ردیف «ثبت قطعه جدید» و هدر ستون داخل اسکرول داخلی کارت sticky هستند.
-   offsetهای موبایل دیگر 64px نیستند؛ چون این عناصر داخل scrollport کارت قرار دارند،
-   نه در اسکرول پنجره، و باید دقیقاً زیر عنصر قبلی بچسبند. */
-/* ردیف «ثبت قطعه جدید» دقیقاً زیر پنل جستجو می‌چسبد و بک‌گراند مات دارد. */
+/* جستجو و ردیف‌های sticky داخل scrollport فهرست قرار می‌گیرند؛
+   offset ثابت 64px برای هدر پنجره اینجا صحیح نیست. */
+.entry-search-panel { top: 0; }
 .entry-newpart-row { position: sticky; top: var(--entry-search-h, 0px); z-index: 24; background: #0d1320; }
-/* هدر ستون لیست زیر پنل جستجو و ردیف ثبت قطعه جدید می‌چسبد. */
 .entry-list-header { top: calc(var(--entry-search-h, 0px) + var(--entry-newpart-h, 0px)); }
 
 /* بازنویسی تمام‌عرض + صفحهٔ ورود بازشونده روی صفحه اصلی */
@@ -288,12 +286,19 @@
     background: rgba(0, 0, 0, 0.36);
 }
 
-/* صفحه ورود: اسکرول لیست داخل مرز کارت است، نه اطراف آن.
+/* صفحهٔ ورود: اسکرول لیست داخل مرز کارت است، نه اطراف آن.
    فوتر شمارش خارج از scrollport و ثابت پایین کارت باقی می‌ماند. */
+.entry-page-container {
+    --entry-chrome-height: 224px;
+    height: 100%;
+    min-height: 0;
+}
+.entry-page-container > div.flex-1,
+.entry-page-container > div.flex-1 > .grid.grid-cols-12,
+.entry-list-container { min-height: 0; }
 .glass-panel.entry-list-card {
-    /* 96px هدر + 80px padding صفحهٔ مادر + 48px padding بدنهٔ entry */
-    max-height: calc(100vh - 224px);
-    min-height: min(450px, calc(100vh - 224px));
+    max-height: calc(100vh - var(--entry-chrome-height));
+    min-height: min(450px, calc(100vh - var(--entry-chrome-height)));
     overflow: hidden;
 }
 .entry-list-card > .entry-list-scroll {
@@ -304,16 +309,82 @@
     overscroll-behavior: contain;
 }
 .entry-list-card > .entry-list-footer { flex-shrink: 0; }
+.entry-page-container,
+.entry-list-scroll,
+.entry-list-rows { min-width: 0; }
+.entry-list-rows [data-testid="entry-part-row"] > div { min-width: 0; }
+
+/* در عرض‌های میانی، سه دکمهٔ عملیات به دو ستون نیاز دارند.
+   یک ستون از مشخصات کم می‌شود تا سرریز افقی و دکمهٔ پنهان ایجاد نشود. */
+@media (min-width: 768px) and (max-width: 1699px) {
+    .entry-list-header > div:nth-child(2),
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(2) {
+        grid-column: span 3;
+    }
+    .entry-list-header > div:last-child,
+    .entry-list-rows [data-testid="entry-part-row"] > div:last-child {
+        grid-column: span 2;
+    }
+}
+
+/* در صفحه‌های باریک، sticky کردن پنل‌های بلند فقط فضای ردیف‌ها را می‌بندد.
+   همان یک scrollport فهرست، همهٔ کنترل‌ها را به‌صورت عادی پیمایش می‌کند. */
 @media (max-width: 1023px) {
-    /* در صفحهٔ کوچک، جستجو و ردیف ثبت قطعه ارتفاع زیادی دارند؛ sticky کردن آن‌ها
-       فضای ردیف‌ها را می‌بندد. داخل اسکرول کارت به‌صورت عادی پیمایش می‌شوند. */
-    .entry-list-card .entry-search-panel,
-    .entry-list-card .entry-newpart-row,
-    .entry-list-card .entry-list-header {
+    .entry-page-container { --entry-chrome-height: 192px; }
+    .entry-list-scroll .entry-search-panel,
+    .entry-list-scroll .entry-newpart-row,
+    .entry-list-scroll .entry-list-header {
         position: relative;
         top: auto;
     }
 }
-@media (min-width: 1024px) {
-    .entry-list-card { align-self: start; }
+
+@media (max-width: 639px) {
+    .entry-page-container { --entry-chrome-height: 144px; }
+}
+
+/* در موبایل هر ردیف به کارت خوانا تبدیل می‌شود؛ جدول شش‌ستونه دسکتاپ تغییر نمی‌کند. */
+@media (max-width: 767px) {
+    .entry-list-header { display: none; }
+    .entry-list-rows [data-testid="entry-part-row"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 8px;
+        padding: 12px;
+        border-color: rgba(255, 255, 255, 0.08);
+    }
+    .entry-list-rows [data-testid="entry-part-row"] > div {
+        min-width: 0;
+        text-align: right;
+    }
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(1),
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(2),
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(6) {
+        grid-column: 1 / -1;
+    }
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(3),
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(4),
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(5) {
+        grid-column: span 1;
+    }
+    .entry-list-rows [data-testid="entry-part-row"] > div[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 4px;
+        color: #94a3b8;
+        direction: rtl;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1.4;
+    }
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(2) .flex { flex-wrap: wrap; }
+    .entry-list-rows [data-testid="entry-part-row"] > div:last-child { justify-content: flex-end; }
+    .entry-list-rows [data-testid="entry-part-row"] > div:last-child button {
+        width: 36px;
+        height: 36px;
+        flex-shrink: 0;
+    }
+    .entry-list-rows [data-testid="entry-part-row"] span,
+    .entry-list-rows [data-testid="entry-part-row"] div { overflow-wrap: anywhere; }
 }

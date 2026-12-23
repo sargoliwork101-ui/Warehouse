@@ -34,7 +34,10 @@ const puppeteer = require('puppeteer-core'), chromium = require('@sparticuz/chro
   await page.waitForFunction(()=>!document.querySelector('[data-testid="user-guide"]'),{timeout:5000});
   // کلیک مستقیم روی «؟» حداقل موجودی → پرش مستقیم به بخش minimum (تغییر نسخه ۰.۱۰۷)
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='ورود قطعه').click());
-  await page.waitForSelector('button[aria-label="راهنمای حداقل موجودی"]'); await page.click('button[aria-label="راهنمای حداقل موجودی"]');
+  await page.waitForSelector('button[aria-label="ثبت قطعه جدید"]');
+  await page.evaluate(()=>document.querySelector('button[aria-label="ثبت قطعه جدید"]').click());
+  await page.waitForSelector('.entry-form-scroll button[aria-label="راهنمای حداقل موجودی"]');
+  await page.click('.entry-form-scroll button[aria-label="راهنمای حداقل موجودی"]');
   await page.waitForSelector('[data-testid="guide-minimum"]');
   assert((await page.$eval('[data-testid="guide-minimum"]',el=>el.textContent)).includes('صفر'));
   assert(!(await page.evaluate(()=>!!document.querySelector('[role="dialog"][aria-label="راهنمای حداقل موجودی"]'))),'دیالوگ واسط حداقل موجودی نباید باز شود');

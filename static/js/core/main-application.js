@@ -44,15 +44,62 @@ const App = () => {
   const [currentTime, setCurrentTime] = useState(new Date()); // ساعت سیستم
   const [showPassModal, setShowPassModal] = useState(false); // نمایش مودال تغییر رمز
   const [userMenuOpen, setUserMenuOpen] = useState(false); // باز/بسته بودن منوی دراپ‌داون کاربر
+  const [sidebarOpen, setSidebarOpen] = useState(false); // منوی جمع‌شونده فقط در عرض‌های کوچک
   
   const toastTimerRef = useRef(null);
   const userMenuRef = useRef(null);
+  const sidebarRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const sidebarWasOpenRef = useRef(false);
 
   // بستن منوی کاربر هنگام کلیک در خارج از آن
   useEffect(() => {
     const handleOutside = (e) => { if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setUserMenuOpen(false); };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  // درگوشی سایدبار از جریان صفحه خارج می‌شود؛ focus و Escape داخل drawer می‌مانند.
+  useEffect(() => {
+    if (!sidebarOpen) {
+      if (sidebarWasOpenRef.current && window.innerWidth < 1024) menuButtonRef.current?.focus();
+      sidebarWasOpenRef.current = false;
+      return undefined;
+    }
+    sidebarWasOpenRef.current = true;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusable = () => Array.from(sidebarRef.current?.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])') || [])
+      .filter(element => !element.disabled && element.getAttribute('aria-hidden') !== 'true');
+    focusable()[0]?.focus();
+    const handleSidebarKeys = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSidebarOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', handleSidebarKeys);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleSidebarKeys);
+    };
+  }, [sidebarOpen]);
+
+  // اگر drawer باز است و عرض به دسکتاپ برسد، حالت موبایل و قفل اسکرول باقی نماند.
+  useEffect(() => {
+    const closeOnDesktop = () => {
+      if (window.innerWidth >= 1024) setSidebarOpen(false);
+    };
+    window.addEventListener('resize', closeOnDesktop);
+    return () => window.removeEventListener('resize', closeOnDesktop);
   }, []);
 
   // ------------------------------------------------------------------------------------------------
@@ -97,7 +144,7 @@ const App = () => {
   
   // ۲. بازگشت خودکار به صفحه ورود وقتی نشست منقضی یا نامعتبر شود
   useEffect(() => {
-    window.__onAuthExpired = () => { clearAuthToken(); setUser(null); setActiveTab('dashboard'); };
+    window.__onAuthExpired = () => { clearAuthToken(); setUser(null); setActiveTab('dashboard'); setSidebarOpen(false); };
     return () => { delete window.__onAuthExpired; };
   }, []);
 
@@ -143,7 +190,7 @@ const App = () => {
     // ابطال نشست در سرور و پاک کردن توکن، بعد بازگشت به صفحه ورود
     fetchAPI('/logout', { method: 'POST' }).catch(() => {});
     clearAuthToken();
-    setUserMenuOpen(false); setUser(null); setActiveTab('dashboard');
+    setUserMenuOpen(false); setSidebarOpen(false); setUser(null); setActiveTab('dashboard');
   };
 
   // ------------------------------------------------------------------------------------------------
@@ -176,15 +223,18 @@ const App = () => {
         {/* پاپ‌آپ راهنمای برنامه (آیکون هدر + کلید F1 + رویداد open-user-guide) */}
         <UserGuideModal />
         
-        <div className="flex min-h-screen text-gray-300 font-sans relative z-10">
+        <div className="app-shell flex h-screen min-h-0 overflow-hidden text-gray-300 font-sans relative z-10">
+          {sidebarOpen && <div className="app-sidebar-backdrop fixed inset-0 z-50 bg-black/70 backdrop-blur-sm lg:hidden" aria-hidden="true" onClick={() => setSidebarOpen(false)}></div>}
           
           {/* ---------------------------------------------------------------------------------- */}
           {/* [تگ: سایدبار کناری]                                                                */}
           {/* منوی ناوبری سمت راست (به دلیل راست‌چین بودن) شامل لوگو و لینک‌های دسترسی سریع      */}
           {/* ---------------------------------------------------------------------------------- */}
-          <aside className="w-72 flex flex-col border-l border-white/5 bg-[#020617]/95 backdrop-blur-3xl shrink-0 sticky top-0 h-screen shadow-2xl">
+          <aside id="app-navigation" ref={sidebarRef} data-testid="app-sidebar" aria-label="ناوبری اصلی"
+            className={`app-sidebar fixed inset-y-0 right-0 z-[60] w-72 max-w-[calc(100vw-2rem)] flex flex-col border-l border-white/5 bg-[#020617]/95 backdrop-blur-3xl shrink-0 h-full min-h-0 shadow-2xl transition-transform duration-200 lg:sticky lg:bottom-auto lg:right-auto lg:top-0 lg:z-auto lg:translate-x-0 lg:visible lg:pointer-events-auto ${sidebarOpen ? 'translate-x-0 visible pointer-events-auto' : 'translate-x-full invisible pointer-events-none'}`}>
             {/* لوگو و وضعیت سرور */}
-            <div className="flex flex-col items-center justify-center border-b border-white/5 py-10 relative">
+            <div className="flex flex-col items-center justify-center border-b border-white/5 py-8 sm:py-10 relative shrink-0">
+              <button type="button" onClick={() => setSidebarOpen(false)} aria-label="بستن منو" className="lg:hidden absolute left-3 top-3 w-9 h-9 rounded-xl bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:bg-white/10 flex items-center justify-center"><i data-lucide="x" className="w-5 h-5"></i></button>
               <img 
                 src="/static/logo.png" 
                 alt="H&Y" 
@@ -198,7 +248,7 @@ const App = () => {
             </div>
 
             {/* لیست منوها */}
-            <nav className="flex-1 p-6 space-y-1 overflow-y-auto custom-scroll">
+            <nav aria-label="ناوبری اصلی" onClick={() => setSidebarOpen(false)} className="flex-1 min-h-0 p-6 space-y-1 overflow-y-auto custom-scroll">
               <div className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-4 mb-4 flex justify-between"><span>Workspace</span><span className="text-blue-400">{user.username}</span></div>
               
               <div className="text-[11px] font-black text-gray-500 px-4 mb-3">کار روزمره</div>
@@ -238,24 +288,30 @@ const App = () => {
             
           </nav>
 
-            <div className="p-6 border-t border-white/5 bg-black/40">
+            <div className="p-6 border-t border-white/5 bg-black/40 shrink-0">
               <p className="text-[10px] text-gray-400 text-center font-bold tracking-widest uppercase">H&Y Warehouse v1.0</p>
             </div>
           </aside>
 
-          <main className="flex-1 flex flex-col min-w-0 bg-transparent">
+          <main className="app-main flex-1 flex flex-col min-w-0 min-h-0 h-full bg-transparent">
             {/* ---------------------------------------------------------------------------------- */}
             {/* [تگ: هدر بالایی]                                                                    */}
             {/* نوار وضعیت شامل تاریخ، ساعت و منوی پروفایل کاربر                                   */}
             {/* ---------------------------------------------------------------------------------- */}
-            <header className="h-24 border-b border-white/5 flex items-center justify-between px-12 bg-[#020617]/90 backdrop-blur-3xl sticky top-0 z-40">
-                <div className="flex flex-col">
-                    <span className="text-[10px] text-gray-500 font-black uppercase tracking-[0.3em]">امروز</span>
-                    <span className="text-sm font-black text-white mt-1" dir="ltr">{new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(currentTime)}</span>
+            <header className="h-20 sm:h-24 shrink-0 border-b border-white/5 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-12 bg-[#020617]/90 backdrop-blur-3xl sticky top-0 z-40">
+                <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+                    <button type="button" ref={menuButtonRef} onClick={() => setSidebarOpen(true)} aria-label="باز کردن منو" title="منوی اصلی" aria-expanded={sidebarOpen} aria-controls="app-navigation" data-testid="app-menu-toggle"
+                        className="lg:hidden w-10 h-10 rounded-2xl bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:bg-blue-500/20 hover:border-blue-500/40 flex items-center justify-center transition-all shrink-0">
+                        <i data-lucide="menu" className="w-5 h-5"></i>
+                    </button>
+                    <div className="hidden sm:flex flex-col min-w-0">
+                        <span className="text-[10px] text-gray-500 font-black uppercase tracking-[0.3em]">امروز</span>
+                        <span className="text-sm font-black text-white mt-1 truncate" dir="ltr">{new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long' }).format(currentTime)}</span>
+                    </div>
                 </div>
                 
-                <div className="flex items-center gap-10">
-                    <div className="flex flex-col items-end font-mono">
+                <div className="flex items-center gap-3 sm:gap-6 lg:gap-10 shrink-0">
+                    <div className="hidden md:flex flex-col items-end font-mono">
                         <span className="text-[10px] text-gray-500 font-black uppercase tracking-[0.3em]">System Time</span>
                         <span className="text-2xl font-black text-blue-400 tracking-tighter" dir="ltr">{new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(currentTime)}</span>
                     </div>
@@ -263,7 +319,7 @@ const App = () => {
                     {/* آیکون ریز راهنما در هدر (با کلید F1 هم باز می‌شود) */}
                     <button type="button" aria-label="راهنمای برنامه" title="راهنمای برنامه (F1)"
                         onClick={() => window.dispatchEvent(new CustomEvent('open-user-guide'))}
-                        className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:bg-blue-500/20 hover:border-blue-500/40 flex items-center justify-center transition-all shrink-0">
+                        className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:bg-blue-500/20 hover:border-blue-500/40 flex items-center justify-center transition-all shrink-0">
                         <i data-lucide="book-open" className="w-5 h-5"></i>
                     </button>
 
@@ -271,13 +327,14 @@ const App = () => {
                     <div className="relative" ref={userMenuRef}>
                         <button 
                             onClick={() => setUserMenuOpen(!userMenuOpen)}
-                            className="flex items-center gap-4 pl-4 border-r border-white/10 group transition-all"
+                            aria-label="منوی کاربر" aria-expanded={userMenuOpen}
+                            className="flex items-center gap-2 sm:gap-4 sm:pr-4 sm:border-r sm:border-white/10 group transition-all"
                         >
-                            <div className="text-right">
+                            <div className="hidden sm:block text-right">
                                 <p className="text-sm font-black text-white group-hover:text-blue-400 transition-colors">{user.username}</p>
                                 <p className="text-[10px] text-blue-500 font-bold uppercase tracking-tighter">{user.role}</p>
                             </div>
-                            <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg border border-white/10 group-hover:shadow-blue-500/40 transition-all ${userMenuOpen ? 'ring-2 ring-blue-500 scale-105' : ''}`}>
+                            <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg border border-white/10 group-hover:shadow-blue-500/40 transition-all ${userMenuOpen ? 'ring-2 ring-blue-500 scale-105' : ''}`}>
                                 <i data-lucide="user" className="w-6 h-6 text-white"></i>
                             </div>
                         </button>
@@ -308,7 +365,7 @@ const App = () => {
             {/* [تگ: ناحیه محتوا]                                                                   */}
             {/* رندر کردن کامپوننت صفحه فعال (Active Tab)                                          */}
             {/* ---------------------------------------------------------------------------------- */}
-            <div className="flex-1 p-10 overflow-y-auto custom-scroll relative">
+            <div className="app-content flex-1 min-h-0 p-4 sm:p-6 lg:p-10 overflow-y-auto custom-scroll relative">
               <ErrorBoundary>
                 {activeTab === 'dashboard' && <DashboardPage setView={setActiveTab} user={user} hasPerm={hasPerm} />}
                 {activeTab === 'entry' && hasPerm('entry') && <EntryPage setView={setActiveTab} serverStatus={serverStatus} user={user} globalConfig={globalConfig} />}

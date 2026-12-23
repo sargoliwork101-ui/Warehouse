@@ -27,10 +27,10 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   await page.evaluate(()=>document.querySelector('button[aria-label="بستن فرم ورود"]').click());
   await page.waitForFunction(()=>!document.querySelector('[data-testid="entry-form-overlay"]'));
   await page.evaluate(()=>{const row=[...document.querySelectorAll('.entry-list-scroll .grid.grid-cols-12')].find(r=>r.textContent.includes('RES000000001'));row.querySelector('button[title="ویرایش"]').click()});
-  await page.waitForFunction(()=>document.querySelector('.entry-form-scroll')?.textContent.includes('ذخیره تغییرات'));
+  await page.waitForFunction(()=>document.querySelector('.entry-overlay-footer')?.textContent.includes('ذخیره تغییرات'));
   const minimum=await page.evaluateHandle(()=>[...document.querySelectorAll('.entry-form-scroll label')].find(el=>el.textContent.trim()==='حداقل *').parentElement.querySelector('input'));
   await minimum.asElement().click({clickCount:3});await minimum.asElement().press('Backspace');await minimum.asElement().type('0');
-  const save=await page.evaluateHandle(()=>[...document.querySelectorAll('.entry-form-scroll button')].find(b=>b.textContent.trim()==='ذخیره تغییرات'));
+  const save=await page.evaluateHandle(()=>[...document.querySelectorAll('.entry-overlay-footer button')].find(b=>b.textContent.trim()==='ذخیره تغییرات'));
   await save.asElement().click();await page.waitForFunction(()=>document.body.textContent.includes('پیش‌نمایش ثبت قطعه'),{timeout:10000});
   const response=page.waitForResponse(r=>r.url().includes('/api/save') && r.request().method()==='POST');
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='تایید و ثبت نهایی').click());

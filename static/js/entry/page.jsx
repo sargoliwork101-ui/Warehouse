@@ -317,7 +317,7 @@ const EntryPage = (props) => {
                 <SummaryModal isOpen={showSummary} onClose={() => setShowSummary(false)} onConfirm={handleFinalSubmit} data={formData} globalConfig={globalConfig} />
                 {formOverlay}
 
-                <div className="flex-1 p-6">
+                <div className="flex-1 p-4 sm:p-6">
                     <div className="grid grid-cols-12 gap-6">
                         <div className="col-span-12 flex flex-col entry-list-container">
                             <div className="glass-panel entry-list-card rounded-2xl flex flex-col relative">
@@ -375,7 +375,7 @@ const EntryPage = (props) => {
                                     <div className="col-span-1 text-center">عملیات</div>
                                 </div>
 
-                                <div className="p-2 space-y-0.5">
+                                <div className="entry-list-rows p-2 space-y-0.5">
                                     {visibleParts.length > 0 ? (
                                         visibleParts.map(p => {
                                             const pCode = getPartCode(p, globalConfig);
@@ -400,9 +400,9 @@ const EntryPage = (props) => {
                                                             {p.storage_location && <span className="flex items-center gap-1 text-orange-300 bg-orange-500/10 px-1 rounded border border-orange-500/20"><i data-lucide="map-pin" className="w-3 h-3"></i>{p.storage_location}</span>}
                                                         </div>
                                                     </div>
-                                                    <div className="col-span-1 text-center"><span className={`px-2 py-0.5 rounded text-xs font-bold ${p.quantity < p.min_quantity ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}>{p.quantity}</span></div>
-                                                    <div className="col-span-2 text-center text-xs text-amber-400 ltr font-mono">{(p.toman_price || 0).toLocaleString()} <span className="text-[10px]">تومان</span></div>
-                                                    <div className="col-span-2 text-center text-xs text-sky-400 font-mono">
+                                                    <div data-label="تعداد" className="col-span-1 text-center"><span className={`px-2 py-0.5 rounded text-xs font-bold ${p.quantity < p.min_quantity ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}>{p.quantity}</span></div>
+                                                    <div data-label="قیمت واحد" className="col-span-2 text-center text-xs text-amber-400 ltr font-mono">{(p.toman_price || 0).toLocaleString()} <span className="text-[10px]">تومان</span></div>
+                                                    <div data-label="قیمت دلاری" className="col-span-2 text-center text-xs text-sky-400 font-mono">
                                                         <span dir="ltr" className="inline-flex items-center justify-center gap-1">
                                                             {purchaseUsdPrice != null && <i data-lucide="dollar-sign" aria-hidden="true" className="w-3 h-3 shrink-0"></i>}
                                                             <span>{purchaseUsdPrice != null ? purchaseUsdPrice.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—'}</span>

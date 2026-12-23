@@ -288,9 +288,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
     // ساختار صفحه شامل هدر، پنل سبد خروج (چپ/بالا) و لیست قطعات (راست/پایین).
     // ------------------------------------------------------------------------------------------------
     return (
-        <div className="flex-1 p-6 flex flex-col h-full overflow-hidden">
+        <div className="withdraw-page flex-1 p-6 flex flex-col h-auto overflow-visible md:h-full md:overflow-hidden">
             {/* هدر: عنوان، جستجو و فیلترها */}
-            <header className="mb-4 flex flex-col gap-4">
+            <header className="mb-4 flex flex-col gap-4 shrink-0">
                 <div className="flex justify-between items-center">
                     <h2 className="text-2xl font-bold text-white flex items-center gap-2">
                         <i data-lucide="shopping-cart" className="w-6 h-6 text-nexus-primary"></i>
@@ -321,8 +321,8 @@ const WithdrawPage = ({ user, serverStatus }) => {
                 {/* [تگ: پنل سبد خروج]                                                              */}
                 {/* نمایش لیست اقلام انتخاب شده و دکمه صدور حواله                                  */}
                 {/* ------------------------------------------------------------------------------ */}
-                <div className="md:col-span-4 lg:col-span-3 flex flex-col gap-4 order-2 md:order-1">
-                    <div className="glass-panel flex-1 flex flex-col rounded-2xl border border-white/10 overflow-hidden shadow-2xl relative">
+                <div className="md:col-span-4 lg:col-span-3 flex flex-col gap-4 order-2 md:order-1 min-h-0">
+                    <div className="glass-panel flex-1 min-h-0 flex flex-col rounded-2xl border border-white/10 overflow-hidden shadow-2xl relative">
                         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-500 to-red-500"></div>
                         <div className="p-4 border-b border-white/5 bg-[#020617]/40 flex justify-between items-center">
                             <h3 className="font-bold text-gray-200 flex items-center gap-2"><i data-lucide="clipboard-list" className="w-4 h-4 text-orange-400"></i>لیست خروج</h3>
@@ -337,7 +337,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                         </div>
                         
                         {/* محتوای سبد */}
-                        <div className="flex-1 overflow-y-auto custom-scroll p-3 space-y-2 bg-[#020617]/20">
+                        <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 space-y-2 bg-[#020617]/20">
                             {cart.length === 0 ? (
                                 <div className="h-full flex flex-col items-center justify-center text-gray-500 opacity-40 gap-3"><div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center"><i data-lucide="package-open" className="w-8 h-8"></i></div><span className="text-xs">لیست خالی است</span><span className="text-[10px]">قطعات را از لیست انتخاب کنید</span></div>
                             ) : (
@@ -378,7 +378,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                         </div>
                         
                         {/* فوتِر سبد: اینپوت دلیل مصرف و دکمه ثبت */}
-                        <div className="p-4 bg-[#1e293b] border-t border-white/5 space-y-3 z-10">
+                        <div className="p-4 bg-[#1e293b] border-t border-white/5 space-y-3 z-10 shrink-0">
                             <div className="relative">
                                 <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-500"><i data-lucide="briefcase" className="w-4 h-4"></i></div>
                                 <input className="nexus-input w-full pr-9 pl-3 py-2.5 text-xs bg-black/30 border-white/10" placeholder="نام پروژه / دلیل مصرف..." disabled={isSubmitting} value={projectReason} onChange={e => setProjectReason(e.target.value)} />
@@ -392,8 +392,8 @@ const WithdrawPage = ({ user, serverStatus }) => {
                 {/* [تگ: لیست قطعات موجود]                                                          */}
                 {/* نمایش شبکه کارت‌ها برای انتخاب قطعه                                             */}
                 {/* ------------------------------------------------------------------------------ */}
-                <div className="md:col-span-8 lg:col-span-9 order-1 md:order-2 flex flex-col">
-                    <div className="flex-1 overflow-y-auto custom-scroll pr-1">
+                <div className="md:col-span-8 lg:col-span-9 order-1 md:order-2 flex flex-col min-h-0">
+                    <div className="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-20">
                             {filteredParts.length === 0 ? (
                                 <div className="col-span-full flex flex-col items-center justify-center py-20 text-gray-500"><i data-lucide="search-x" className="w-16 h-16 mb-4 opacity-20"></i><p>موردی یافت نشد</p></div>

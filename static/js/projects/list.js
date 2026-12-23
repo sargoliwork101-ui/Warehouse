@@ -55,7 +55,7 @@ window.renderProjectsList = (logic) => {
     return (
             <div className={`flex-1 p-8 pb-20 overflow-y-auto custom-scroll text-right ${(!manualUsd.selection || manualUsd.selection.kind === 'site') && (manualUsd.selection ? manualUsd.selection.status : usdDisplay.status) === 'offline' ? 'usd-warning-background' : ''}`} dir="rtl">
                 {/* بخش هدر صفحه لیست */}
-                <div className="flex flex-col md:flex-row items-center justify-between mb-8 gap-4 pb-6 border-b border-white/5">
+                <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between mb-8 gap-4 pb-6 border-b border-white/5">
                     <div>
                         <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
                             <i data-lucide="briefcase" className="w-8 h-8 text-nexus-primary"></i>
@@ -67,8 +67,8 @@ window.renderProjectsList = (logic) => {
                                          loading={usdDisplay.status === 'fetching'} updatedAt={usdDisplay.updatedAt} errorCode={usdDisplay.errorCode} onEdit={manualUsd.edit} manual={manualUsd.manual} selection={manualUsd.selection} />
                         </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                        <div className="relative w-64">
+                    <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full md:w-auto">
+                        <div className="relative w-full sm:w-64">
                             <i data-lucide="search" className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"></i>
                             <input 
                                 type="text" placeholder="جستجوی پروژه..."
