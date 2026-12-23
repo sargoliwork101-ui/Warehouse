@@ -70,6 +70,15 @@ class EntryOverlayStructureTest(unittest.TestCase):
             self.assertNotIn(forbidden, page + logic,
                              f'نرخ روز/زنده ({forbidden}) نباید در قیمت دلاری خرید استفاده شود')
 
+    def test_price_cells_show_currency_units_and_dollar_icon(self):
+        page = _read(PAGE)
+        self.assertIn('data-lucide="dollar-sign"', page,
+                      'آیکون دلار باید کنار مقدار دلاری نمایش داده شود')
+        self.assertIn('dir="ltr" className="inline-flex items-center justify-center gap-1"', page,
+                      'آیکون دلار باید با چیدمان LTR قبل از عدد قرار بگیرد')
+        self.assertIn('>تومان</span>', page,
+                      'واحد تومان باید کنار قیمت تومانی نوشته شود')
+
     def test_double_click_edits_row_and_search_heading_shows_total_count(self):
         page = _read(PAGE)
         panel = _read(SEARCH_PANEL)
