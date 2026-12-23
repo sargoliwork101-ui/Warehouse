@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.130
+// نسخه: 0.131
 // فایل: entry/logic.js
 // تغییرات: 
 // - رفع خطاهای سینتکسی مربوط به کاراکترهای اسکیپ شده در نسخه قبلی.
@@ -49,6 +49,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     const [totalPartsCount, setTotalPartsCount] = useState(0);
     const [filteredTotal, setFilteredTotal] = useState(0);
     const [hasMoreParts, setHasMoreParts] = useState(false);
+    const [nextCursor, setNextCursor] = useState(null);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [contacts, setContacts] = useState([]);
     const [codeFilter, setCodeFilter] = useState("");
@@ -64,8 +65,14 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
     const entrySearch = useMemo(() => window.EntrySearchEngine.compile(entrySearchTokens, p => getPartCode(p, globalConfig)), [entrySearchTokens, globalConfig]);
 
-    const buildPartsUrl = useCallback((offset, tokens, code, specs) => {
-        const params = new URLSearchParams({ paged: '1', limit: String(ENTRY_PAGE_BATCH_SIZE), offset: String(offset) });
+    const buildPartsUrl = useCallback((offset, tokens, code, specs, afterId = null) => {
+        const params = new URLSearchParams({ paged: '1', limit: String(ENTRY_PAGE_BATCH_SIZE) });
+        if (afterId) {
+            params.set('after_id', String(afterId));
+            params.set('include_counts', '0');
+        } else {
+            params.set('offset', String(offset));
+        }
         if (tokens.length) params.set('tokens', JSON.stringify(tokens));
         if (code.trim()) params.set('code', code.trim());
         const validSpecs = specs.filter(c => c.value && c.value.trim() !== '').map(c => ({ value: c.value, logic: c.logic }));
@@ -73,25 +80,26 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return `/parts?${params.toString()}`;
     }, []);
 
-    // دریافت مرحله‌ای (۱۰۰تایی) مستقیم از SQL؛ در صورت تغییر سریع فیلتر، پاسخ قدیمی نادیده گرفته می‌شود.
-    const fetchPartsPage = useCallback(async (offset = 0, append = false) => {
+    // دریافت مرحله‌ای (۱۰۰تایی) مستقیم از SQL؛ اسکرول با Keyset Cursor (O(log N)) و بدون COUNT اضافی انجام می‌شود.
+    const fetchPartsPage = useCallback(async (offset = 0, append = false, afterId = null) => {
         if (append && loadingMoreRef.current) return;
         const seq = ++requestSeqRef.current;
         if (append) { loadingMoreRef.current = true; setIsLoadingMore(true); }
         try {
-            const url = buildPartsUrl(offset, entrySearchTokens, codeFilter, specConditions);
+            const url = buildPartsUrl(offset, entrySearchTokens, codeFilter, specConditions, afterId);
             const res = await fetchAPI(url);
             if (seq !== requestSeqRef.current) return;
             if (res.ok && res.data && Array.isArray(res.data.items)) {
-                const { items, total, total_all, has_more } = res.data;
+                const { items, total, total_all, has_more, next_cursor } = res.data;
                 setPartsList(prev => {
                     if (!append) return items;
                     const seen = new Set(prev.map(p => p.id));
                     return [...prev, ...items.filter(p => !seen.has(p.id))];
                 });
-                setFilteredTotal(Number(total || 0));
-                setTotalPartsCount(Number(total_all || 0));
+                if (total !== null && total !== undefined) setFilteredTotal(Number(total));
+                if (total_all !== null && total_all !== undefined) setTotalPartsCount(Number(total_all));
                 setHasMoreParts(Boolean(has_more));
+                setNextCursor(next_cursor ?? null);
             }
         } catch (e) {
             if (seq === requestSeqRef.current && append) notify.show('خطا', 'دریافت ادامهٔ فهرست از سرور انجام نشد.', 'error');
@@ -102,15 +110,15 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
     const loadData = useCallback(async () => {
         try {
-            const [, contactsRes] = await Promise.all([fetchPartsPage(0, false), fetchAPI('/contacts')]);
+            const [, contactsRes] = await Promise.all([fetchPartsPage(0, false, null), fetchAPI('/contacts')]);
             if (contactsRes.ok) setContacts(Array.isArray(contactsRes.data) ? contactsRes.data : []);
         } catch (e) {}
     }, [fetchPartsPage]);
 
     const loadMoreParts = useCallback(() => {
         if (!hasMoreParts || loadingMoreRef.current || entrySearch.error) return;
-        fetchPartsPage(partsList.length, true);
-    }, [hasMoreParts, entrySearch.error, fetchPartsPage, partsList.length]);
+        fetchPartsPage(partsList.length, true, nextCursor);
+    }, [hasMoreParts, entrySearch.error, fetchPartsPage, partsList.length, nextCursor]);
 
     // بارگذاری اولیه فروشندگان
     useEffect(() => {

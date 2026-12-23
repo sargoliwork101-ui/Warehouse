@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات Tester
 
+- ۰.۱۳۱ — ۲۰۲۶-۱۲-۲۳ — افزودن `Tester/test_sql_infrastructure.py` (۸ تست)، همگام‌سازی `Tester/fake_mysql.py` و `Tester/ui_entry_pagination.js` (قفل `after_id` + `include_counts=0`).
 - ۰.۱۳۰ — ۲۰۲۶-۱۲-۲۳ — افزودن `Tester/test_parts_sql_pagination.py` (۵ تست)، به‌روزرسانی `Tester/ui_entry_pagination.js` و `Tester/test_entry_overlay.py` برای بررسی واقعی درخواست‌های `GET /api/parts?paged=1&limit=100&offset=...` و اجرای کامل ۶۵۹ موفق / ۰ شکست / ۰ خطای اجرا / ۱۵ رد‌شده.
 - ۰.۱۲۹ — ۲۰۲۶-۱۲-۲۳ — افزودن `Tester/ui_entry_pagination.js` و دو تست در `Tester/test_entry_overlay.py` برای نمایش همهٔ دسته‌ها بدون فیلتر پنهان و بارگذاری ۱۰۰تایی با اسکرول (۱۵۰ قطعه از ۳ دسته)؛ همگام‌سازی `Tester/ui_entry_search_browser.js`.
 - ۰.۱۲۸ — ۲۰۲۶-۱۲-۲۳ — تکمیل `Tester/ui_entry_overlay.js` برای قفل نمایش کامل گزینه‌های لیست `واحد` (`R`/`k`/`M`) هنگام بازکردن، فیلترکردن با تایپ، انتخاب و بازکردن مجدد در هر دو حالت ثبت جدید و ویرایش.

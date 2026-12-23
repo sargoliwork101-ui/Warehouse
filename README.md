@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.130-blue)
+![Version](https://img.shields.io/badge/Version-0.131-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)
@@ -84,7 +84,7 @@
 
 ### ساخت اینستالر (Setup.exe)
 - برای ساخت همه‌چیز با یک فایل (پوشه، ZIP، EXE و اینستالر)، `tools\build_all.bat` را اجرا کنید؛ یا بعد از `build_offline.bat` فقط اینستالر را با `tools\build_installer.bat` بسازید. خروجی: `release\HY-Warehouse-Setup-<نسخه>.exe`.
-- از نسخه `0.130`، `tools\build_log.ps1` خطای قرمز کاذب PowerShell 5.1 (`NativeCommandError`) برای پیام‌های عادی `INFO:` در PyInstaller را حذف می‌کند، رنگ‌بندی معنایی زنده (فیروزه‌ای/سبز/زرد/قرمز) نشان می‌دهد و لاگ تمیز و بدون کد ANSI در `tools\build_all.log` ذخیره می‌کند.
+- از نسخه `0.131`، `tools\build_log.ps1` خطای قرمز کاذب PowerShell 5.1 (`NativeCommandError`) برای پیام‌های عادی `INFO:` در PyInstaller را حذف می‌کند، رنگ‌بندی معنایی زنده (فیروزه‌ای/سبز/زرد/قرمز) نشان می‌دهد و لاگ تمیز و بدون کد ANSI در `tools\build_all.log` ذخیره می‌کند.
 - **نکتهٔ فضای دیسک:** هنگام بسته‌بندی `vendor/mysql/`، پیش از بیلد جدید پوشه‌های قدیمی `release\HY-Warehouse-*` و `%TEMP%\warehouse-build-*` را پاک کنید تا خطای `WinError 112` رخ ندهد.
 - این مسیر فقط **Inno Setup 6** را می‌خواهد که فقط یک‌بار باید روی همان رایانهٔ ساخت نصب شود (رایگان؛ از سایت رسمی یا با کپی از یک رایانهٔ دیگر). بعد از آن همه‌چیز آفلاین است.
 - اینستالر بدون نیاز به ادمین نصب می‌شود و میان‌بر دسکتاپ و منوی شروع می‌سازد. مقصد نصب به Python نیاز ندارد؛ در نبود `vendor/mysql/` همچنان MySQL جداگانه لازم است.
@@ -160,3 +160,15 @@ H&Y-Warehouse/
 ├── vendor/               # بسته‌های آفلاین (vendor/mysql/ برای MySQL قابل‌حمل — در گیت نیست)
 ├── index.html            # فایل اصلی HTML
 └── server_config.example.json  # الگوی غیرمحرمانه تنظیمات (server_config*.json و local_mysql.json در گیت نیستند)
+```
+
+### تنظیمات پایگاه‌داده (سیستم خانگی ↔ سرور آنلاین)
+
+برنامه با همان کد و بدون نیاز به سرویس جانبی (مثل Redis یا Elasticsearch) هم روی سیستم خانگی سبک کار می‌کند و هم برای سرور آنلاین چندکاربره آماده است:
+
+| متغیر محیطی | پیش‌فرض (سیستم خانگی) | پیشنهاد سرور آنلاین | توضیح |
+|---|---|---|---|
+| `WAREHOUSE_DB_POOL_SIZE` | `5` (حداقل `1`، حداکثر `32`) | `16` تا `24` | اندازهٔ استخر اتصال `MySQLConnectionPool` |
+| `WAREHOUSE_DB_CONNECT_TIMEOUT` | `5` ثانیه (`1` تا `60`) | `5` تا `10` ثانیه | مهلت اتصال TCP به MySQL |
+
+در هر شروع، مهاجرت‌های نسخه‌دار (`server/core/db_migrations.py`) به‌صورت idempotent اجرا و در جدول `migrations` ثبت می‌شوند (`001_core_indexes`، `002_part_code_counters`، `003_parts_dedup_hash`).

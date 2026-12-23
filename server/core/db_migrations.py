@@ -1,0 +1,293 @@
+# -*- coding: utf-8 -*-
+# نسخه: 0.131
+"""
+مهاجرت‌های نسخه‌دار پایگاه‌داده و ابزارهای هم‌زمانی امن (سازگار با MySQL 8 و تست‌های SQLite).
+- ثبت تاریخچهٔ مهاجرت‌ها در جدول `migrations` (idempotent)
+- ساخت ایندکس‌های هسته‌ای برای جستجو، BOM و گزارش‌های تاریخی
+- شمارندهٔ اتمی کد قطعه (`code_counters`) برای جلوگیری از Race Condition ثبت هم‌زمان
+- هش یکپارچهٔ تشخیص تکراری (`dedup_hash`) برای حذف قفل اسکن کل جدول در InnoDB
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import re
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+DEDUP_COLUMNS: tuple[str, ...] = (
+    "val",
+    "watt",
+    "tolerance",
+    "package",
+    "type",
+    "tech",
+    "storage_location",
+)
+
+
+def _check_ident(name: str) -> str:
+    if not _IDENT_RE.fullmatch(name or ""):
+        raise ValueError(f"شناسه SQL نامعتبر است: {name!r}")
+    return name
+
+
+def compute_part_dedup_hash(
+    val: Any = "",
+    watt: Any = "",
+    tolerance: Any = "",
+    package: Any = "",
+    part_type: Any = "",
+    tech: Any = "",
+    storage_location: Any = "",
+) -> str:
+    """محاسبهٔ SHA-256 قطعی روی ۷ فیلد کلیدی ادغام قطعه."""
+    canonical = [
+        "" if field is None else str(field)
+        for field in (val, watt, tolerance, package, part_type, tech, storage_location)
+    ]
+    raw = json.dumps(canonical, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _column_exists(cursor, table: str, column: str, is_mysql: bool) -> bool:
+    table = _check_ident(table)
+    column = _check_ident(column)
+    if is_mysql:
+        cursor.execute(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s",
+            (table, column),
+        )
+        row = cursor.fetchone()
+        return bool(row and (row[0] if not isinstance(row, dict) else next(iter(row.values()))))
+    cursor.execute(f"PRAGMA table_info(`{table}`)")
+    return any(r[1] == column for r in cursor.fetchall())
+
+
+def _index_exists(cursor, table: str, index_name: str, is_mysql: bool) -> bool:
+    table = _check_ident(table)
+    index_name = _check_ident(index_name)
+    if is_mysql:
+        cursor.execute(
+            "SELECT COUNT(*) FROM information_schema.STATISTICS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND INDEX_NAME = %s",
+            (table, index_name),
+        )
+        row = cursor.fetchone()
+        return bool(row and (row[0] if not isinstance(row, dict) else next(iter(row.values()))))
+    cursor.execute(f"PRAGMA index_list(`{table}`)")
+    return any(r[1] == index_name for r in cursor.fetchall())
+
+
+def ensure_column_safe(conn, table: str, column: str, column_ddl: str, is_mysql: bool = True) -> None:
+    """افزودن ایمن ستون با بررسی قبلی وجود آن و اعتبارسنجی شناسه."""
+    table = _check_ident(table)
+    column = _check_ident(column)
+    cursor = conn.cursor()
+    try:
+        if not _column_exists(cursor, table, column, is_mysql):
+            logger.info("Adding missing column %s.%s", table, column)
+            cursor.execute(f"ALTER TABLE `{table}` ADD COLUMN `{column}` {column_ddl}")
+            conn.commit()
+    finally:
+        cursor.close()
+
+
+def ensure_index_safe(
+    conn,
+    table: str,
+    index_name: str,
+    mysql_cols_ddl: str,
+    sqlite_cols_ddl: str | None = None,
+    is_mysql: bool = True,
+) -> None:
+    """ساخت ایمن ایندکس بدون خطا در اجراهای تکراری."""
+    table = _check_ident(table)
+    index_name = _check_ident(index_name)
+    cols_ddl = mysql_cols_ddl if is_mysql else (sqlite_cols_ddl or mysql_cols_ddl)
+    cursor = conn.cursor()
+    try:
+        if not _index_exists(cursor, table, index_name, is_mysql):
+            cursor.execute(f"CREATE INDEX `{index_name}` ON `{table}` ({cols_ddl})")
+            conn.commit()
+    finally:
+        cursor.close()
+
+
+def _migration_001_core_indexes(conn, is_mysql: bool) -> None:
+    ensure_index_safe(conn, "purchase_log", "idx_purchase_log_part_op_id", "part_id, log_id", is_mysql=is_mysql)
+    ensure_index_safe(conn, "purchase_log", "idx_purchase_log_timestamp", "timestamp", is_mysql=is_mysql)
+    ensure_index_safe(
+        conn,
+        "entry_receipts",
+        "idx_entry_receipts_created_req",
+        "created_at, request_id",
+        is_mysql=is_mysql,
+    )
+    ensure_index_safe(
+        conn,
+        "parts",
+        "idx_parts_type_code",
+        "type(64), part_code",
+        sqlite_cols_ddl="type, part_code",
+        is_mysql=is_mysql,
+    )
+    ensure_index_safe(conn, "project_bom", "idx_project_bom_project_sort", "project_id, sort_order", is_mysql=is_mysql)
+    ensure_index_safe(conn, "project_bom", "idx_project_bom_part_id", "part_id", is_mysql=is_mysql)
+    ensure_index_safe(conn, "project_costs", "idx_project_costs_project_id", "project_id", is_mysql=is_mysql)
+
+
+def _migration_002_part_code_counters(conn, is_mysql: bool) -> None:
+    cursor = conn.cursor()
+    try:
+        ddl = (
+            "CREATE TABLE IF NOT EXISTS code_counters ("
+            "prefix VARCHAR(32) PRIMARY KEY, "
+            "last_num INT NOT NULL DEFAULT 0"
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            if is_mysql
+            else "CREATE TABLE IF NOT EXISTS code_counters ("
+            "prefix TEXT PRIMARY KEY, "
+            "last_num INTEGER NOT NULL DEFAULT 0"
+            ")"
+        )
+        cursor.execute(ddl)
+        conn.commit()
+    finally:
+        cursor.close()
+
+
+def backfill_parts_dedup_hash(conn, batch_size: int = 500) -> int:
+    """پر کردن مقدار `dedup_hash` برای ردیف‌های قدیمی در دسته‌های کوچک تا جدول قفل نشود."""
+    updated_total = 0
+    read_cur = conn.cursor(dictionary=True)
+    write_cur = conn.cursor()
+    try:
+        while True:
+            read_cur.execute(
+                "SELECT id, val, watt, tolerance, package, type, tech, storage_location "
+                "FROM parts WHERE dedup_hash IS NULL OR dedup_hash = '' LIMIT %s",
+                (batch_size,),
+            )
+            rows = read_cur.fetchall()
+            if not rows:
+                break
+            updates = [
+                (
+                    compute_part_dedup_hash(
+                        r.get("val"),
+                        r.get("watt"),
+                        r.get("tolerance"),
+                        r.get("package"),
+                        r.get("type"),
+                        r.get("tech"),
+                        r.get("storage_location"),
+                    ),
+                    r["id"],
+                )
+                for r in rows
+            ]
+            write_cur.executemany("UPDATE parts SET dedup_hash = %s WHERE id = %s", updates)
+            conn.commit()
+            updated_total += len(updates)
+    finally:
+        read_cur.close()
+        write_cur.close()
+    return updated_total
+
+
+def _migration_003_parts_dedup_hash(conn, is_mysql: bool) -> None:
+    col_ddl = "CHAR(64)" if is_mysql else "TEXT"
+    ensure_column_safe(conn, "parts", "dedup_hash", col_ddl, is_mysql=is_mysql)
+    ensure_index_safe(conn, "parts", "idx_parts_dedup_hash", "dedup_hash", is_mysql=is_mysql)
+    backfill_parts_dedup_hash(conn)
+
+
+MIGRATIONS = (
+    ("001_core_indexes", _migration_001_core_indexes),
+    ("002_part_code_counters", _migration_002_part_code_counters),
+    ("003_parts_dedup_hash", _migration_003_parts_dedup_hash),
+)
+
+
+def run_migrations(conn, is_mysql: bool = True) -> list[str]:
+    """اجرای idempotent مهاجرت‌های ثبت‌نشده و ذخیره در جدول `migrations`."""
+    cursor = conn.cursor()
+    try:
+        table_ddl = (
+            "CREATE TABLE IF NOT EXISTS migrations ("
+            "id INT AUTO_INCREMENT PRIMARY KEY, "
+            "version VARCHAR(100) UNIQUE, "
+            "applied_at DATETIME DEFAULT CURRENT_TIMESTAMP"
+            ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            if is_mysql
+            else "CREATE TABLE IF NOT EXISTS migrations ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "version TEXT UNIQUE, "
+            "applied_at TEXT DEFAULT CURRENT_TIMESTAMP"
+            ")"
+        )
+        cursor.execute(table_ddl)
+        conn.commit()
+        cursor.execute("SELECT version FROM migrations")
+        applied = {r[0] for r in cursor.fetchall()}
+    finally:
+        cursor.close()
+
+    newly_applied: list[str] = []
+    for version, fn in MIGRATIONS:
+        if version in applied:
+            continue
+        fn(conn, is_mysql=is_mysql)
+        rec_cur = conn.cursor()
+        try:
+            rec_cur.execute("INSERT INTO migrations (version) VALUES (%s)", (version,))
+            conn.commit()
+        finally:
+            rec_cur.close()
+        newly_applied.append(version)
+        logger.info("Applied DB migration: %s", version)
+    return newly_applied
+
+
+def next_part_code(cursor, prefix: str, part_type: str | None = None) -> str:
+    """تولید اتمی و ضد-مسابقهٔ کد قطعه داخل تراکنش جاری با قفل ردیف روی `code_counters`."""
+    clean_prefix = (prefix or "PRT").strip()[:32]
+    cursor.execute("SELECT last_num FROM code_counters WHERE prefix = %s FOR UPDATE", (clean_prefix,))
+    row = cursor.fetchone()
+    counter_num = int(row["last_num"] if isinstance(row, dict) else row[0]) if row is not None else 0
+
+    # همگام‌سازی خودترمیم روی ایندکس (type, part_code) برای کشف کد خراب یا درج دستی بیرون برنامه
+    if part_type:
+        cursor.execute(
+            "SELECT part_code FROM parts WHERE type = %s AND part_code LIKE %s ORDER BY part_code DESC LIMIT 1",
+            (part_type, f"{clean_prefix}%"),
+        )
+    else:
+        cursor.execute(
+            "SELECT part_code FROM parts WHERE part_code LIKE %s ORDER BY part_code DESC LIMIT 1",
+            (f"{clean_prefix}%",),
+        )
+    last_row = cursor.fetchone()
+    existing_num = 0
+    if last_row:
+        last_code = last_row["part_code"] if isinstance(last_row, dict) else last_row[0]
+        if last_code:
+            try:
+                existing_num = int(last_code[len(clean_prefix):])
+            except (ValueError, TypeError):
+                raise ValueError(
+                    "کد قطعه قبلی نامعتبر است؛ پیش از ثبت قطعه جدید آن را بررسی کنید."
+                ) from None
+
+    next_num = max(counter_num, existing_num) + 1
+    if row is not None:
+        cursor.execute("UPDATE code_counters SET last_num = %s WHERE prefix = %s", (next_num, clean_prefix))
+    else:
+        cursor.execute("INSERT INTO code_counters (prefix, last_num) VALUES (%s, %s)", (clean_prefix, next_num))
+    return f"{clean_prefix}{str(next_num).zfill(9)}"

@@ -31,10 +31,13 @@ def translate(sql: str) -> str:
     # --- ترجمهٔ DDL مخصوص MySQL برای اجرا روی SQLite (فقط در تست) ---
     query = query.replace("INT AUTO_INCREMENT PRIMARY KEY", "INTEGER PRIMARY KEY AUTOINCREMENT")
     query = re.sub(r"ENGINE=\w+\s*(DEFAULT\s+)?CHARSET=\w+", "", query)
-    query = re.sub(r"VARCHAR\(\d+\)|LONGTEXT|TEXT", "TEXT", query)
+    query = re.sub(r"VARCHAR\(\d+\)|CHAR\(\d+\)|LONGTEXT|TEXT", "TEXT", query)
     query = re.sub(r"DATETIME\s+DEFAULT\s+CURRENT_TIMESTAMP(\s+ON\s+UPDATE\s+CURRENT_TIMESTAMP)?",
                    "TEXT DEFAULT CURRENT_TIMESTAMP", query)
     query = query.replace("DOUBLE", "REAL")
+    # SQLite از ایندکس پیشوندی MySQL مثل type(64) پشتیبانی نمی‌کند
+    if re.match(r"^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\b", query, flags=re.IGNORECASE):
+        query = re.sub(r"\b([A-Za-z_][A-Za-z0-9_]*)\(\d+\)", r"\1", query)
     # SQLite نسخهٔ پایتون ۳.۱۱ تابع CONCAT ندارد؛ با || جایگزین می‌شود
     query = re.sub(r"CONCAT\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)", r"(\1 || \2)", query)
     return query
@@ -49,15 +52,29 @@ class FakeCursor:
         self._precomputed = None
 
     def execute(self, sql, params=None):
-        # پرس‌وجوهای information_schema (بررسی وجود ستون) با PRAGMA شبیه‌سازی می‌شوند
+        # پرس‌وجوهای information_schema (بررسی وجود ستون یا ایندکس — هم پارامتری و هم قدیمی) با PRAGMA شبیه‌سازی می‌شوند
         if "information_schema.COLUMNS" in sql:
-            table = re.search(r"TABLE_NAME\s*=\s*'([^']+)'", sql)
-            column = re.search(r"COLUMN_NAME\s*=\s*'([^']+)'", sql)
+            table_match = re.search(r"TABLE_NAME\s*=\s*'([^']+)'", sql)
+            col_match = re.search(r"COLUMN_NAME\s*=\s*'([^']+)'", sql)
+            table_name = table_match.group(1) if table_match else (params[0] if params and len(params) >= 2 else None)
+            col_name = col_match.group(1) if col_match else (params[1] if params and len(params) >= 2 else None)
             found = 0
-            if table and column:
+            if table_name and col_name:
                 try:
-                    info = self._connection.raw.execute(f"PRAGMA table_info({table.group(1)})").fetchall()
-                    found = 1 if any(row[1] == column.group(1) for row in info) else 0
+                    info = self._connection.raw.execute(f"PRAGMA table_info(`{table_name}`)").fetchall()
+                    found = 1 if any(row[1] == col_name for row in info) else 0
+                except sqlite3.Error:
+                    found = 0
+            self._precomputed = [((found,),)]
+            return self
+        if "information_schema.STATISTICS" in sql:
+            table_name = params[0] if params and len(params) >= 2 else None
+            index_name = params[1] if params and len(params) >= 2 else None
+            found = 0
+            if table_name and index_name:
+                try:
+                    info = self._connection.raw.execute(f"PRAGMA index_list(`{table_name}`)").fetchall()
+                    found = 1 if any(row[1] == index_name for row in info) else 0
                 except sqlite3.Error:
                     found = 0
             self._precomputed = [((found,),)]
@@ -146,7 +163,17 @@ CREATE TABLE parts (
     last_modified_by TEXT, storage_location TEXT, tech TEXT,
     usd_rate REAL DEFAULT 0, purchase_links TEXT, invoice_number TEXT,
     entry_date TEXT, part_code TEXT, part_description TEXT,
-    list5 TEXT, list6 TEXT, list7 TEXT, list8 TEXT, list9 TEXT, list10 TEXT
+    list5 TEXT, list6 TEXT, list7 TEXT, list8 TEXT, list9 TEXT, list10 TEXT,
+    dedup_hash TEXT
+);
+CREATE TABLE code_counters (
+    prefix TEXT PRIMARY KEY,
+    last_num INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE migrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    version TEXT UNIQUE,
+    applied_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE purchase_log (
     log_id INTEGER PRIMARY KEY AUTOINCREMENT,

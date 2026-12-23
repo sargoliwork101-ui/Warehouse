@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.130 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.131 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -9,47 +9,79 @@
 # ==============================================================================
 
 import mysql.connector
-import json 
+from mysql.connector import pooling
+import hashlib
+import json
+import logging
 import os
 import re
+import threading
 from server.core.config import DB_CONFIG, DEFAULT_COMPONENT_CONFIG, BASE_DIR
 import server.core.db_secrets as db_secrets
 from server.core.auth_utils import hash_password
+from server.core.db_migrations import ensure_column_safe, run_migrations
+
+logger = logging.getLogger(__name__)
 
 # مسیر فایل تنظیمات سرور برای زمانی که دیتابیس توسط ادمین در پنل تغییر یافته است
 SERVER_CONFIG_FILE = os.path.join(BASE_DIR, 'server_config.json')
 
-# ------------------------------------------------------------------------------
-# [تگ: ایجاد اتصال به دیتابیس]
-# این تابع یک اتصال فعال به سرور MySQL برقرار می‌کند.
-# اگر دیتابیس تنظیم‌شده وجود نداشته باشد (نصب تازه)، اول بدون دیتابیس وصل
-# می‌شود، دیتابیس خالی را می‌سازد و بعد دوباره با آن وصل می‌شود.
-# ------------------------------------------------------------------------------
+# استخر اتصال تنبل و نخ‌امن: پیش‌فرض سبک برای سیستم خانگی (۵)، قابل افزایش با env روی سرور آنلاین (تا ۳۲)
+_ORIGINAL_CONNECT = mysql.connector.connect
+_pool_lock = threading.RLock()
+_pool_instance = None
+_pool_key = None
+
+
+def _read_bounded_env_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or str(raw).strip() == '':
+        return default
+    try:
+        value = int(str(raw).strip())
+    except ValueError:
+        return default
+    return max(minimum, min(maximum, value))
+
+
+def _read_pool_size() -> int:
+    return _read_bounded_env_int('WAREHOUSE_DB_POOL_SIZE', 5, 1, 32)
+
+
+def _read_connect_timeout() -> int:
+    return _read_bounded_env_int('WAREHOUSE_DB_CONNECT_TIMEOUT', 5, 1, 60)
+
+
+def reset_db_pool() -> None:
+    """بازنشانی استخر اتصال هنگام تغییر تنظیمات سرور یا پس از خطای ساختاری اتصال."""
+    global _pool_instance, _pool_key
+    with _pool_lock:
+        _pool_instance = None
+        _pool_key = None
+
+
 def _valid_db_identifier(name):
     """نام دیتابیس/مجموعه نویسه فقط باید شناسه استاندارد MySQL باشد (قانون ۵)."""
     return bool(re.fullmatch(r'[A-Za-z0-9_$]{1,64}', name or ''))
 
 
-def get_db_connection():
-    """ایجاد اتصال به دیتابیس MySQL با فیلتر کردن پارامترهای اضافی"""
-    
-    # تنظیمات حساس از محیط سرور یا محافظ حساب ویندوز دریافت می‌شوند.
-    config_data = db_secrets.load_connection_settings(SERVER_CONFIG_FILE, DB_CONFIG)
+def _build_pool_key(params: dict) -> tuple:
+    pw_digest = hashlib.sha256(str(params.get('password', '')).encode('utf-8')).hexdigest()
+    return (
+        params.get('host'),
+        params.get('port'),
+        params.get('user'),
+        params.get('database'),
+        params.get('charset'),
+        params.get('collation'),
+        params.get('pool_size'),
+        params.get('connect_timeout'),
+        pw_digest,
+    )
 
-    # 3. حذف پارامترهایی که مربوط به اتصال نیستند (مثل مسیر فایل mysqldump)
-    # تا تابع mysql.connector.connect خطا ندهد
-    valid_keys = {'host', 'user', 'password', 'database', 'port', 'charset', 'collation'}
-    connection_params = {k: v for k, v in config_data.items() if k in valid_keys}
 
-    # 4. برقراری اتصال
-    try:
-        return mysql.connector.connect(**connection_params)
-    except mysql.connector.Error as exc:
-        # 1049 = Unknown database؛ فقط در این حالت دیتابیس خالی ساخته می‌شود.
-        if getattr(exc, 'errno', None) != 1049 or not _valid_db_identifier(connection_params.get('database')):
-            raise
-
-    # نصب تازه: اتصال ادمین بدون دیتابیس، ساخت دیتابیس خالی، سپس اتصال اصلی.
+def _create_database_if_missing(connection_params: dict) -> None:
+    """نصب تازه: اتصال بدون دیتابیس، ساخت دیتابیس خالی utf8mb4، و سپس بستن اتصال."""
     charset = connection_params.get('charset') or 'utf8mb4'
     collation = connection_params.get('collation') or 'utf8mb4_unicode_ci'
     if not _valid_db_identifier(charset) or not _valid_db_identifier(collation):
@@ -65,7 +97,58 @@ def get_db_connection():
         print(f"Database '{connection_params['database']}' created (fresh install).")
     finally:
         admin_conn.close()
-    return mysql.connector.connect(**connection_params)
+
+
+def _borrow_from_pool(connection_params: dict):
+    global _pool_instance, _pool_key
+    # اگر mysql.connector.connect توسط تست/لایهٔ تزریق جایگزین شده باشد، مستقیم از همان استفاده کن
+    if mysql.connector.connect is not _ORIGINAL_CONNECT:
+        return mysql.connector.connect(**connection_params)
+    pool_size = _read_pool_size()
+    pool_params = dict(connection_params)
+    pool_params['pool_size'] = pool_size
+    key = _build_pool_key(pool_params)
+
+    with _pool_lock:
+        if _pool_instance is None or _pool_key != key:
+            _pool_instance = pooling.MySQLConnectionPool(
+                pool_name=f"hy_pool_{key[-1][:8]}",
+                pool_size=pool_size,
+                pool_reset_session=True,
+                autocommit=False,
+                **connection_params,
+            )
+            _pool_key = key
+        pool = _pool_instance
+
+    try:
+        conn = pool.get_connection()
+    except pooling.PoolError:
+        logger.warning("Connection pool exhausted (size=%s); opening temporary direct connection", pool_size)
+        return mysql.connector.connect(autocommit=False, **connection_params)
+
+    if not conn.is_connected():
+        conn.reconnect(attempts=1, delay=0)
+    return conn
+
+
+def get_db_connection():
+    """ایجاد یا امانت‌گرفتن اتصال فعال MySQL از استخر تنبل با timeout استاندارد."""
+    config_data = db_secrets.load_connection_settings(SERVER_CONFIG_FILE, DB_CONFIG)
+    valid_keys = {'host', 'user', 'password', 'database', 'port', 'charset', 'collation'}
+    connection_params = {k: v for k, v in config_data.items() if k in valid_keys}
+    connection_params['connect_timeout'] = _read_connect_timeout()
+
+    try:
+        return _borrow_from_pool(connection_params)
+    except mysql.connector.Error as exc:
+        if getattr(exc, 'errno', None) != 1049 or not _valid_db_identifier(connection_params.get('database')):
+            raise
+
+    reset_db_pool()
+    _create_database_if_missing(connection_params)
+    return _borrow_from_pool(connection_params)
+
 
 # ------------------------------------------------------------------------------
 # [تگ: مدیریت ستون‌های جدید]
@@ -73,18 +156,12 @@ def get_db_connection():
 # اگر ستونی وجود نداشته باشد، آن را اضافه می‌کند.
 # ------------------------------------------------------------------------------
 def add_column_safe(conn, table_name, column_name, column_type):
-    """اضافه کردن ستون به جدول در صورت عدم وجود (Migration Helper)"""
-    cursor = conn.cursor()
+    """اضافه کردن ایمن ستون به جدول با پرس‌وجوی پارامتری (Migration Helper)."""
     try:
-        cursor.execute(f"SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{table_name}' AND COLUMN_NAME = '{column_name}'")
-        if cursor.fetchone()[0] == 0:
-            print(f"Adding missing column '{column_name}' to table '{table_name}'...")
-            cursor.execute(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}")
-            conn.commit()
+        ensure_column_safe(conn, table_name, column_name, column_type, is_mysql=True)
     except Exception as e:
+        logger.warning("Migration Warning (%s.%s): %s", table_name, column_name, e)
         print(f"Migration Warning ({table_name}.{column_name}): {e}")
-    finally:
-        cursor.close()
 
 def primary_admin_id(cursor):
     """فقط شناسه ثبت‌شده را بخوان؛ نبودن آن هرگز بر اساس نام حدس زده نشود."""
@@ -279,8 +356,11 @@ def init_db():
 
         conn.commit()
         cursor.close()
+        # اجرای مهاجرت‌های نسخه‌دار (ایندکس‌های هسته‌ای، شمارنده کد قطعه و dedup_hash)
+        run_migrations(conn, is_mysql=True)
         print("Database initialized successfully.")
     except Exception as e:
+        logger.exception("INIT DB ERROR")
         print(f"[INIT DB ERROR] {e}")
     finally:
         if conn:

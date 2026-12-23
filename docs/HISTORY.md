@@ -920,6 +920,33 @@
   2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
   3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
 
+### ۰.۱۳۱ — زیرساخت مدرن SQL (آماده برای سرور آنلاین + سبک برای سیستم خانگی) (۲۰۲۶-۱۲-۲۳)
+
+**درخواست کاربر:** زیرساخت SQL برنامه به‌روز، بهینه و مطابق متدهای روز شود تا هم روی یک سیستم خانگی کوچک سبک کار کند و هم برای اجرای آنلاین و چندکاربره روی سرور آماده باشد.
+
+**تست قرمز ← سبز (قانون ۲):**
+- `Tester/test_sql_infrastructure.py` (جدید — ۸ تست): تنظیم و محدودسازی `WAREHOUSE_DB_POOL_SIZE` (پیش‌فرض خانگی `5` تا سقف سروری `32`) و `WAREHOUSE_DB_CONNECT_TIMEOUT` (پیش‌فرض `5` ثانیه)، اجرای idempotent مهاجرت‌ها و ثبت در جدول `migrations`، ساخت ایندکس‌های هسته‌ای، backfill خودکار `dedup_hash`، شمارندهٔ اتمی `code_counters` و بازمحاسبهٔ `dedup_hash` در `rename`، صفحه‌بندی Keyset (`after_id` + `include_counts=0`) روی `/api/parts` و `/api/log`، رد عدد اعشاری/بولی در `update_log_entry`، محافظت از `project_bom` در `delete_part` (`409` با نام پروژه‌ها)، حضور `db_migrations.py` در `offline_setup.py` و عدم افشای خطای خام SQL در `500`.
+- `Tester/ui_entry_pagination.js`: قفل ارسال واقعی `after_id=...&include_counts=0` هنگام اسکرول به دستهٔ بعدی.
+- اجرای قرمز پیش از پیاده‌سازی: `FAILED (failures=4, errors=4)`.
+- همچنین در اجرای کامل اول `test_invalid_existing_code_stops_new_part_without_logging` نشان داد اگر کد قطعه بیرون از برنامه خراب شود (`PRTZZZZ`)، شمارنده بدون بررسی حداکثر کد موجود خطا را از دست می‌دهد؛ `next_part_code` برای همگام‌سازی خودترمیم روی ایندکس `(type, part_code)` تکمیل شد (`75/75 OK`).
+
+**تغییرات کد:**
+- `server/core/database.py` (۳۶۲ خط): افزودن `MySQLConnectionPool` نخ‌امن و تنبل با تنظیمات محیطی (`WAREHOUSE_DB_POOL_SIZE` پیش‌فرض `5`، `WAREHOUSE_DB_CONNECT_TIMEOUT` پیش‌فرض `5`)، `pool_reset_session=True`، بازیابی اتصال قطع‌شده (`reconnect`)، `reset_db_pool()`، پارامترسازی امن `information_schema.COLUMNS` در `add_column_safe` و فراخوانی `run_migrations(conn, is_mysql=True)` در `init_db()` با ثبت کامل لاگ خطا.
+- `server/core/db_migrations.py` (جدید، ۲۹۳ خط) + `offline_setup.py`: فعال‌سازی واقعی جدول `migrations` با ۳ مهاجرت idempotent (`001_core_indexes`، `002_part_code_counters`، `003_parts_dedup_hash`)، شمارندهٔ اتمی خودترمیم `next_part_code` با قفل ردیف روی `code_counters` و هش یکپارچهٔ `compute_part_dedup_hash`.
+- `server/core/parts_query.py`: افزودن `parse_after_id` و `parse_include_counts` برای صفحه‌بندی Keyset/Cursor.
+- `server/routes/routes_parts.py`:
+  - `GET /api/parts` و `GET /api/log`: پشتیبانی از **Keyset Pagination** (`after_id` با `id < %s` و `limit + 1` برای تشخیص `has_more` بدون `COUNT(*)` اضافی — در اسکرول‌های بعدی **۱ کوئری SQL** به‌جای ۳ کوئری؛ با حفظ کامل سازگاری `offset` و پاسخ آرایه‌ای قدیمی).
+  - `save_part`: حذف `*payload.values()` شکننده و جایگزینی با نگاشت صریح `_PART_WRITE_COLUMNS`، تولید کد اتمی با `next_part_code` و جستجوی نقطه‌ای ایندکس‌شده با `dedup_hash ... FOR UPDATE` (همراه تطبیق دقیق ۷ فیلد برای ایمنی از collision).
+  - `delete_part`: تراکنش صریح + قفل `FOR UPDATE` + رد حذف قطعهٔ درگیر در `project_bom` با `409` و نام پروژه‌ها.
+  - `update_log_entry`: اعتبارسنجی سخت‌گیرانهٔ `int` (`_strict_int`؛ رد اعشار/بولی/سرریز) برای جلوگیری از انحراف موجودی.
+  - عدم افشای متن خام `str(e)` SQL در پاسخ‌های `500` (ثبت کامل با `app.logger.exception`).
+- `server/routes/routes_projects.py` و `server/routes/routes_admin.py`: افزودن تراکنش صریح (`start_transaction`/`rollback`)، عدم افشای `str(e)` در `500` و بازمحاسبهٔ `dedup_hash` قطعات تغییرنام‌یافته در `rename_item_api`.
+- `static/js/entry/logic.js` (۴۵۸ خط): استفاده از `after_id` + `include_counts=0` در `loadMoreParts()` با حفظ `offset=0` در بارگذاری اول و نمایش دقیق تعداد کل.
+- `Tester/fake_mysql.py`: افزودن جدول‌های `migrations` و `code_counters` و ستون `dedup_hash`.
+- `README.md`: افزودن جدول تنظیمات `WAREHOUSE_DB_POOL_SIZE` و `WAREHOUSE_DB_CONNECT_TIMEOUT` برای سیستم خانگی در برابر سرور آنلاین.
+- بازسازی `static/compiled/` (`تازه: 38 فایل`) و افزایش نسخه `0.130 → 0.131` در ۶۷ فایل نسخه‌دار.
+- **نکتهٔ عملیاتی و بازگشت (قانون ۱۲):** برای استقرار آنلاین، اجرای برنامه پشت سرور WSGI چندرشته‌ای (مانند Waitress روی ویندوز یا Gunicorn روی لینوکس) با `WAREHOUSE_DB_POOL_SIZE=16..24` پیشنهاد می‌شود؛ روی سیستم خانگی پیش‌فرض `5` هیچ سرویس اضافه‌ای نیاز ندارد. برگشت با `git revert` و `node tools/build_jsx.js` ممکن است.
+
 ### ۰.۱۳۰ — فیلتر و صفحه‌بندی مرحله‌ای ۱۰۰تایی سمت سرور (SQL `LIMIT`/`OFFSET`) برای فهرست ورود قطعه (۲۰۲۶-۱۲-۲۳)
 
 **درخواست کاربر:** به جای دریافت کامل فهرست و برش در سمت رابط (`slice`)، دستور فیلتر و جستجو مستقیماً به SQL ارسال شود تا SQL نتایج مطابق را برگرداند و اگر تعداد بیش از ۱۰۰ مورد بود، مرحله‌به‌مرحله (۱۰۰تایی) دریافت شود.

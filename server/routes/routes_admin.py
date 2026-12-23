@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.130
+# نسخه: 0.131
 # فایل: routes_admin.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -18,6 +18,7 @@ from flask import g, jsonify, request
 import server.core.config as config
 import server.core.database as database
 import server.core.cors_policy as cors_policy
+from server.core.db_migrations import compute_part_dedup_hash
 import server.core.db_secrets as db_secrets
 from server.core.auth_utils import hash_password, verify_password, parse_permissions_recursive
 from server.core.auth_session import rename_user_sessions
@@ -327,36 +328,78 @@ def register_admin_routes(app, server_state):
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
-                cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+                conn.start_transaction()
+                cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config' FOR UPDATE")
                 row = cursor.fetchone()
-                if not row: return jsonify({"error": "خطا در بارگذاری تنظیمات"}), 500
+                if not row:
+                    conn.rollback()
+                    return jsonify({"error": "خطا در بارگذاری تنظیمات"}), 500
                 config = json.loads(row['value'])
 
+                affected_where = None
+                affected_params = ()
                 if mode == 'category':
-                    if old_val not in config: return jsonify({"error": "دسته یافت نشد"}), 404
-                    if new_val in config: return jsonify({"error": "دسته جدید از قبل وجود دارد"}), 400
-                    config[new_val] = config.pop(old_val); config[new_val]['label'] = new_val 
+                    if old_val not in config:
+                        conn.rollback()
+                        return jsonify({"error": "دسته یافت نشد"}), 404
+                    if new_val in config:
+                        conn.rollback()
+                        return jsonify({"error": "دسته جدید از قبل وجود دارد"}), 400
+                    config[new_val] = config.pop(old_val); config[new_val]['label'] = new_val
                     cursor.execute("UPDATE parts SET type = %s WHERE type = %s", (new_val, old_val))
+                    affected_where = "type = %s"
+                    affected_params = (new_val,)
                 elif mode == 'item':
-                    if category not in config: return jsonify({"error": "دسته یافت نشد"}), 404
+                    if category not in config:
+                        conn.rollback()
+                        return jsonify({"error": "دسته یافت نشد"}), 404
                     target_list = config[category].get(list_name)
-                    if target_list is None or old_val not in target_list: return jsonify({"error": "آیتم یافت نشد"}), 404
+                    if target_list is None or old_val not in target_list:
+                        conn.rollback()
+                        return jsonify({"error": "آیتم یافت نشد"}), 404
                     idx = target_list.index(old_val); target_list[idx] = new_val
                     col_map = {'packages': 'package', 'techs': 'tech', 'locations': 'storage_location', 'paramOptions': 'watt'}
                     if list_name in col_map:
                         db_col = col_map[list_name]
-                        if category == 'General' and list_name == 'locations': 
+                        if category == 'General' and list_name == 'locations':
                             cursor.execute(f"UPDATE parts SET `{db_col}` = %s WHERE `{db_col}` = %s", (new_val, old_val))
-                        else: 
+                            affected_where = f"`{db_col}` = %s"
+                            affected_params = (new_val,)
+                        else:
                             cursor.execute(f"UPDATE parts SET `{db_col}` = %s WHERE `{db_col}` = %s AND type = %s", (new_val, old_val, category))
+                            affected_where = f"`{db_col}` = %s AND type = %s"
+                            affected_params = (new_val, category)
+
+                if affected_where:
+                    cursor.execute(
+                        f"SELECT id, val, watt, tolerance, package, type, tech, storage_location FROM parts WHERE {affected_where}",
+                        affected_params,
+                    )
+                    rehash = [
+                        (
+                            compute_part_dedup_hash(
+                                r.get('val'), r.get('watt'), r.get('tolerance'),
+                                r.get('package'), r.get('type'), r.get('tech'), r.get('storage_location'),
+                            ),
+                            r['id'],
+                        )
+                        for r in cursor.fetchall()
+                    ]
+                    if rehash:
+                        cursor.executemany("UPDATE parts SET dedup_hash = %s WHERE id = %s", rehash)
 
                 cursor.execute("UPDATE app_config SET `value` = %s WHERE `key` = 'component_config'", (json.dumps(config),))
                 conn.commit()
                 return jsonify({"success": True})
+            except Exception:
+                conn.rollback()
+                raise
             finally:
                 cursor.close()
                 conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            app.logger.exception('خطا در تغییر نام تنظیمات')
+            return jsonify({"error": "خطای داخلی سرور هنگام تغییر نام رخ داد."}), 500
 
     # ------------------------------------------------------------------------------
     # [بخش: مدیریت موجودی و تراکنش‌ها (Parts & Transactions)]

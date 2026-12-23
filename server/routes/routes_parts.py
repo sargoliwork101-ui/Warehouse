@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.130
+# نسخه: 0.131
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -18,14 +18,37 @@ from flask import jsonify, request, Response
 
 import server.core.database as database
 import server.core.usd_sources as services
-from server.core.parts_query import build_parts_where, parse_pagination
+from server.core.db_migrations import compute_part_dedup_hash, next_part_code
+from server.core.parts_query import (
+    build_parts_where,
+    parse_after_id,
+    parse_include_counts,
+    parse_pagination,
+)
 from server.routes.routes_common import current_username, get_current_jalali_date
+
+_PART_WRITE_COLUMNS = (
+    "val", "watt", "tolerance", "package", "type", "buy_date", "quantity",
+    "toman_price", "reason", "min_quantity", "vendor_name", "last_modified_by",
+    "storage_location", "tech", "usd_rate", "purchase_links", "invoice_number",
+    "entry_date", "part_code", "list5", "list6", "list7", "list8", "list9",
+    "list10", "part_description", "dedup_hash",
+)
 
 
 def _read_count(row) -> int:
     if not row:
         return 0
     return int(row["cnt"] if isinstance(row, dict) else row[0])
+
+
+def _strict_int(value, label: str, minimum: int = -2147483648, maximum: int = 2147483647) -> int:
+    """اعتبارسنجی سخت‌گیرانهٔ عدد صحیح برای جلوگیری از انحراف موجودی (رد float و bool)."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{label} باید عدد صحیح باشد.")
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{label} خارج از محدودهٔ مجاز است.")
+    return value
 
 
 def register_parts_routes(app, server_state):
@@ -44,6 +67,8 @@ def register_parts_routes(app, server_state):
                     request.args.get('limit'),
                     request.args.get('offset'),
                 )
+                after_id = parse_after_id(request.args.get('after_id'))
+                include_counts = parse_include_counts(request.args.get('include_counts'), after_id)
                 where_sql, params = build_parts_where(
                     tokens_raw=request.args.get('tokens'),
                     code_raw=request.args.get('code'),
@@ -52,31 +77,47 @@ def register_parts_routes(app, server_state):
             except ValueError as exc:
                 return jsonify({"error": str(exc)}), 400
 
-            cursor.execute('SELECT COUNT(*) AS cnt FROM parts')
-            total_all = _read_count(cursor.fetchone())
+            total_all = None
+            total = None
+            if include_counts:
+                cursor.execute('SELECT COUNT(*) AS cnt FROM parts')
+                total_all = _read_count(cursor.fetchone())
+                if where_sql:
+                    cursor.execute(f'SELECT COUNT(*) AS cnt FROM parts WHERE {where_sql}', tuple(params))
+                    total = _read_count(cursor.fetchone())
+                else:
+                    total = total_all
 
+            # دریافت limit+1 ردیف تا بدون COUNT(*) اضافی مشخص شود صفحهٔ بعدی وجود دارد یا نه
+            page_clauses = []
+            page_params = list(params)
             if where_sql:
-                cursor.execute(f'SELECT COUNT(*) AS cnt FROM parts WHERE {where_sql}', tuple(params))
-                total = _read_count(cursor.fetchone())
-                cursor.execute(
-                    f'SELECT * FROM parts WHERE {where_sql} ORDER BY id DESC LIMIT %s OFFSET %s',
-                    tuple(params) + (limit, offset),
-                )
+                page_clauses.append(f'({where_sql})')
+            if after_id is not None:
+                page_clauses.append('id < %s')
+                page_params.append(after_id)
+                effective_offset = 0
             else:
-                total = total_all
-                cursor.execute(
-                    'SELECT * FROM parts ORDER BY id DESC LIMIT %s OFFSET %s',
-                    (limit, offset),
-                )
+                effective_offset = offset
 
-            items = cursor.fetchall()
+            page_where = f" WHERE {' AND '.join(page_clauses)}" if page_clauses else ''
+            cursor.execute(
+                f'SELECT * FROM parts{page_where} ORDER BY id DESC LIMIT %s OFFSET %s',
+                tuple(page_params) + (limit + 1, effective_offset),
+            )
+            fetched = cursor.fetchall()
+            has_more = len(fetched) > limit
+            items = fetched[:limit]
+            next_cursor = items[-1]["id"] if has_more and items else None
+
             return jsonify({
                 "items": items,
                 "total": total,
                 "total_all": total_all,
                 "limit": limit,
-                "offset": offset,
-                "has_more": (offset + len(items)) < total,
+                "offset": effective_offset,
+                "has_more": has_more,
+                "next_cursor": next_cursor,
             })
         finally:
             cursor.close()
@@ -206,20 +247,15 @@ def register_parts_routes(app, server_state):
                     row_cfg = cursor.fetchone()
                     component_config = json.loads(row_cfg['value']) if row_cfg else {}
                     prefix = component_config.get(d.get("type"), {}).get("prefix", "PRT")
-
-                    cursor.execute("SELECT part_code FROM parts WHERE type = %s AND part_code LIKE %s ORDER BY part_code DESC LIMIT 1", (d.get("type"), f"{prefix}%"))
-                    last_row = cursor.fetchone()
-                    next_num = 1
-                    if last_row and last_row['part_code']:
-                        try:
-                            next_num = int(last_row['part_code'][len(prefix):]) + 1
-                        except (ValueError, TypeError):
-                            raise ValueError('کد قطعه قبلی نامعتبر است؛ پیش از ثبت قطعه جدید آن را بررسی کنید.') from None
-                    part_code = f"{prefix}{str(next_num).zfill(9)}"
+                    part_code = next_part_code(cursor, prefix, d.get("type"))
 
                 links = d.get("purchase_links", []); links_json = json.dumps(links[:5]) if isinstance(links, list) else "[]"
 
-                # دیکشنری داده‌های جدید (Payload)
+                # دیکشنری داده‌های جدید (Payload) به همراه هش ایندکس‌شدهٔ تشخیص تکراری
+                dedup_hash = compute_part_dedup_hash(
+                    d.get("val", ""), d.get("watt", ""), d.get("tol", ""),
+                    d.get("pkg", ""), d.get("type", ""), d.get("tech", ""), d.get("location", ""),
+                )
                 payload = {
                     "val": d.get("val", ""), "watt": d.get("watt", ""), "tolerance": d.get("tol", ""), "package": d.get("pkg", ""), "type": d.get("type", ""), 
                     "buy_date": d.get("date", ""), "quantity": int(d.get("qty") or 0), "toman_price": price, 
@@ -228,7 +264,8 @@ def register_parts_routes(app, server_state):
                     "usd_rate": usd_rate, "purchase_links": links_json, "invoice_number": inv_num, "entry_date": current_timestamp, "part_code": part_code,
                     "list5": d.get("list5", ""), "list6": d.get("list6", ""), "list7": d.get("list7", ""), 
                     "list8": d.get("list8", ""), "list9": d.get("list9", ""), "list10": d.get("list10", ""),
-                    "part_description": description if description is not None else ""
+                    "part_description": description if description is not None else "",
+                    "dedup_hash": dedup_hash,
                 }
 
                 rid = None
@@ -259,17 +296,26 @@ def register_parts_routes(app, server_state):
                             conn.rollback()
                             return jsonify({"success": True, "message": "No changes detected"})
 
-                        # انجام آپدیت در جدول parts
-                        cursor.execute("""UPDATE parts SET val=%s, watt=%s, tolerance=%s, package=%s, type=%s, buy_date=%s, quantity=%s, toman_price=%s, reason=%s, min_quantity=%s, vendor_name=%s, last_modified_by=%s, storage_location=%s, tech=%s, usd_rate=%s, purchase_links=%s, invoice_number=%s, entry_date=%s, part_code=%s, list5=%s, list6=%s, list7=%s, list8=%s, list9=%s, list10=%s, part_description=%s WHERE id=%s""", (*payload.values(), part_id))
+                        # انجام آپدیت با نگاشت صریح ستون‌ها (بدون تکیه به ترتیب دیکشنری)
+                        set_clause = ", ".join(f"{col}=%s" for col in _PART_WRITE_COLUMNS)
+                        write_vals = tuple(payload[col] for col in _PART_WRITE_COLUMNS)
+                        cursor.execute(f"UPDATE parts SET {set_clause} WHERE id=%s", (*write_vals, part_id))
                         rid = part_id
 
                 # --- سناریوی ۲: قطعه جدید (یا ادغام) ---
                 if not rid:
-                    # چک کردن تکراری بودن
-                    dup_sql = "SELECT id, quantity FROM parts WHERE val=%s AND watt=%s AND tolerance=%s AND package=%s AND type=%s AND tech=%s AND storage_location=%s FOR UPDATE"
-                    dup_params = (payload['val'], payload['watt'], payload['tolerance'], payload['package'], payload['type'], payload['tech'], payload['storage_location'])
-                    cursor.execute(dup_sql, dup_params)
-                    existing = cursor.fetchone()
+                    # جستجوی نقطه‌ای ایندکس‌شده با dedup_hash + تطبیق دقیق ۷ فیلد برای ایمنی از collision
+                    cursor.execute(
+                        "SELECT id, quantity, part_code, val, watt, tolerance, package, type, tech, storage_location "
+                        "FROM parts WHERE dedup_hash = %s FOR UPDATE",
+                        (dedup_hash,),
+                    )
+                    candidates = cursor.fetchall()
+                    match_keys = ('val', 'watt', 'tolerance', 'package', 'type', 'tech', 'storage_location')
+                    existing = next(
+                        (row for row in candidates if all((row.get(k) or '') == (payload[k] or '') for k in match_keys)),
+                        None,
+                    )
 
                     if existing:
                         # ادغام با موجودی قبلی
@@ -278,18 +324,19 @@ def register_parts_routes(app, server_state):
                         op = 'ENTRY (Refill - Merge)'
                         final_edit_report = "افزایش موجودی از طریق ادغام با قطعه جدید"
 
-                        # حفظ کد قطعه قدیمی
-                        cursor.execute("SELECT part_code FROM parts WHERE id=%s", (rid,))
-                        p_code_row = cursor.fetchone()
-                        if p_code_row and p_code_row['part_code']: payload['part_code'] = p_code_row['part_code']
+                        if existing.get('part_code'):
+                            payload['part_code'] = existing['part_code']
 
                         cursor.execute("UPDATE parts SET quantity=%s, toman_price=%s, buy_date=%s, vendor_name=%s, last_modified_by=%s, reason=%s, usd_rate=%s, purchase_links=%s, invoice_number=%s, entry_date=%s, part_code=%s WHERE id=%s", (new_qty, payload['toman_price'], payload['buy_date'], payload['vendor_name'], username, payload['reason'], payload['usd_rate'], payload['purchase_links'], payload['invoice_number'], payload['entry_date'], payload['part_code'], rid))
                         if description:
                             cursor.execute("UPDATE parts SET part_description=%s WHERE id=%s", (description, rid))
                     else:
-                        # کاملاً جدید
+                        # کاملاً جدید با فهرست صریح ستون‌ها
                         final_edit_report = "ثبت اولیه قطعه"
-                        cursor.execute("INSERT INTO parts (val, watt, tolerance, package, type, buy_date, quantity, toman_price, reason, min_quantity, vendor_name, last_modified_by, storage_location, tech, usd_rate, purchase_links, invoice_number, entry_date, part_code, list5, list6, list7, list8, list9, list10, part_description) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", tuple(payload.values()))
+                        cols_sql = ", ".join(_PART_WRITE_COLUMNS)
+                        ph_sql = ", ".join(["%s"] * len(_PART_WRITE_COLUMNS))
+                        write_vals = tuple(payload[col] for col in _PART_WRITE_COLUMNS)
+                        cursor.execute(f"INSERT INTO parts ({cols_sql}) VALUES ({ph_sql})", write_vals)
                         rid = cursor.lastrowid
 
                 # ثبت در لاگ با گزارش کامل تغییرات
@@ -317,7 +364,11 @@ def register_parts_routes(app, server_state):
             finally:
                 cursor.close()
                 conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+        except Exception:
+            app.logger.exception('خطا در ذخیره قطعه')
+            return jsonify({"error": "خطای داخلی سرور هنگام ذخیره قطعه رخ داد."}), 500
 
     # ------------------------------------------------------------------------------
     # برداشت کالا: ثبت خروج قطعات از انبار برای مصارف پروژه‌ای
@@ -418,7 +469,9 @@ def register_parts_routes(app, server_state):
                 raise
             finally:
                 cursor.close(); conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            app.logger.exception('خطا در ثبت برداشت قطعه')
+            return jsonify({"error": "خطای داخلی سرور هنگام ثبت برداشت رخ داد."}), 500
     # ------------------------------------------------------------------------------
     # حذف قطعه: پاک کردن یک قطعه از لیست + ثبت دقیق در تاریخچه با زمان سرور
     # ------------------------------------------------------------------------------
@@ -438,12 +491,27 @@ def register_parts_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute("SELECT * FROM parts WHERE id=%s", (id,))
+            conn.start_transaction()
+            cursor.execute("SELECT * FROM parts WHERE id=%s FOR UPDATE", (id,))
             part = cursor.fetchone()
 
-            if part: 
+            if part:
+                # حفاظت از یکپارچگی BOM: قطعهٔ درگیر در پروژه‌ها نباید بی‌سروصدا حذف شود
+                cursor.execute(
+                    "SELECT p.name FROM project_bom pb JOIN projects p ON p.id = pb.project_id "
+                    "WHERE pb.part_id = %s LIMIT 5",
+                    (id,),
+                )
+                used_in = [r['name'] for r in cursor.fetchall()]
+                if used_in:
+                    conn.rollback()
+                    names = "، ".join(used_in)
+                    return jsonify({
+                        "error": f"این قطعه در پروژه‌های «{names}» استفاده شده است؛ ابتدا آن را از BOM پروژه بردارید.",
+                        "projects": used_in,
+                    }), 409
+
                 # ثبت عملیات حذف در جدول لاگ با تمام جزئیات
-                # اصلاح: اضافه شدن ستون edit_reason به لاگ
                 log_sql = """
                     INSERT INTO purchase_log (
                         part_id, val, quantity_added, unit_price, vendor_name, purchase_date, 
@@ -455,8 +523,8 @@ def register_parts_routes(app, server_state):
 
                 params = (
                     id, part['val'], part['toman_price'], part['vendor_name'], part['buy_date'],
-                    'حذف قطعه از انبار', # reason
-                    '', # edit_reason (مقدار خالی برای جلوگیری از خطا)
+                    'حذف قطعه از انبار',
+                    '',
                     username, part['watt'], part['tolerance'], part['package'], part['type'],
                     part['storage_location'], part['tech'], part['usd_rate'], part['invoice_number'], 
                     part['part_code'], current_timestamp,
@@ -468,7 +536,10 @@ def register_parts_routes(app, server_state):
             cursor.execute('DELETE FROM parts WHERE id = %s', (id,))
             conn.commit()
             return jsonify({"success": True})
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            conn.rollback()
+            app.logger.exception('خطا در حذف قطعه')
+            return jsonify({"error": "خطای داخلی سرور هنگام حذف قطعه رخ داد."}), 500
         finally:
             cursor.close()
             conn.close()
@@ -486,15 +557,55 @@ def register_parts_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute('SELECT * FROM purchase_log ORDER BY timestamp DESC')
-            rows = cursor.fetchall()
+            if request.args.get('paged') != '1':
+                cursor.execute('SELECT * FROM purchase_log ORDER BY timestamp DESC, log_id DESC')
+                rows = cursor.fetchall()
+                for row in rows:
+                    if row.get('timestamp'):
+                        row['timestamp'] = str(row['timestamp'])
+                return jsonify(rows)
 
-            # تبدیل datetime به رشته (چون json نمیتواند datetime را سریالایز کند)
-            for row in rows:
+            try:
+                limit, offset = parse_pagination(request.args.get('limit'), request.args.get('offset'))
+                after_id = parse_after_id(request.args.get('after_id'))
+                include_counts = parse_include_counts(request.args.get('include_counts'), after_id)
+            except ValueError as exc:
+                return jsonify({"error": str(exc)}), 400
+
+            total = None
+            if include_counts:
+                cursor.execute('SELECT COUNT(*) AS cnt FROM purchase_log')
+                total = _read_count(cursor.fetchone())
+
+            if after_id is not None:
+                cursor.execute(
+                    'SELECT * FROM purchase_log WHERE log_id < %s ORDER BY log_id DESC LIMIT %s',
+                    (after_id, limit + 1),
+                )
+                effective_offset = 0
+            else:
+                cursor.execute(
+                    'SELECT * FROM purchase_log ORDER BY log_id DESC LIMIT %s OFFSET %s',
+                    (limit + 1, offset),
+                )
+                effective_offset = offset
+
+            fetched = cursor.fetchall()
+            has_more = len(fetched) > limit
+            items = fetched[:limit]
+            for row in items:
                 if row.get('timestamp'):
                     row['timestamp'] = str(row['timestamp'])
+            next_cursor = items[-1]['log_id'] if has_more and items else None
 
-            return jsonify(rows)
+            return jsonify({
+                "items": items,
+                "total": total,
+                "limit": limit,
+                "offset": effective_offset,
+                "has_more": has_more,
+                "next_cursor": next_cursor,
+            })
         finally:
             cursor.close()
             conn.close()
@@ -595,7 +706,9 @@ def register_parts_routes(app, server_state):
             finally:
                 cursor.close()
                 conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            app.logger.exception('خطا در محاسبه آمار انبار')
+            return jsonify({"error": "خطای داخلی سرور هنگام محاسبه آمار انبار رخ داد."}), 500
 
     # ------------------------------------------------------------------------------
     # حذف لاگ: حذف فیزیکی رکورد تراکنش و واگردانی موجودی انبار
@@ -628,17 +741,21 @@ def register_parts_routes(app, server_state):
             finally:
                 cursor.close()
                 conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            app.logger.exception('خطا در حذف گزارش')
+            return jsonify({"error": "خطای داخلی سرور هنگام حذف گزارش رخ داد."}), 500
 
     # ویرایش گزارش و تغییر موجودی در یک تراکنش
     @app.route('/api/log/update', methods=['POST'])
     def update_log_entry() -> Response:
         try:
-            data = request.get_json()
+            data = request.get_json(silent=True) or {}
             log_id = data.get('log_id')
-            new_qty = float(data.get('quantity_added', 0))
-            if not math.isfinite(new_qty):
-                return jsonify({"ok": False, "error": "تعداد واردشده معتبر نیست."}), 400
+            try:
+                log_id = _strict_int(log_id, "شناسه گزارش", minimum=1)
+                new_qty = _strict_int(data.get('quantity_added', 0), "تعداد واردشده")
+            except ValueError as exc:
+                return jsonify({"ok": False, "error": str(exc)}), 400
             new_reason = data.get('reason', '')
             edit_note = data.get('edit_reason', '')
 
@@ -651,7 +768,7 @@ def register_parts_routes(app, server_state):
                 if not old_log:
                     conn.rollback()
                     return jsonify({"ok": False, "error": "گزارش پیدا نشد"}), 404
-                diff = new_qty - old_log['quantity_added']
+                diff = new_qty - int(old_log['quantity_added'])
                 cursor.execute("SELECT quantity FROM parts WHERE id = %s FOR UPDATE", (old_log['part_id'],))
                 part = cursor.fetchone()
                 if part and (part['quantity'] or 0) + diff < 0:
@@ -670,7 +787,9 @@ def register_parts_routes(app, server_state):
             finally:
                 cursor.close()
                 conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            app.logger.exception('خطا در ویرایش گزارش')
+            return jsonify({"error": "خطای داخلی سرور هنگام ویرایش گزارش رخ داد."}), 500
 
     # ------------------------------------------------------------------------------
     # تنظیمات سرور: خواندن و نوشتن فایل server_config.json

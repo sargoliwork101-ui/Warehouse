@@ -74,15 +74,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(joinedInitial.includes('Capacitor'), 'Capacitor missing without filter');
   assert(joinedInitial.includes('IC'), 'IC missing without filter');
 
-  // ۲. شبیه‌سازی اسکرول به انتهای لیست ← درخواست SQL با offset=100 برای دریافت ۵۰ ردیف بعدی
+  // ۲. شبیه‌سازی اسکرول به انتهای لیست ← درخواست SQL Keyset با after_id و include_counts=0 برای دریافت ۵۰ ردیف بعدی
   const scroller = d.querySelector('.entry-list-scroll');
   Object.defineProperty(scroller, 'scrollHeight', { value: 3000, configurable: true });
   Object.defineProperty(scroller, 'clientHeight', { value: 600, configurable: true });
   Object.defineProperty(scroller, 'scrollTop', { value: 2350, configurable: true, writable: true });
   scroller.dispatchEvent(new w.Event('scroll', { bubbles: true }));
   await waitFor(() => getRows().length === totalExpected, `scroll should load all ${totalExpected} rows`);
-  assert(partsRequests.some(q => q.includes('paged=1') && q.includes('offset=100')),
-    `scroll must request SQL page offset=100: ${JSON.stringify(partsRequests)}`);
+  assert(partsRequests.some(q => q.includes('paged=1') && q.includes('after_id=') && q.includes('include_counts=0')),
+    `scroll must request Keyset SQL page (after_id + include_counts=0): ${JSON.stringify(partsRequests)}`);
   assert(!d.querySelector('[data-testid="entry-load-more"]'), 'load-more control should disappear once all rows shown');
 
   // ۳. فیلتر جستجوی بالا مستقیم به SQL ارسال می‌شود و فقط نتایج منطبق را می‌آورد

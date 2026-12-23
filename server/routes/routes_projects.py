@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.130
+# نسخه: 0.131
 # فایل: routes_projects.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -68,6 +68,7 @@ def register_projects_routes(app, server_state):
             conn = database.get_db_connection()
             cursor = conn.cursor()
             try:
+                conn.start_transaction()
                 if p_id:
                     cursor.execute("UPDATE projects SET name=%s, description=%s WHERE id=%s", (name, desc, p_id))
                     pid = p_id
@@ -76,9 +77,14 @@ def register_projects_routes(app, server_state):
                     pid = cursor.lastrowid
                 conn.commit()
                 return jsonify({"success": True, "id": pid})
+            except Exception:
+                conn.rollback()
+                raise
             finally:
                 cursor.close(); conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            app.logger.exception('خطا در ذخیره پروژه')
+            return jsonify({"error": "خطای داخلی سرور هنگام ذخیره پروژه رخ داد."}), 500
 
     # 3. حذف پروژه (به همراه BOM و هزینه‌ها)
 
@@ -161,6 +167,7 @@ def register_projects_routes(app, server_state):
             conn = database.get_db_connection()
             cursor = conn.cursor()
             try:
+                conn.start_transaction()
                 # بروزرسانی BOM
                 cursor.execute("DELETE FROM project_bom WHERE project_id=%s", (p_id,))
                 if bom_items:
@@ -190,9 +197,14 @@ def register_projects_routes(app, server_state):
 
                 conn.commit()
                 return jsonify({"success": True})
+            except Exception:
+                conn.rollback()
+                raise
             finally:
                 cursor.close(); conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            app.logger.exception('خطا در ذخیره جزئیات پروژه')
+            return jsonify({"error": "خطای داخلی سرور هنگام ذخیره جزئیات پروژه رخ داد."}), 500
 
     # 6. کسر کامل پروژه پس از بررسی کسری تمام قطعات
 
@@ -291,7 +303,9 @@ def register_projects_routes(app, server_state):
                 raise
             finally:
                 cursor.close(); conn.close()
-        except Exception as e: return jsonify({"error": str(e)}), 500
+        except Exception:
+            app.logger.exception('خطا در کسر موجودی پروژه')
+            return jsonify({"error": "خطای داخلی سرور هنگام کسر موجودی پروژه رخ داد."}), 500
 
     # --------------------------------------------------------------------------
     # 7. کپی پروژه (Duplicate) - ایجاد نسخه جدید از پروژه به همراه BOM و هزینه‌ها
@@ -302,10 +316,12 @@ def register_projects_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
+            conn.start_transaction()
             # 1. دریافت اطلاعات پروژه اصلی
             cursor.execute("SELECT * FROM projects WHERE id=%s", (id,))
             original = cursor.fetchone()
             if not original:
+                conn.rollback()
                 return jsonify({"error": "پروژه یافت نشد"}), 404
 
             # 2. ساخت نام جدید و ایجاد پروژه جدید (شامل کپی نرخ تسعیر و سود)
@@ -335,8 +351,10 @@ def register_projects_routes(app, server_state):
 
             conn.commit()
             return jsonify({"success": True})
-        except Exception as e:
-            return jsonify({"error": str(e)}), 500
+        except Exception:
+            conn.rollback()
+            app.logger.exception('خطا در تکثیر پروژه')
+            return jsonify({"error": "خطای داخلی سرور هنگام تکثیر پروژه رخ داد."}), 500
         finally:
             cursor.close()
             conn.close()

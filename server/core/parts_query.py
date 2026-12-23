@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# نسخه: 0.130
+# نسخه: 0.131
 """
 سازندهٔ امنِ پرس‌وجوهای صفحه‌بندی و فیلتر SQL برای جدول قطعات (`parts`).
 تمام نام ستون‌ها از فهرست مجاز ثابت می‌آیند و تمام مقدارهای کاربر فقط با `%s` ارسال می‌شوند.
@@ -96,6 +96,30 @@ def parse_pagination(limit_raw: str | None, offset_raw: str | None) -> tuple[int
     if limit < 1 or offset < 0:
         raise ValueError("مقدار limit باید حداقل ۱ و offset نباید منفی باشد.")
     return min(limit, MAX_PAGE_SIZE), offset
+
+
+def parse_after_id(raw: str | None) -> int | None:
+    """اعتبارسنجی نشانگر Keyset Pagination (شناسهٔ آخرین ردیف دیده‌شده)."""
+    if raw in (None, ""):
+        return None
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError("نشانگر صفحه‌بندی (after_id) باید عدد صحیح مثبت باشد.") from exc
+    if value < 1:
+        raise ValueError("نشانگر صفحه‌بندی (after_id) باید بزرگ‌تر از صفر باشد.")
+    return value
+
+
+def parse_include_counts(raw: str | None, after_id: int | None) -> bool:
+    """در اسکرول Keyset به‌طور پیش‌فرض می‌توان شمارش تکراری کل جدول را حذف کرد."""
+    if raw in (None, ""):
+        return after_id is None
+    if raw in ("1", "true", "True"):
+        return True
+    if raw in ("0", "false", "False"):
+        return False
+    raise ValueError("پارامتر include_counts فقط می‌تواند 0 یا 1 باشد.")
 
 
 def _compile_tokens(tokens_raw: str) -> tuple[str, list[str]]:
