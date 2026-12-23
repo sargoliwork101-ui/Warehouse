@@ -262,28 +262,33 @@ def next_part_code(cursor, prefix: str, part_type: str | None = None) -> str:
     row = cursor.fetchone()
     counter_num = int(row["last_num"] if isinstance(row, dict) else row[0]) if row is not None else 0
 
-    # همگام‌سازی خودترمیم روی ایندکس (type, part_code) برای کشف کد خراب یا درج دستی بیرون برنامه
-    if part_type:
-        cursor.execute(
-            "SELECT part_code FROM parts WHERE type = %s AND part_code LIKE %s ORDER BY part_code DESC LIMIT 1",
-            (part_type, f"{clean_prefix}%"),
+    # ایندکس یکتا روی part_code سراسری است، اما شمارنده هم فقط با prefix
+    # گروه‌بندی می‌شود. بنابراین جست‌وجوی همگام‌سازی باید همهٔ دسته‌ها را
+    # ببیند؛ محدود کردن آن به part_type می‌تواند کد دستهٔ دیگر را تکرار کند.
+    # part_type برای سازگاری با فراخوان‌های قدیمی نگه داشته شده است.
+    cursor.execute(
+        "SELECT part_code FROM parts WHERE SUBSTR(part_code, 1, %s) = %s",
+        (len(clean_prefix), clean_prefix),
+    )
+    existing_nums = []
+    for existing_row in cursor.fetchall():
+        existing_code = existing_row["part_code"] if isinstance(existing_row, dict) else existing_row[0]
+        if not existing_code:
+            continue
+        if not isinstance(existing_code, str):
+            raise ValueError("کد قطعه قبلی نامعتبر است؛ پیش از ثبت قطعه جدید آن را بررسی کنید.")
+        suffix = existing_code[len(clean_prefix):]
+        if suffix and suffix.isdigit():
+            existing_nums.append(int(suffix))
+            continue
+        # اگر کد با پیشوندی طولانی‌تر شروع شده باشد (مثلاً TRA… برای پیشوند T)،
+        # متعلق به آن پیشوند است و نباید به‌عنوان کد خراب پیشوند کوتاه‌تر رد شود.
+        if re.fullmatch(r".+?\d+", existing_code):
+            continue
+        raise ValueError(
+            "کد قطعه قبلی نامعتبر است؛ پیش از ثبت قطعه جدید آن را بررسی کنید."
         )
-    else:
-        cursor.execute(
-            "SELECT part_code FROM parts WHERE part_code LIKE %s ORDER BY part_code DESC LIMIT 1",
-            (f"{clean_prefix}%",),
-        )
-    last_row = cursor.fetchone()
-    existing_num = 0
-    if last_row:
-        last_code = last_row["part_code"] if isinstance(last_row, dict) else last_row[0]
-        if last_code:
-            try:
-                existing_num = int(last_code[len(clean_prefix):])
-            except (ValueError, TypeError):
-                raise ValueError(
-                    "کد قطعه قبلی نامعتبر است؛ پیش از ثبت قطعه جدید آن را بررسی کنید."
-                ) from None
+    existing_num = max(existing_nums, default=0)
 
     next_num = max(counter_num, existing_num) + 1
     if row is not None:

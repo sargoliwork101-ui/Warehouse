@@ -24,6 +24,34 @@ from server.core.auth_utils import hash_password, verify_password, parse_permiss
 from server.core.auth_session import rename_user_sessions
 
 
+def _normalize_entry_usd_decimal_places(new_config):
+    """اعتبارسنجی تنظیم نمایش اعشار، بدون تغییر قیمت‌های ذخیره‌شده."""
+    if not isinstance(new_config, dict):
+        raise ValueError('تنظیمات ارسالی معتبر نیست.')
+    general = new_config.get('General')
+    if not isinstance(general, dict) or 'usd_decimal_places' not in general:
+        return
+    value = general['usd_decimal_places']
+    if isinstance(value, bool):
+        raise ValueError('تعداد رقم بعد از ممیز قیمت دلار باید یک عدد صحیح باشد.')
+    if isinstance(value, str):
+        value = value.strip()
+        if not value.isdigit():
+            raise ValueError('تعداد رقم بعد از ممیز قیمت دلار باید یک عدد صحیح باشد.')
+        value = int(value)
+    elif isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError('تعداد رقم بعد از ممیز قیمت دلار باید یک عدد صحیح باشد.')
+        value = int(value)
+    elif not isinstance(value, int):
+        raise ValueError('تعداد رقم بعد از ممیز قیمت دلار باید یک عدد صحیح باشد.')
+    if not 0 <= value <= config.MAX_ENTRY_USD_DECIMAL_PLACES:
+        raise ValueError(
+            f'تعداد رقم بعد از ممیز قیمت دلار باید بین 0 تا {config.MAX_ENTRY_USD_DECIMAL_PLACES} باشد.'
+        )
+    general['usd_decimal_places'] = value
+
+
 def _lock_users_for_admin_change(conn, cursor):
     # همه تغییرات کاربران را به ترتیب ثابت قفل می‌کنیم تا دو درخواست هم‌زمان
     # نتوانند هرکدام با دیدن مدیر دیگر، آخرین مدیر را حذف یا تنزل دهند.
@@ -265,6 +293,9 @@ def register_admin_routes(app, server_state):
                 stored_config = json.loads(row['value'])
                 for key, val in config.DEFAULT_COMPONENT_CONFIG.items():
                     if key not in stored_config: stored_config[key] = val
+                general = stored_config.get('General')
+                if isinstance(general, dict):
+                    general.setdefault('usd_decimal_places', config.DEFAULT_ENTRY_USD_DECIMAL_PLACES)
                 return jsonify(stored_config)
             return jsonify(config.DEFAULT_COMPONENT_CONFIG)
         finally:
@@ -279,6 +310,10 @@ def register_admin_routes(app, server_state):
     def save_config():
         try:
             new_config = request.json
+            try:
+                _normalize_entry_usd_decimal_places(new_config)
+            except ValueError as exc:
+                return jsonify({'error': str(exc)}), 400
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
@@ -286,6 +321,13 @@ def register_admin_routes(app, server_state):
                 old_row = cursor.fetchone()
                 if old_row:
                     old_config = json.loads(old_row['value'])
+                    # کلاینت‌های قدیمی ممکن است هنوز فیلد جدید را نفرستند؛
+                    # ذخیرهٔ تنظیمات دسته‌ها نباید مقدار شخصی‌سازی‌شده را پاک کند.
+                    old_general = old_config.get('General')
+                    new_general = new_config.get('General')
+                    if (isinstance(old_general, dict) and isinstance(new_general, dict)
+                            and 'usd_decimal_places' in old_general):
+                        new_general.setdefault('usd_decimal_places', old_general['usd_decimal_places'])
                     for category, settings in new_config.items():
                         if category in old_config:
                             old_prefix = old_config[category].get('prefix')

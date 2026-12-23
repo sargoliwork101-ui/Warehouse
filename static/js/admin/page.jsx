@@ -165,6 +165,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                     <div className="flex flex-col items-end">
                                         <label className="text-[10px] text-nexus-accent font-bold uppercase tracking-widest mb-1">پیشوند کدینگ (3 کاراکتر)</label>
                                         <input 
+                                            dir="ltr"
                                             className="nexus-input w-24 px-3 py-1.5 text-center font-mono font-bold text-nexus-accent uppercase" 
                                             maxLength={3} 
                                             placeholder="ABC" 

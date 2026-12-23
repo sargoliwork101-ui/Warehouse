@@ -26,9 +26,24 @@ const DYNAMIC_FIELDS_MAP = [
     { key: 'list10', stateKey: 'list10', label: 'فیلد ۱۰' },
 ];
 
-const formatEntryUsdPrice = (value) => {
+const DEFAULT_ENTRY_USD_DECIMAL_PLACES = 3;
+const MAX_ENTRY_USD_DECIMAL_PLACES = 6;
+const isValidEntryUsdDecimalPlaces = (value) => {
+    if (typeof value === 'number') {
+        return Number.isInteger(value) && value >= 0 && value <= MAX_ENTRY_USD_DECIMAL_PLACES;
+    }
+    if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) return false;
+    const number = Number(value);
+    return Number.isInteger(number) && number >= 0 && number <= MAX_ENTRY_USD_DECIMAL_PLACES;
+};
+const getEntryUsdDecimalPlaces = (globalConfig) => {
+    const value = globalConfig?.General?.usd_decimal_places;
+    return isValidEntryUsdDecimalPlaces(value) ? Number(value) : DEFAULT_ENTRY_USD_DECIMAL_PLACES;
+};
+const formatEntryUsdPrice = (value, globalConfig) => {
     if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
-    return Number(value).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    const decimals = getEntryUsdDecimalPlaces(globalConfig);
+    return Number(value).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 };
 
 const getPartCode = (p, globalConfig) => {
@@ -464,6 +479,8 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 window.ENTRY_PAGE_BATCH_SIZE = ENTRY_PAGE_BATCH_SIZE;
 window.DYNAMIC_FIELDS_MAP = DYNAMIC_FIELDS_MAP;
 window.formatEntryUsdPrice = formatEntryUsdPrice;
+window.getEntryUsdDecimalPlaces = getEntryUsdDecimalPlaces;
+window.isValidEntryUsdDecimalPlaces = isValidEntryUsdDecimalPlaces;
 window.getPartCode = getPartCode;
 window.createEmptyEntryForm = createEmptyEntryForm;
 window.useEntryPageLogic = useEntryPageLogic;

@@ -90,11 +90,11 @@ class EntryOverlayStructureTest(unittest.TestCase):
             self.assertNotIn(forbidden, page + logic,
                              f'نرخ روز/زنده ({forbidden}) نباید در قیمت دلاری خرید استفاده شود')
 
-    def test_usd_purchase_price_has_exactly_three_decimals(self):
+    def test_usd_purchase_price_uses_configurable_decimals_with_three_default(self):
         page = _read(PAGE)
         logic = _read(LOGIC)
-        self.assertIn('formatEntryUsdPrice(purchaseUsdPrice)', page,
-                      'ستون قیمت دلاری باید از قالب‌کنندهٔ واقعی سه‌رقمی استفاده کند')
+        self.assertIn('formatEntryUsdPrice(purchaseUsdPrice, globalConfig)', page,
+                      'ستون قیمت دلاری باید از قالب‌کنندهٔ واقعی و تنظیم تعداد اعشار استفاده کند')
         self.assertIn('window.formatEntryUsdPrice = formatEntryUsdPrice', logic)
         self.assertNotIn('purchaseUsdPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })', page)
 
@@ -115,6 +115,14 @@ class EntryOverlayStructureTest(unittest.TestCase):
         assert.strictEqual(format(null), '—');
         assert.strictEqual(format(undefined), '—');
         assert.strictEqual(format(NaN), '—');
+        assert.strictEqual(format(1.2, { General: { usd_decimal_places: 2 } }), '1.20');
+        assert.strictEqual(format(1.234, { General: { usd_decimal_places: 0 } }), '1');
+        assert.strictEqual(format(1.2, { General: { usd_decimal_places: 5 } }), '1.20000');
+        assert.strictEqual(format(1.2, { General: { usd_decimal_places: 99 } }), '1.200');
+        assert.strictEqual(context.window.getEntryUsdDecimalPlaces({ General: { usd_decimal_places: 4 } }), 4);
+        assert.strictEqual(context.window.getEntryUsdDecimalPlaces({}), 3);
+        assert.strictEqual(context.window.getEntryUsdDecimalPlaces({ General: { usd_decimal_places: [] } }), 3);
+        assert.strictEqual(context.window.getEntryUsdDecimalPlaces({ General: { usd_decimal_places: '+2' } }), 3);
         """
         result = subprocess.run(('node', '-e', script, str(LOGIC)), capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

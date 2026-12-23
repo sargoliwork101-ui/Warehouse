@@ -410,7 +410,7 @@ const EntryPage = (props) => {
                                                     <div data-label="قیمت دلاری" className="col-span-2 text-center text-xs text-sky-400 font-mono">
                                                         <span dir="ltr" className="inline-flex items-center justify-center gap-1">
                                                             {purchaseUsdPrice != null && <i data-lucide="dollar-sign" aria-hidden="true" className="w-3 h-3 shrink-0"></i>}
-                                                            <span>{formatEntryUsdPrice(purchaseUsdPrice)}</span>
+                                                            <span>{formatEntryUsdPrice(purchaseUsdPrice, globalConfig)}</span>
                                                         </span>
                                                     </div>
                                                     <div className="col-span-1 flex justify-center gap-1">

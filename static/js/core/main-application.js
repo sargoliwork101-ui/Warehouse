@@ -376,7 +376,7 @@ const App = () => {
                 {activeTab === 'backup' && hasPerm('backup') && <BackupPage />}
                 {activeTab === 'projects' && hasPerm('projects') && <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} />}
                 {/* بخش جدید: روت صفحه تنظیمات سرور */}
-                {activeTab === 'server' && hasPerm('management') && <ServerSettingsPage serverStatus={serverStatus} />}
+                {activeTab === 'server' && hasPerm('management') && <ServerSettingsPage serverStatus={serverStatus} globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} />}
                 
                 {activeTab === 'contacts' && hasPerm('contacts') && <ContactsPage serverStatus={serverStatus} />}
                 {activeTab === 'log' && hasPerm('log') && <LogPage />}

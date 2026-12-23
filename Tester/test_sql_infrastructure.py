@@ -20,6 +20,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from test_integration_flows import FlowBase  # noqa: E402
+from server.core.config import DEFAULT_COMPONENT_CONFIG  # noqa: E402
 
 
 class SqlInfrastructureTest(FlowBase):
@@ -128,6 +129,40 @@ class SqlInfrastructureTest(FlowBase):
             updated[1],
             db_migrations.compute_part_dedup_hash("2k", "1/4W", "1%", "0603", "Resistors", "Thin", "B1"),
         )
+
+    def test_shared_prefix_cannot_generate_duplicate_code_across_categories(self):
+        """شمارنده یا ایندکس قدیمی نباید کد یک دسته را برای دستهٔ دیگر بسازد."""
+        config = json.loads(json.dumps(DEFAULT_COMPONENT_CONFIG))
+        config['Transistor']['prefix'] = 'T'
+        config['Capacitor']['prefix'] = 'T'
+        self.db.raw.execute(
+            "UPDATE app_config SET `value`=? WHERE `key`='component_config'",
+            (json.dumps(config),),
+        )
+        self.db.raw.execute(
+            """INSERT INTO parts (val, watt, tolerance, package, type, tech, storage_location,
+                                  quantity, toman_price, part_code, min_quantity)
+               VALUES ('existing', '', '', '', 'Transistor', '', '', 1, 100, 'T000000001', 1)"""
+        )
+        # پیشوند طولانی‌تر نباید با پیشوند کوتاه‌تر T اشتباه گرفته شود.
+        self.db.raw.execute(
+            """INSERT INTO parts (val, watt, tolerance, package, type, tech, storage_location,
+                                  quantity, toman_price, part_code, min_quantity)
+               VALUES ('other prefix', '', '', '', 'IC', '', '', 1, 100, 'TRA000000009', 1)"""
+        )
+        # ایندکس یکتای واقعی MySQL را شبیه‌سازی می‌کند تا تکرار کد، ۵۰۰ را هم نشان دهد.
+        self.db.raw.execute('CREATE UNIQUE INDEX idx_parts_part_code_unique ON parts (part_code)')
+        self.db.commit()
+
+        # شمارنده برای این پیشوند هنوز وجود ندارد؛ این وضعیت پس از ارتقای بانک‌های قدیمی ممکن است.
+        response = self.add_part(val='new capacitor', type='Capacitor', qty=1)
+        self.assertEqual(response.status_code, 200, response.get_json())
+        rows = self.db.raw.execute('SELECT part_code FROM parts ORDER BY part_code').fetchall()
+        codes = [row[0] for row in rows]
+        self.assertEqual(codes, ['T000000001', 'T000000002', 'TRA000000009'])
+        self.assertEqual(len(codes), len(set(codes)))
+        counter = self.db.raw.execute("SELECT last_num FROM code_counters WHERE prefix='T'").fetchone()
+        self.assertEqual(counter[0], 2)
 
     def test_keyset_pagination_on_parts_and_log(self):
         self._seed_many(130)

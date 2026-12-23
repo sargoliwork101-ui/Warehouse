@@ -301,6 +301,36 @@ class UsersTest(unittest.TestCase):
                                                       "listName": "packages", "oldVal": "NOPE", "newVal": "X"})
         self.assertEqual(response.status_code, 404)
 
+    def test_usd_decimal_setting_roundtrip_and_default(self):
+        response = self.client.get('/api/settings/config', headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        config = response.get_json()
+        self.assertEqual(config['General']['usd_decimal_places'], 3)
+
+        config['General']['usd_decimal_places'] = 2
+        response = self.post('/api/settings/config', config)
+        self.assertEqual(response.status_code, 200)
+        saved = self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='component_config'").fetchone()[0]
+        self.assertEqual(json.loads(saved)['General']['usd_decimal_places'], 2)
+        self.assertEqual(self.client.get('/api/settings/config', headers=self.headers).get_json()['General']['usd_decimal_places'], 2)
+
+        # کلاینت قدیمی که این فیلد را نمی‌شناسد، مقدار ذخیره‌شده را پاک نمی‌کند.
+        legacy_config = json.loads(json.dumps(config))
+        legacy_config['General'].pop('usd_decimal_places')
+        self.assertEqual(self.post('/api/settings/config', legacy_config).status_code, 200)
+        self.assertEqual(self.client.get('/api/settings/config', headers=self.headers).get_json()['General']['usd_decimal_places'], 2)
+
+    def test_usd_decimal_setting_rejects_invalid_values_without_saving(self):
+        before = self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='component_config'").fetchone()[0]
+        for value in (-1, 7, 1.5, 'abc', True, None, []):
+            config = json.loads(json.dumps(DEFAULT_COMPONENT_CONFIG))
+            config['General']['usd_decimal_places'] = value
+            response = self.post('/api/settings/config', config)
+            self.assertEqual(response.status_code, 400, f'mقدار نامعتبر پذیرفته شد: {value!r}')
+            self.assertIn('رقم بعد از ممیز', response.get_json()['error'])
+            after = self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='component_config'").fetchone()[0]
+            self.assertEqual(after, before)
+
     # ------------------------------------------------------------------ تنظیمات سرور
     def test_server_settings_roundtrip(self):
         data = self.client.get("/api/admin/server-settings", headers=self.headers).get_json()

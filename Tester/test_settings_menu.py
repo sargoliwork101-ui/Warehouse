@@ -27,12 +27,22 @@ class SettingsPageTabsTest(unittest.TestCase):
     def setUp(self):
         self.src = (ROOT / 'static/js/admin/server.js').read_text(encoding='utf-8')
 
-    def test_page_has_two_tabs(self):
-        """صفحه تنظیمات دو تب دارد: تنظیمات سرور و ظاهر برنامه."""
+    def test_page_has_server_appearance_and_entry_tabs(self):
+        """تنظیمات سرور، ظاهر و ورود قطعه تب‌های جداگانه دارند."""
         self.assertIn('settingsTab', self.src, 'state تب‌های تنظیمات نیست')
         self.assertIn("setSettingsTab('server')", self.src)
         self.assertIn("setSettingsTab('appearance')", self.src)
+        self.assertIn("setSettingsTab('entry')", self.src)
         self.assertIn('role="tablist"', self.src, 'نوار تب‌ها تعریف نشده')
+
+    def test_entry_tab_updates_shared_component_config(self):
+        self.assertIn("settingsTab === 'entry'", self.src)
+        self.assertIn('usd_decimal_places', self.src)
+        self.assertIn("fetchAPI('/settings/config'", self.src)
+        self.assertIn('onConfigUpdate', self.src)
+        self.assertIn('type="number"', self.src)
+        self.assertIn('min="0"', self.src)
+        self.assertIn('max="6"', self.src)
 
     def test_theme_section_is_in_appearance_tab_not_server_tab(self):
         """بخش تم در تب ظاهر برنامه رندر می‌شود، نه داخل کارت تنظیمات سرور."""

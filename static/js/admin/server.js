@@ -18,10 +18,111 @@
 // استخراج هوک‌های مورد نیاز از کتابخانه React
 const { useState, useEffect } = React;
 
+const readEntryUsdDecimalPlaces = (globalConfig) => {
+    if (window.getEntryUsdDecimalPlaces) return window.getEntryUsdDecimalPlaces(globalConfig);
+    const raw = globalConfig?.General?.usd_decimal_places;
+    if (typeof raw === 'number') {
+        return Number.isInteger(raw) && raw >= 0 && raw <= 6 ? raw : 3;
+    }
+    if (typeof raw !== 'string' || !/^\d+$/.test(raw.trim())) return 3;
+    const value = Number(raw);
+    return Number.isInteger(value) && value >= 0 && value <= 6 ? value : 3;
+};
+
+const isEntryUsdDecimalPlacesValid = (value) => {
+    if (window.isValidEntryUsdDecimalPlaces) return window.isValidEntryUsdDecimalPlaces(value);
+    if (typeof value === 'number') return Number.isInteger(value) && value >= 0 && value <= 6;
+    if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) return false;
+    const number = Number(value);
+    return Number.isInteger(number) && number >= 0 && number <= 6;
+};
+
+// تنظیم نمایش قیمت دلاری همان کانفیگ سراسری را به‌روزرسانی می‌کند تا صفحهٔ ورود
+// بلافاصله پس از ذخیره، بدون نیاز به refresh از مقدار تازه استفاده کند.
+const EntrySettingsTab = ({ globalConfig, onConfigUpdate, serverStatus }) => {
+    const notify = useNotify();
+    const [decimals, setDecimals] = useState(() => String(readEntryUsdDecimalPlaces(globalConfig)));
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        setDecimals(String(readEntryUsdDecimalPlaces(globalConfig)));
+    }, [globalConfig]);
+
+    const valid = isEntryUsdDecimalPlacesValid(decimals);
+    const previewDecimals = valid ? Number(decimals) : 3;
+    const previewConfig = { General: { usd_decimal_places: previewDecimals } };
+    const preview = window.formatEntryUsdPrice
+        ? window.formatEntryUsdPrice(1.23456, previewConfig)
+        : Number(1.23456).toLocaleString(undefined, { minimumFractionDigits: previewDecimals, maximumFractionDigits: previewDecimals });
+
+    const save = async () => {
+        if (!valid) {
+            notify.show('مقدار نامعتبر', 'تعداد رقم بعد از ممیز باید یک عدد صحیح بین ۰ تا ۶ باشد.', 'error');
+            return;
+        }
+        if (!globalConfig) return;
+        const value = Number(decimals);
+        const nextConfig = {
+            ...globalConfig,
+            General: { ...(globalConfig.General || {}), usd_decimal_places: value },
+        };
+        setSaving(true);
+        try {
+            const { ok, data } = await fetchAPI('/settings/config', { method: 'POST', body: nextConfig });
+            if (!ok) {
+                notify.show('خطا', data.error || 'ذخیرهٔ تنظیمات ورود قطعه ممکن نشد.', 'error');
+                return;
+            }
+            if (typeof onConfigUpdate === 'function') onConfigUpdate(nextConfig);
+            setDecimals(String(value));
+            notify.show('موفقیت', 'تنظیمات نمایش قیمت دلاری ذخیره شد.', 'success');
+        } catch (_) {
+            notify.show('خطای شبکه', 'ارتباط با سرور برقرار نشد.', 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div data-testid="entry-settings-tab" className="max-w-2xl mx-auto glass-panel p-8 rounded-[2.5rem] border border-white/10 shadow-2xl relative bg-[#0f172a]/90 overflow-hidden">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 to-indigo-600"></div>
+            <h3 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
+                <i data-lucide="package-plus" className="w-5 h-5 text-blue-400"></i>
+                نمایش قیمت دلاری در ورود قطعه
+            </h3>
+            <p className="text-sm text-gray-400 leading-7 mb-6">تعداد صفر بعد از ممیز را تعیین کنید. این تنظیم فقط قالب نمایش را تغییر می‌دهد و قیمت تومانی، نرخ دلار یا مقادیر ذخیره‌شده را عوض نمی‌کند.</p>
+            <label htmlFor="entry-usd-decimal-places" className="block text-sm font-bold text-gray-300 mb-2">تعداد رقم بعد از ممیز</label>
+            <input
+                id="entry-usd-decimal-places"
+                data-testid="entry-usd-decimal-places"
+                type="number"
+                min="0"
+                max="6"
+                step="1"
+                dir="ltr"
+                value={decimals}
+                onChange={e => setDecimals(e.target.value)}
+                className="nexus-input w-32 px-4 py-2 text-center font-mono font-bold text-blue-300"
+            />
+            <p className="text-xs text-gray-500 mt-2">مقدار پیش‌فرض ۳ است و مقدار مجاز از ۰ تا ۶ است.</p>
+            <div className="mt-6 p-4 rounded-xl bg-blue-500/5 border border-blue-500/20 text-sm text-gray-300">
+                نمونهٔ نمایش: <span data-testid="entry-usd-preview" dir="ltr" className="font-mono font-bold text-sky-300">{preview}</span>
+            </div>
+            <button
+                type="button"
+                data-testid="entry-settings-save"
+                onClick={save}
+                disabled={saving || !serverStatus || !globalConfig}
+                className="mt-6 w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold transition disabled:opacity-50"
+            >{saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات ورود قطعه'}</button>
+        </div>
+    );
+};
+
 // ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت تنظیمات سرور]
 // ----------------------------------------------------------------------------------------------------
-const ServerSettingsPage = ({ serverStatus }) => {
+const ServerSettingsPage = ({ serverStatus, globalConfig, onConfigUpdate }) => {
     // ------------------------------------------------------------------------------------------------
     // [تگ: مدیریت وضعیت (State)]
     // config: آبجکت حاوی تمام پارامترهای تنظیمات. مقادیر پیش‌فرض برای راهنمایی کاربر قرار داده شده‌اند.
@@ -41,7 +142,7 @@ const ServerSettingsPage = ({ serverStatus }) => {
     const [originsLoading, setOriginsLoading] = useState(false);
     const [originsReady, setOriginsReady] = useState(false);
     const [protectionEnabled, setProtectionEnabled] = useState(true);
-    const [settingsTab, setSettingsTab] = useState('server'); // تب فعال صفحه تنظیمات: server | appearance
+    const [settingsTab, setSettingsTab] = useState('server'); // تب فعال صفحه تنظیمات: server | appearance | entry
 
     // ----------------------------------------------------------------------------------------------------
     // [تگ: تم ظاهری]
@@ -158,22 +259,30 @@ const ServerSettingsPage = ({ serverStatus }) => {
     // [تگ: رندر رابط کاربری]
     // ساختار فرم تنظیمات شامل کارت‌های شیشه‌ای، اینپوت‌ها و توضیحات راهنما.
     // ------------------------------------------------------------------------------------------------
+    const settingsHeader = settingsTab === 'server'
+        ? { title: 'تنظیمات هسته سیستم', description: 'پیکربندی پارامترهای اتصال به سرور MySQL' }
+        : settingsTab === 'appearance'
+            ? { title: 'ظاهر برنامه', description: 'انتخاب تم و ظاهر کلی برنامه' }
+            : { title: 'تنظیمات ورود قطعه', description: 'تنظیم نمایش قیمت دلاری در صفحهٔ ورود' };
+
     return (
         <div className="flex-1 p-8 overflow-y-auto custom-scroll" dir="rtl">
             <header className="mb-8 pb-6 border-b border-white/5">
                 <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
                     <i data-lucide="server" className="w-8 h-8 text-blue-400"></i>
-                    {settingsTab === 'server' ? 'تنظیمات هسته سیستم' : 'ظاهر برنامه'}<window.GuideHelp section="settings" label="تنظیمات" />
+                    {settingsHeader.title}<window.GuideHelp section="settings" label="تنظیمات" />
                 </h2>
-                <p className="text-gray-400 text-sm mt-1 font-medium">{settingsTab === 'server' ? 'پیکربندی پارامترهای اتصال به سرور MySQL' : 'انتخاب تم و ظاهر کلی برنامه'}</p>
+                <p className="text-gray-400 text-sm mt-1 font-medium">{settingsHeader.description}</p>
             </header>
 
-            {/* نوار تب‌های تنظیمات: تنظیمات سرور | ظاهر برنامه */}
+            {/* نوار تب‌های تنظیمات: سرور | ظاهر برنامه | ورود قطعه */}
             <div className="inline-flex gap-1 p-1.5 mb-6 rounded-2xl bg-white/[0.04] border border-white/10 shadow-inner" role="tablist" aria-label="بخش‌های تنظیمات">
                 <button type="button" role="tab" aria-selected={settingsTab === 'server'} onClick={() => setSettingsTab('server')}
                     className={`px-5 py-2.5 rounded-xl text-sm font-black transition-all ${settingsTab === 'server' ? 'bg-blue-600 text-white shadow-lg' : 'bg-white/5 text-gray-400 hover:text-white'}`}>تنظیمات سرور</button>
                 <button type="button" role="tab" aria-selected={settingsTab === 'appearance'} onClick={() => setSettingsTab('appearance')}
                     className={`px-5 py-2.5 rounded-xl text-sm font-black transition-all ${settingsTab === 'appearance' ? 'bg-blue-600 text-white shadow-lg' : 'bg-white/5 text-gray-400 hover:text-white'}`}>ظاهر برنامه</button>
+                <button type="button" role="tab" aria-selected={settingsTab === 'entry'} onClick={() => setSettingsTab('entry')}
+                    className={`px-5 py-2.5 rounded-xl text-sm font-black transition-all ${settingsTab === 'entry' ? 'bg-blue-600 text-white shadow-lg' : 'bg-white/5 text-gray-400 hover:text-white'}`}>ورود قطعه</button>
             </div>
 
             {settingsTab === 'server' && (
@@ -306,6 +415,10 @@ const ServerSettingsPage = ({ serverStatus }) => {
                     <span>ذخیره و ثبت نهایی در هسته</span>
                 </button>
             </div>
+            )}
+
+            {settingsTab === 'entry' && (
+                <EntrySettingsTab globalConfig={globalConfig} onConfigUpdate={onConfigUpdate} serverStatus={serverStatus} />
             )}
 
             {settingsTab === 'appearance' && (
