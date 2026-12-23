@@ -63,8 +63,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await waitFor(() => getRows().length > 0, 'parts rendered');
 
   // ۱. بدون هیچ فیلتری باید هم مقاومت، هم خازن و هم آی‌سی در همان ۱۰۰ ردیف اول باشند
-  const totalCountText = d.querySelector('.entry-list-scroll .glass-panel').textContent;
+  const totalCountText = d.querySelector('.entry-list-card').textContent;
   assert(totalCountText.includes('تعداد قطعات موجود') && totalCountText.includes(String(totalExpected)), `footer count must show total ${totalExpected}: ${totalCountText}`);
+  const scrollport = d.querySelector('.entry-list-scroll');
+  assert(scrollport.closest('.entry-list-card'), 'parts scrollport must be inside the card');
+  assert(!scrollport.contains(d.querySelector('.entry-list-footer')), 'footer must remain outside the parts scrollport');
   assert(partsRequests.some(q => q.includes('paged=1') && q.includes('limit=100') && q.includes('offset=0')),
     `initial load must request SQL page offset=0: ${JSON.stringify(partsRequests)}`);
   const initialRows = getRows();

@@ -20,6 +20,7 @@ const EntryPage = (props) => {
     const batchSize = window.ENTRY_PAGE_BATCH_SIZE || 100;
     const captureBaselineRef = useRef(false);
     const loadMoreRef = useRef(null);
+    const listScrollRef = useRef(null);
     const newPartRowRef = useRef(null);
     const dialog = useDialog();
 
@@ -74,12 +75,13 @@ const EntryPage = (props) => {
 
     const visibleParts = filteredParts;
 
-    // بارگذاری خودکار ۱۰۰ تای بعدی از SQL هنگام رسیدن به انتهای اسکرول (هم اسکرول ستون و هم پنجره).
+    // بارگذاری خودکار ۱۰۰ تای بعدی فقط از اسکرول داخلی لیست قطعات داخل کارت.
     useEffect(() => {
-        if (!hasMoreParts || typeof IntersectionObserver === 'undefined' || !loadMoreRef.current) return undefined;
+        const scroller = listScrollRef.current;
+        if (!hasMoreParts || typeof IntersectionObserver === 'undefined' || !loadMoreRef.current || !scroller) return undefined;
         const obs = new IntersectionObserver((entries) => {
             if (entries.some(entry => entry.isIntersecting)) loadMoreParts();
-        }, { rootMargin: '180px' });
+        }, { root: scroller, rootMargin: '180px' });
         obs.observe(loadMoreRef.current);
         return () => obs.disconnect();
     }, [hasMoreParts, loadMoreParts]);
@@ -317,8 +319,9 @@ const EntryPage = (props) => {
 
                 <div className="flex-1 p-6">
                     <div className="grid grid-cols-12 gap-6">
-                        <div className="col-span-12 flex flex-col entry-list-scroll custom-scroll" onScroll={handleListScroll}>
-                            <div className="glass-panel rounded-2xl flex flex-col relative min-h-[450px]">
+                        <div className="col-span-12 flex flex-col entry-list-container">
+                            <div className="glass-panel entry-list-card rounded-2xl flex flex-col relative">
+                                <div ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1" onScroll={handleListScroll}>
                                 <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} partCount={totalPartsCount} />
 
                                 <div ref={newPartRowRef} className="entry-newpart-row flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
@@ -372,7 +375,7 @@ const EntryPage = (props) => {
                                     <div className="col-span-1 text-center">عملیات</div>
                                 </div>
 
-                                <div className="p-2 space-y-0.5 flex-1">
+                                <div className="p-2 space-y-0.5">
                                     {visibleParts.length > 0 ? (
                                         visibleParts.map(p => {
                                             const pCode = getPartCode(p, globalConfig);
@@ -425,13 +428,14 @@ const EntryPage = (props) => {
                                             <button type="button" disabled={isLoadingMore} onClick={loadMoreParts} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-nexus-accent border border-white/10 font-bold transition disabled:opacity-50">{isLoadingMore ? 'در حال بارگذاری...' : `نمایش ${Math.min(batchSize, Math.max(0, filteredTotal - visibleParts.length))} مورد بعدی`}</button>
                                         </div>
                                     )}
-                                    {/* فوتر باکس: تعداد کل قطعات (از هدر بالا به پایین منتقل شد) */}
-                                    <div className="flex items-center justify-between gap-2 px-4 py-2 border-t border-white/5 text-[11px] text-gray-400">
-                                        <span className="flex items-center gap-2">
-                                            <span className="w-2 h-2 rounded-full bg-nexus-primary animate-pulse"></span>
-                                            تعداد قطعات موجود: <span className="text-nexus-accent font-bold">{totalPartsCount}</span>
-                                        </span>
-                                    </div>
+                                </div>
+                                </div>
+                                {/* فوتر پایین کارت، خارج از ناحیهٔ اسکرول لیست */}
+                                <div className="entry-list-footer flex items-center justify-between gap-2 px-4 py-2 border-t border-white/5 text-[11px] text-gray-400">
+                                    <span className="flex items-center gap-2">
+                                        <span className="w-2 h-2 rounded-full bg-nexus-primary animate-pulse"></span>
+                                        تعداد قطعات موجود: <span className="text-nexus-accent font-bold">{totalPartsCount}</span>
+                                    </span>
                                 </div>
                             </div>
                         </div>

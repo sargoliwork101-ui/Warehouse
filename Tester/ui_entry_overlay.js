@@ -63,9 +63,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // ۲. لیست تمام‌عرض، بدون نوار KPI، فقط ۱ نوار فیلتر فعال، فرم باز نیست
   assert(!d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay must start closed');
   assert(!d.querySelector('.active-filters-bar'), 'legacy filter bar must stay hidden when empty');
-  assert(d.querySelector('.entry-list-scroll').className.includes('col-span-12'), 'list must be full width');
-  assert(!d.querySelector('.entry-list-scroll').className.includes('lg:col-span-8'), 'must not use 8-col split');
+  assert(d.querySelector('.entry-list-container').className.includes('col-span-12'), 'list must be full width');
+  assert(!d.querySelector('.entry-list-container').className.includes('lg:col-span-8'), 'must not use 8-col split');
   assert(!d.body.textContent.includes('کل اقلام نمایش‌داده‌شده'), 'KPI cards must not exist');
+  assert(d.querySelector('.entry-list-card').contains(d.querySelector('.entry-list-scroll')), 'scrollport must be inside the parts card');
+  assert(!d.querySelector('.entry-list-scroll').contains(d.querySelector('.entry-list-footer')), 'footer must stay outside the scrollport');
   assert(d.querySelector('.entry-list-scroll').textContent.includes('RES000000001'), 'sample part missing');
 
   // ۳. باز کردن صفحه ورود برای ثبت قطعه جدید + بررسی پیش‌نمایش کد و فیلدها

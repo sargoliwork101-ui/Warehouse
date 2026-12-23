@@ -30,8 +30,14 @@ class EntryOverlayStructureTest(unittest.TestCase):
 
     def test_full_width_list_without_permanent_side_form_or_kpi_cards(self):
         page = _read(PAGE)
-        self.assertIn('col-span-12 flex flex-col entry-list-scroll', page,
+        self.assertIn('col-span-12 flex flex-col entry-list-container', page,
                       'لیست باید تمام‌عرض (col-span-12) بدون ستون ثابت کناری باشد')
+        self.assertIn('glass-panel entry-list-card', page,
+                      'اسکرول باید داخل کارت قطعات قرار بگیرد')
+        self.assertIn('ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1" onScroll={handleListScroll}', page,
+                      'اسکرول و رویداد صفحه‌بندی باید روی scrollport داخلی کارت باشند')
+        self.assertIn('entry-list-footer', page,
+                      'فوتر شمارش باید پایین کارت و خارج از ناحیهٔ اسکرول بماند')
         self.assertNotIn('lg:col-span-8', page,
                          'ستون ۸تایی قدیمی نباید بماند؛ لیست باید تمام‌عرض باشد')
         self.assertNotIn('lg:col-span-4', page,
@@ -45,6 +51,20 @@ class EntryOverlayStructureTest(unittest.TestCase):
         ):
             self.assertNotIn(forbidden_kpi, page,
                              f'نوار آمار اضافه ({forbidden_kpi}) نباید در صفحهٔ ورود باشد')
+
+    def test_parts_scrollport_is_inside_card_not_around_it(self):
+        css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)
+        card = re.search(r'\.glass-panel\.entry-list-card\s*\{([^}]*)\}', css)
+        scroller = re.search(r'\.entry-list-card > \.entry-list-scroll\s*\{([^}]*)\}', css)
+        self.assertIsNotNone(card, 'کارت قطعات باید محدودیت ارتفاع و کلیپ داشته باشد')
+        self.assertIn('overflow: hidden', card.group(1))
+        self.assertIsNotNone(scroller, 'اسکرول‌پورت باید فرزند مستقیم کارت باشد')
+        self.assertIn('overflow-y: auto', scroller.group(1))
+        self.assertIn('min-height: 0', scroller.group(1))
+        self.assertIn('scrollbar-gutter: stable', scroller.group(1),
+                      'فضای نوار اسکرول باید داخل کارت رزرو شود')
+        self.assertNotIn('.entry-list-scroll > .glass-panel', css,
+                         'اسکرول نباید دوباره اطراف کارت شیشه‌ای تعریف شود')
 
     def test_exact_six_column_display_and_row_actions_preserved(self):
         page = _read(PAGE)
