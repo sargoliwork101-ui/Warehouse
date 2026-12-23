@@ -20,7 +20,27 @@ const EntryPage = (props) => {
     const batchSize = window.ENTRY_PAGE_BATCH_SIZE || 100;
     const captureBaselineRef = useRef(false);
     const loadMoreRef = useRef(null);
+    const newPartRowRef = useRef(null);
     const dialog = useDialog();
+
+    // ردیف «ثبت قطعه جدید» ثابت می‌ماند — ارتفاع واقعی‌اش به متغیر CSS داده می‌شود
+    // تا هدر لیست دقیقاً زیر آن (و زیر پنل جستجو) بچسبد بدون تداخل.
+    useEffect(() => {
+        const el = newPartRowRef.current;
+        if (!el) return undefined;
+        const apply = () => {
+            const host = el.closest('.glass-panel');
+            if (host) host.style.setProperty('--entry-newpart-h', el.offsetHeight + 'px');
+        };
+        apply();
+        if (window.ResizeObserver) {
+            const observer = new ResizeObserver(apply);
+            observer.observe(el);
+            return () => observer.disconnect();
+        }
+        window.addEventListener('resize', apply);
+        return () => window.removeEventListener('resize', apply);
+    }, []);
 
     const handleSaved = useCallback(() => {
         setIsFormOpen(false);
@@ -299,7 +319,7 @@ const EntryPage = (props) => {
                             <div className="glass-panel rounded-2xl flex flex-col relative min-h-[450px]">
                                 <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} />
 
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
+                                <div ref={newPartRowRef} className="entry-newpart-row flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
                                     <div className="px-3 py-2">
                                         <button type="button" onClick={openNewPartOverlay} disabled={!serverStatus} aria-label="ثبت قطعه جدید" className="bg-gradient-to-r from-nexus-primary to-purple-600 hover:brightness-110 text-white font-bold rounded-lg px-4 py-2 text-xs shadow-lg flex items-center gap-2 transition disabled:opacity-40 disabled:cursor-not-allowed">
                                             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>

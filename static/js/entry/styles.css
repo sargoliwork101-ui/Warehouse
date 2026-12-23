@@ -226,11 +226,20 @@
 @media (max-width: 1023px) {
     .entry-search-panel { top: 64px; }
 }
-/* هدر ستون لیست هم sticky است؛ باید زیر پنل ثابت بچسبد نه پشت آن —
-   جای دقیقش را متغیر --entry-search-h (اندازهٔ واقعی پنل) تعیین می‌کند. */
+/* ردیف «ثبت قطعه جدید» نیز ثابت می‌ماند تا هنگام اسکرول همیشه در دسترس باشد؛
+   دقیقاً زیر پنل جستجو می‌چسبد و بک‌گراند مات دارد تا با متن قطعات قاطی نشود. */
+.entry-newpart-row { position: sticky; top: var(--entry-search-h, 0px); z-index: 24; background: #0d1320; }
+@media (max-width: 1023px) {
+    .entry-newpart-row { top: calc(64px + var(--entry-search-h, 0px)); }
+}
+/* هدر ستون لیست هم sticky است؛ باید زیر ردیف ثبت قطعه جدید (و پنل جستجو) بچسبد نه پشت آن —
+   جای دقیقش را جمع متغیرهای --entry-search-h و --entry-newpart-h تعیین می‌کند. */
 .entry-list-header { top: 0; }
 @media (min-width: 1024px) {
-    .entry-list-header { top: var(--entry-search-h, 0px); }
+    .entry-list-header { top: calc(var(--entry-search-h, 0px) + var(--entry-newpart-h, 0px)); }
+}
+@media (max-width: 1023px) {
+    .entry-list-header { top: calc(64px + var(--entry-search-h, 0px) + var(--entry-newpart-h, 0px)); }
 }
 
 /* بازنویسی تمام‌عرض + صفحهٔ ورود بازشونده روی صفحه اصلی */
