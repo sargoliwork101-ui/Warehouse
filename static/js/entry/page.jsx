@@ -313,8 +313,8 @@ const EntryPage = (props) => {
 
                                 <ActiveFiltersBar codeFilter={codeFilter} specConditions={specConditions} onClearCode={() => clearFilterGroup('code')} onRemoveSpec={removeSpecCondition} />
 
-                                {/* هدر لیست ۵ستونه */}
-                                <div className="grid grid-cols-12 gap-2 bg-black/30 p-3 border-b border-white/5 text-[11px] text-gray-400 font-bold items-center sticky z-20 entry-list-header">
+                                {/* هدر لیست ۵ستونه — بک‌گراند مات و کاملاً solid تا هنگام اسکرول با متن قطعات قاطی نشود */}
+                                <div className="grid grid-cols-12 gap-2 bg-[#0d1320] p-3 border-b border-white/5 text-[11px] text-gray-400 font-bold items-center sticky z-20 entry-list-header">
                                     <div className="col-span-2 text-right pr-2 flex items-center gap-2 relative">
                                         <span>کد اختصاصی</span>
                                         <div className={`filter-icon-btn ${activeFilterPopup === 'code' ? 'active' : ''} ${codeFilter ? 'has-value' : ''}`} onClick={(e) => { e.stopPropagation(); toggleFilterPopup('code'); }}><i data-lucide="filter" className="w-3.5 h-3.5"></i></div>
