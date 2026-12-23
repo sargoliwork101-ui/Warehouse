@@ -355,7 +355,7 @@ const EntryPage = (props) => {
                                             const pCode = getPartCode(p, globalConfig);
                                             return (
                                                 <div key={p.id} data-testid="entry-part-row" className={`grid grid-cols-12 gap-2 items-center p-3 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
-                                                    <div className="col-span-2 text-right text-nexus-accent font-mono text-[14px] font-bold tracking-tighter">{pCode}</div>
+                                                    <div dir="ltr" className="col-span-2 text-right text-nexus-accent font-mono text-[14px] font-bold tracking-tighter">{pCode}</div>
                                                     <div className="col-span-5 text-right flex flex-col justify-center gap-1">
                                                         <div className="flex items-center gap-2">
                                                             <span className="text-white text-lg font-black ltr font-sans tracking-wide">{p.val}</span>
