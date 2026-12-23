@@ -69,6 +69,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(d.querySelector('.entry-list-card').contains(d.querySelector('.entry-list-scroll')), 'scrollport must be inside the parts card');
   assert(!d.querySelector('.entry-list-scroll').contains(d.querySelector('.entry-list-footer')), 'footer must stay outside the scrollport');
   assert(d.querySelector('.entry-list-scroll').textContent.includes('RES000000001'), 'sample part missing');
+  const usdCell = d.querySelector('.entry-list-scroll [data-label="قیمت دلاری"]');
+  assert(usdCell, 'USD purchase-price cell missing');
+  assert.strictEqual(usdCell.textContent.trim(), '0.015', 'rendered USD price must have exactly three decimals');
 
   // ۳. باز کردن صفحه ورود برای ثبت قطعه جدید + بررسی پیش‌نمایش کد و فیلدها
   clickBtn('ثبت قطعه جدید');

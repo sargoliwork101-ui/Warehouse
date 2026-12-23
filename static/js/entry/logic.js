@@ -26,6 +26,11 @@ const DYNAMIC_FIELDS_MAP = [
     { key: 'list10', stateKey: 'list10', label: 'فیلد ۱۰' },
 ];
 
+const formatEntryUsdPrice = (value) => {
+    if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+    return Number(value).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+};
+
 const getPartCode = (p, globalConfig) => {
     if (p && p.part_code) return p.part_code; 
     if (!p || !p.id) return "---";
@@ -458,6 +463,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
 window.ENTRY_PAGE_BATCH_SIZE = ENTRY_PAGE_BATCH_SIZE;
 window.DYNAMIC_FIELDS_MAP = DYNAMIC_FIELDS_MAP;
+window.formatEntryUsdPrice = formatEntryUsdPrice;
 window.getPartCode = getPartCode;
 window.createEmptyEntryForm = createEmptyEntryForm;
 window.useEntryPageLogic = useEntryPageLogic;

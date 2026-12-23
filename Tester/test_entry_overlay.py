@@ -90,6 +90,35 @@ class EntryOverlayStructureTest(unittest.TestCase):
             self.assertNotIn(forbidden, page + logic,
                              f'نرخ روز/زنده ({forbidden}) نباید در قیمت دلاری خرید استفاده شود')
 
+    def test_usd_purchase_price_has_exactly_three_decimals(self):
+        page = _read(PAGE)
+        logic = _read(LOGIC)
+        self.assertIn('formatEntryUsdPrice(purchaseUsdPrice)', page,
+                      'ستون قیمت دلاری باید از قالب‌کنندهٔ واقعی سه‌رقمی استفاده کند')
+        self.assertIn('window.formatEntryUsdPrice = formatEntryUsdPrice', logic)
+        self.assertNotIn('purchaseUsdPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })', page)
+
+        # اجرای همان تابع واقعی، نه تکرار تنظیمات آن در آزمون:
+        # گردکردن، حفظ صفر پایانی، صفر و نبود مقدار.
+        script = r"""
+        const assert = require('assert');
+        const fs = require('fs');
+        const vm = require('vm');
+        const context = { window: {}, React: {} };
+        vm.createContext(context);
+        vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context);
+        const format = context.window.formatEntryUsdPrice;
+        assert.strictEqual(typeof format, 'function');
+        assert.strictEqual(format(1.234567), '1.235');
+        assert.strictEqual(format(1.2), '1.200');
+        assert.strictEqual(format(0), '0.000');
+        assert.strictEqual(format(null), '—');
+        assert.strictEqual(format(undefined), '—');
+        assert.strictEqual(format(NaN), '—');
+        """
+        result = subprocess.run(('node', '-e', script, str(LOGIC)), capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_price_cells_show_currency_units_and_dollar_icon(self):
         page = _read(PAGE)
         self.assertIn('data-lucide="dollar-sign"', page,
