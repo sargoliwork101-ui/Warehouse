@@ -403,7 +403,11 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         const confirmed = await dialog.ask("حذف قطعه", "آیا از حذف این قطعه از انبار اطمینان دارید؟", "danger");
         if(confirmed) { 
             try { 
-                await fetchAPI(`/delete/${id}?username=${user.username}`, { method: 'DELETE' }); 
+                const { ok, status, data } = await fetchAPI(`/delete/${id}?username=${encodeURIComponent(user?.username || '')}`, { method: 'DELETE' });
+                if (!ok) {
+                    notify.show(status === 409 ? 'امکان حذف نیست' : 'خطا', data?.error || 'مشکل در حذف قطعه', 'error');
+                    return;
+                }
                 loadData(); 
                 notify.show('حذف شد', 'قطعه با موفقیت حذف شد و در تاریخچه ثبت گردید.', 'success'); 
             } catch(e) {

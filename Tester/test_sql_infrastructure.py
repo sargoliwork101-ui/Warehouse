@@ -191,20 +191,48 @@ class SqlInfrastructureTest(FlowBase):
         self.assertEqual(self.add_part(qty=10).status_code, 200)
         part_id = self.get("/api/parts").get_json()[0]["id"]
         proj = self.post("/api/projects/save", {"name": "برد کنترل"}).get_json()
+        # درج تکراری همان قطعه در یک پروژه نباید نام پروژه را دو بار بیاورد
         self.assertEqual(
             self.post(
                 "/api/projects/save_details",
-                {"project_id": proj["id"], "bom": [{"part_id": part_id, "required_qty": 2}], "costs": []},
+                {
+                    "project_id": proj["id"],
+                    "bom": [
+                        {"part_id": part_id, "required_qty": 2},
+                        {"part_id": part_id, "required_qty": 3},
+                    ],
+                    "costs": [],
+                },
             ).status_code,
             200,
         )
         blocked = self.client.delete(f"/api/delete/{part_id}", headers=self.headers)
         self.assertEqual(blocked.status_code, 409)
-        self.assertIn("برد کنترل", blocked.get_json()["error"])
+        body = blocked.get_json()
+        self.assertEqual(body["projects"], ["برد کنترل"])
+        self.assertEqual(body["error"].count("برد کنترل"), 1)
+        self.assertIn("پروژهٔ «برد کنترل»", body["error"])
         # قطعه و BOM هر دو باید دست‌نخورده بمانند
         self.assertEqual(len(self.get("/api/parts").get_json()), 1)
         details = self.get(f"/api/projects/{proj['id']}/details").get_json()
-        self.assertEqual(len(details["bom"]), 1)
+        self.assertEqual(len(details["bom"]), 2)
+
+        # بیش از ۵ پروژه → فقط ۵ نام مرتب‌شده و اشاره به «و پروژه‌های دیگر»
+        for i in range(1, 7):
+            p = self.post("/api/projects/save", {"name": f"پروژه {i}"}).get_json()
+            self.assertEqual(
+                self.post(
+                    "/api/projects/save_details",
+                    {"project_id": p["id"], "bom": [{"part_id": part_id, "required_qty": 1}], "costs": []},
+                ).status_code,
+                200,
+            )
+        many = self.client.delete(f"/api/delete/{part_id}", headers=self.headers)
+        self.assertEqual(many.status_code, 409)
+        many_body = many.get_json()
+        self.assertEqual(len(many_body["projects"]), 5)
+        self.assertEqual(many_body["projects"], sorted(many_body["projects"]))
+        self.assertIn("و پروژه‌های دیگر", many_body["error"])
 
     def test_offline_setup_ships_db_migrations_module(self):
         import offline_setup
@@ -216,6 +244,47 @@ class SqlInfrastructureTest(FlowBase):
             resp = self.post("/api/projects/save", {"name": "تست"})
         self.assertEqual(resp.status_code, 500)
         self.assertNotIn("SECRET_SQL_TABLE_XYZ", resp.get_data(as_text=True))
+
+
+class DeleteBlockedUiTest(unittest.TestCase):
+    def test_delete_part_blocked_shows_error_in_ui(self):
+        import json
+        import shutil
+        import subprocess
+        from flask_test_server import TestServer
+
+        if not shutil.which("node"):
+            self.skipTest("Node.js در دسترس نیست")
+        probe = subprocess.run(["node", "-e", "require('jsdom')"], capture_output=True)
+        if probe.returncode != 0:
+            self.skipTest("jsdom نصب نیست")
+
+        srv = TestServer().start()
+        try:
+            db = srv.db
+            db.raw.execute(
+                "INSERT INTO parts (val, quantity, toman_price, vendor_name, buy_date, type, package, storage_location, part_code) "
+                "VALUES ('10k', 5, 1000, 'V', '2026-01-01', 'Resistor', '0805', 'A1', 'RES000000777')"
+            )
+            part_id = db.raw.execute("SELECT id FROM parts WHERE part_code='RES000000777'").fetchone()[0]
+            db.raw.execute("INSERT INTO projects (name, description) VALUES ('برد کنترل', '')")
+            proj_id = db.raw.execute("SELECT id FROM projects WHERE name='برد کنترل'").fetchone()[0]
+            db.raw.execute(
+                "INSERT INTO project_bom (project_id, part_id, quantity) VALUES (?, ?, 2)",
+                (proj_id, part_id),
+            )
+            db.commit()
+
+            script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_entry_delete_blocked.js")
+            res = subprocess.run(["node", script, srv.url, "برد کنترل", "RES000000777"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(res.returncode, 0, f"ui_entry_delete_blocked.js failed:\n{res.stderr[-800:]}")
+            report = json.loads(res.stdout.strip().splitlines()[-1])
+            self.assertEqual(report["deleteStatus"], 409)
+            self.assertTrue(report["blockedToastOk"])
+            self.assertFalse(report["falseSuccessShown"])
+            self.assertTrue(report["rowStillPresent"])
+        finally:
+            srv.stop()
 
 
 if __name__ == "__main__":

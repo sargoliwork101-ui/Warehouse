@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات ماژول `entry`
 
+- ۰.۱۳۱ (اصلاح پیام خطای حذف) — ۲۰۲۶-۱۲-۲۳ — بررسی `{ ok, status, data }` پاسخ `DELETE /api/delete/<id>` در `logic.js` و `encodeURIComponent(username)`: در صورت خطا (مثل `409` به‌خاطر استفاده در BOM پروژه) به‌جای پیام سبز «حذف شد»، اعلان قرمز «امکان حذف نیست» با متن واقعی سرور نمایش داده می‌شود و لیست دست‌نخورده می‌ماند.
 - ۰.۱۳۱ — ۲۰۲۶-۱۲-۲۳ — ارتقای اسکرول `logic.js` (۴۵۸ خط) به Keyset Cursor (`after_id` + `include_counts=0`) برای دریافت مرحلهٔ بعدی در ۱ کوئری SQL بدون `COUNT(*)` تکراری.
 - ۰.۱۳۰ — ۲۰۲۶-۱۲-۲۳ — جایگزینی دریافت کامل `/parts` با فیلتر و صفحه‌بندی مرحله‌ای ۱۰۰تایی مستقیم از SQL (`paged=1&limit=100&offset=...`، `requestSeqRef`، `dupCandidates` در کل جدول SQL در `logic.js` ۴۵۰ خط؛ حذف `.slice` و نمایش `totalPartsCount`/`filteredTotal`/`isLoadingMore` در `page.jsx` ۴۰۴ خط).
 - ۰.۱۲۹ — ۲۰۲۶-۱۲-۲۳ — حذف فیلتر پنهان دسته‌بندی از `filteredParts` (`logic.js`) تا بدون فیلتر همهٔ دسته‌ها نمایش داده شوند، و افزودن بارگذاری ۱۰۰تایی با اسکرول (`ENTRY_PAGE_BATCH_SIZE = 100`، `onScroll` + `IntersectionObserver` + دکمهٔ کمکی و بازآفرینی `useLucide` در `page.jsx`).

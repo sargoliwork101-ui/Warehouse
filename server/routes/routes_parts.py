@@ -498,17 +498,25 @@ def register_parts_routes(app, server_state):
             if part:
                 # حفاظت از یکپارچگی BOM: قطعهٔ درگیر در پروژه‌ها نباید بی‌سروصدا حذف شود
                 cursor.execute(
-                    "SELECT p.name FROM project_bom pb JOIN projects p ON p.id = pb.project_id "
-                    "WHERE pb.part_id = %s LIMIT 5",
+                    "SELECT DISTINCT p.name FROM project_bom pb JOIN projects p ON p.id = pb.project_id "
+                    "WHERE pb.part_id = %s ORDER BY p.name LIMIT 6",
                     (id,),
                 )
                 used_in = [r['name'] for r in cursor.fetchall()]
                 if used_in:
                     conn.rollback()
-                    names = "، ".join(used_in)
+                    shown = used_in[:5]
+                    extra = len(used_in) > 5
+                    names = "، ".join(shown)
+                    if len(shown) == 1:
+                        msg = f"این قطعه در پروژهٔ «{names}» استفاده شده است؛ ابتدا آن را از BOM پروژه بردارید."
+                    elif extra:
+                        msg = f"این قطعه در پروژه‌های «{names}» و پروژه‌های دیگر استفاده شده است؛ ابتدا آن را از BOM پروژه‌ها بردارید."
+                    else:
+                        msg = f"این قطعه در پروژه‌های «{names}» استفاده شده است؛ ابتدا آن را از BOM پروژه‌ها بردارید."
                     return jsonify({
-                        "error": f"این قطعه در پروژه‌های «{names}» استفاده شده است؛ ابتدا آن را از BOM پروژه بردارید.",
-                        "projects": used_in,
+                        "error": msg,
+                        "projects": shown,
                     }), 409
 
                 # ثبت عملیات حذف در جدول لاگ با تمام جزئیات
