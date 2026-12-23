@@ -27,12 +27,16 @@ except ImportError:
 class DatabaseInitTest(unittest.TestCase):
     def setUp(self):
         self.db = FakeConnection()
+        self._orig_getter = database.get_db_connection
+        self._orig_error = database.mysql.connector.Error
         database.get_db_connection = lambda: self.db
         database.mysql.connector.Error = FakeMySQLError
         self._orig_config = database.DB_CONFIG
         database.DB_CONFIG = {"host": "t", "user": "t", "password": "t", "database": "t", "port": 3306}
 
     def tearDown(self):
+        database.get_db_connection = self._orig_getter
+        database.mysql.connector.Error = self._orig_error
         database.DB_CONFIG = self._orig_config
         self.db.close()
 

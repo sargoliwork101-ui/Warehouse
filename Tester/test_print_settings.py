@@ -100,7 +100,7 @@ class PrintSettingsApiTest(FlowBase):
         self.assertEqual(self.post('/api/print-settings', payload).status_code, 400)
 
     def test_table_is_created_without_touching_data(self):
-        database.get_db_connection = lambda: self.db
+        # FlowBase.setUp خودش database.get_db_connection را به self.db وصل و در tearDown برمی‌گرداند
         self.db.raw.execute('INSERT INTO parts (val, quantity) VALUES (?, ?)', ('نگه‌داشته', 9))
         self.db.commit()
         database.init_db()
