@@ -920,6 +920,28 @@
   2. `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند پوشه طرح‌واره‌های `OOXML_XSD_DIR`).
   3. `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice / `OFFICE_KIT_MODULE`).
 
+### ۰.۱۳۰ — فیلتر و صفحه‌بندی مرحله‌ای ۱۰۰تایی سمت سرور (SQL `LIMIT`/`OFFSET`) برای فهرست ورود قطعه (۲۰۲۶-۱۲-۲۳)
+
+**درخواست کاربر:** به جای دریافت کامل فهرست و برش در سمت رابط (`slice`)، دستور فیلتر و جستجو مستقیماً به SQL ارسال شود تا SQL نتایج مطابق را برگرداند و اگر تعداد بیش از ۱۰۰ مورد بود، مرحله‌به‌مرحله (۱۰۰تایی) دریافت شود.
+
+**تست قرمز ← سبز (قانون ۲):**
+- `Tester/test_parts_sql_pagination.py` (جدید — ۵ تست): سازگاری پاسخ آرایه‌ای قدیمی بدون `paged=1`، صفحه‌بندی ۱۰۰تایی `limit=100`/`offset=0`/`offset=100` بدون هم‌پوشانی و با مرتب‌سازی `id DESC`، فیلترهای ترکیبی `tokens` با پرانتز و ارقام فارسی/انگلیسی (`۱۰k` ↔ `10k`) و فیلترهای ستونی `code`/`specs` و escape کردن `%`، رد پارامترهای نامعتبر و تلاش SQL injection با `400`، و بررسی وجود `server/core/parts_query.py` در لیست بسته‌بندی `offline_setup.py`.
+- `Tester/ui_entry_pagination.js`: رصد واقعی `w.fetch` و قفل ارسال `GET /api/parts?paged=1&limit=100&offset=0`، `offset=100` هنگام اسکرول، `tokens=...Capacitor` هنگام جستجو و بازگشت به `offset=0` پس از پاک‌سازی.
+- `Tester/test_entry_overlay.py`: به‌روزرسانی `test_no_hidden_category_filter_and_batch_size_100` برای بررسی `paged=1`، `totalPartsCount` و `loadMoreParts`.
+- اجرای قرمز پیش از پیاده‌سازی فرانت‌اند/رفع `FlowBase`: `FAILED (failures=2, errors=1)` و سپس پس از پیاده‌سازی `5/5 OK` در `test_parts_sql_pagination.py` و `11/11 OK` در `test_entry_overlay.py`.
+- اجرای کامل `Tester/run_all_tests.py` (قانون ۱۳): **`659 موفق | 0 شکست | 0 خطای اجرا | 15 رد‌شده | 0 شکست مورد انتظار | 0 موفقیت غیرمنتظره`** (خروج `0`؛ ۱۵ مورد رد‌شده مربوط به نبود ابزارهای اختیاری مانند Chromium در محیط فعلی).
+
+**تغییرات کد:**
+- `server/core/parts_query.py` (جدید، ۲۲۹ خط): سازندهٔ خالص کوئری SQL پارامتری با allowlist ستون‌ها (`FIELD_COLUMNS` و `SPEC_FILTER_COLUMNS`)، سقف `MAX_PAGE_SIZE=200` / `MAX_TOKENS=200` / `MAX_DEPTH=30`، نرمال‌سازی ANSI (`REPLACE`/`LOWER`/`COALESCE`) و ارقام فارسی/انگلیسی، `LIKE ... ESCAPE '!'` و پرانتزهای تو در تو با پیام خطای فارسی. از `OR` روی ستون‌ها به‌جای `CONCAT` چندآرگومانی استفاده شد تا هم روی MySQL و هم روی `FakeConnection` (SQLite) سازگار باشد.
+- `server/routes/routes_parts.py`: در `GET /api/parts` وقتی `paged=1` ارسال شود، `COUNT(*)` کل و فیلترشده و سپس `SELECT * FROM parts [WHERE ...] ORDER BY id DESC LIMIT %s OFFSET %s` اجرا و `{items, total, total_all, limit, offset, has_more}` برگردانده می‌شود (خطای اعتبارسنجی ← `400`). درخواست‌های قدیمی بدون `paged=1` همان آرایهٔ JSON کامل را دریافت می‌کنند تا سایر مصرف‌کننده‌ها (`projects`، `withdraw`، `receipts` و تست‌ها) تغییر نکنند.
+- `offline_setup.py` (خط ۲۶): افزودن `'server/core/parts_query.py'` به فهرست فایل‌های بسته‌بندی EXE و نسخهٔ پرتابل.
+- `static/js/entry/logic.js` (۴۵۰ خط): جایگزینی دریافت کامل `/parts` با `fetchPartsPage` صفحه‌بندی‌شده (`paged=1&limit=100&offset=...`)، محافظت ضد-پاسخ-کهنه با `requestSeqRef`، تأخیر کوتاه `80ms` هنگام تایپ در فیلترهای ستونی و اجرای فوری با تغییر `tokens`، حفظ اعتبارسنجی محلی `EntrySearchEngine.compile` برای پرانتز ناقص بدون ارسال کوئری نامعتبر به SQL، و بررسی هوشمند مشابهت قطعات در کل جدول SQL (`dupCandidates` با `limit=50`).
+- `static/js/entry/page.jsx` (۴۰۴ خط): حذف `slice` سمت رابط؛ رندر مستقیم ردیف‌های برگشتی SQL، نمایش `totalPartsCount` در سربرگ، نوار ادامه `نمایش X از Y قطعه` با `isLoadingMore` و بارگذاری خودکار مرحلهٔ بعدی (`offset = partsList.length`) با اسکرول / `IntersectionObserver`.
+- `static/js/core/user-guide.jsx` (قانون ۱۴): به‌روزرسانی توضیح بخش `entry` برای فیلتر و صفحه‌بندی ۱۰۰تایی سمت SQL.
+- بازسازی پیش‌کامپایل (`node tools/build_jsx.js --check` ← `تازه: 38 فایل`) و افزایش نسخه `0.129 → 0.130` در ۶۶ فایل نسخه‌دار.
+- **محدودیت و نکتهٔ عملکردی (قانون ۱۲):** فیلترهای متنی از `LIKE '%...%'` استفاده می‌کنند که روی ده‌ها هزار ردیف خوب کار می‌کند؛ برای انبارهای بسیار بزرگ با صدها هزار ردیف می‌توان ایندکس یا ستون جستجوی نرمال‌شده اضافه کرد. درخواست‌های سایر صفحات (`withdraw`، `projects`، `receipts`) همچنان از حالت سازگار بدون `paged=1` استفاده می‌کنند.
+- **بازگشت (قانون ۱۲):** با `git revert` این کامیت و اجرای `node tools/build_jsx.js` قابل برگشت است.
+
 ### ۰.۱۲۹ — نمایش همهٔ دسته‌ها بدون فیلتر پنهان در ورود قطعه + بارگذاری ۱۰۰تایی با اسکرول (۲۰۲۶-۱۲-۲۳)
 
 **درخواست کاربر (همراه تصویر `image-5.png` با ۴۳ قطعه که فقط ۴ ردیف نشان می‌داد):**

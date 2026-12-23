@@ -187,8 +187,12 @@ class EntryOverlayStructureTest(unittest.TestCase):
                          'نباید فیلتر پنهان دسته‌بندی از فرم بسته روی لیست اعمال شود')
         self.assertIn('ENTRY_PAGE_BATCH_SIZE = 100', logic,
                       'اندازهٔ دستهٔ بارگذاری لیست باید روی ۱۰۰ تعریف شود')
-        self.assertIn('visibleParts', page,
-                      'فهرست صفحه باید بر اساس visibleParts (۱۰۰تایی) رندر شود')
+        self.assertIn('paged=1', logic,
+                      'درخواست فهرست باید صفحه‌بندی SQL (paged=1) بفرستد')
+        self.assertIn('totalPartsCount', page,
+                      'شمارش کل سربرگ باید از total_all سرور (SQL COUNT) خوانده شود')
+        self.assertIn('loadMoreParts', page,
+                      'بارگذاری دستهٔ بعدی باید از سرور درخواست شود')
         self.assertIn('visibleParts.length', page,
                       'useLucide باید هنگام بارگذاری دستهٔ بعدی آیکون‌های ردیف‌های جدید را بسازد')
 

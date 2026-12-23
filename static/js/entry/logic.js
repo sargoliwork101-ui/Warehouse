@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.129
+// نسخه: 0.130
 // فایل: entry/logic.js
 // تغییرات: 
 // - رفع خطاهای سینتکسی مربوط به کاراکترهای اسکیپ شده در نسخه قبلی.
@@ -43,37 +43,107 @@ const createEmptyEntryForm = (type = "Resistor", defaultUnit = "") => ({
 });
 
 const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [], onSaved }) => {
-    // --- استیت‌های داده ---
     const [formData, setFormData] = useState(() => createEmptyEntryForm());
     const [partsList, setPartsList] = useState([]);
+    const [dupCandidates, setDupCandidates] = useState([]);
+    const [totalPartsCount, setTotalPartsCount] = useState(0);
+    const [filteredTotal, setFilteredTotal] = useState(0);
+    const [hasMoreParts, setHasMoreParts] = useState(false);
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [contacts, setContacts] = useState([]);
-    
-    // --- استیت‌های فیلتر ---
     const [codeFilter, setCodeFilter] = useState("");
-    
-    // فیلتر مشخصات: آرایه‌ای از شرط‌ها
-    const [specConditions, setSpecConditions] = useState([
-        { id: 1, value: '', logic: 'AND' }
-    ]);
-
-    const [activeFilterPopup, setActiveFilterPopup] = useState(null); 
+    const [specConditions, setSpecConditions] = useState([{ id: 1, value: '', logic: 'AND' }]);
+    const [activeFilterPopup, setActiveFilterPopup] = useState(null);
     const [errors, setErrors] = useState({});
     const [showSummary, setShowSummary] = useState(false);
-    const [linkInput, setLinkInput] = useState(""); 
-    
+    const [linkInput, setLinkInput] = useState("");
+    const requestSeqRef = useRef(0);
+    const loadingMoreRef = useRef(false);
     const notify = useNotify();
     const dialog = useDialog();
 
-    // --- بارگذاری اطلاعات ---
-    const loadData = useCallback(async () => { 
-        try { 
-            const [partsRes, contactsRes] = await Promise.all([fetchAPI('/parts'), fetchAPI('/contacts')]);
-            if(partsRes.ok) setPartsList(Array.isArray(partsRes.data) ? partsRes.data : []);
-            if(contactsRes.ok) setContacts(Array.isArray(contactsRes.data) ? contactsRes.data : []);
-        } catch(e){} 
+    const entrySearch = useMemo(() => window.EntrySearchEngine.compile(entrySearchTokens, p => getPartCode(p, globalConfig)), [entrySearchTokens, globalConfig]);
+
+    const buildPartsUrl = useCallback((offset, tokens, code, specs) => {
+        const params = new URLSearchParams({ paged: '1', limit: String(ENTRY_PAGE_BATCH_SIZE), offset: String(offset) });
+        if (tokens.length) params.set('tokens', JSON.stringify(tokens));
+        if (code.trim()) params.set('code', code.trim());
+        const validSpecs = specs.filter(c => c.value && c.value.trim() !== '').map(c => ({ value: c.value, logic: c.logic }));
+        if (validSpecs.length) params.set('specs', JSON.stringify(validSpecs));
+        return `/parts?${params.toString()}`;
     }, []);
-    
-    useEffect(() => { loadData(); }, [loadData]);
+
+    // دریافت مرحله‌ای (۱۰۰تایی) مستقیم از SQL؛ در صورت تغییر سریع فیلتر، پاسخ قدیمی نادیده گرفته می‌شود.
+    const fetchPartsPage = useCallback(async (offset = 0, append = false) => {
+        if (append && loadingMoreRef.current) return;
+        const seq = ++requestSeqRef.current;
+        if (append) { loadingMoreRef.current = true; setIsLoadingMore(true); }
+        try {
+            const url = buildPartsUrl(offset, entrySearchTokens, codeFilter, specConditions);
+            const res = await fetchAPI(url);
+            if (seq !== requestSeqRef.current) return;
+            if (res.ok && res.data && Array.isArray(res.data.items)) {
+                const { items, total, total_all, has_more } = res.data;
+                setPartsList(prev => {
+                    if (!append) return items;
+                    const seen = new Set(prev.map(p => p.id));
+                    return [...prev, ...items.filter(p => !seen.has(p.id))];
+                });
+                setFilteredTotal(Number(total || 0));
+                setTotalPartsCount(Number(total_all || 0));
+                setHasMoreParts(Boolean(has_more));
+            }
+        } catch (e) {
+            if (seq === requestSeqRef.current && append) notify.show('خطا', 'دریافت ادامهٔ فهرست از سرور انجام نشد.', 'error');
+        } finally {
+            if (append) { loadingMoreRef.current = false; setIsLoadingMore(false); }
+        }
+    }, [buildPartsUrl, entrySearchTokens, codeFilter, specConditions, notify]);
+
+    const loadData = useCallback(async () => {
+        try {
+            const [, contactsRes] = await Promise.all([fetchPartsPage(0, false), fetchAPI('/contacts')]);
+            if (contactsRes.ok) setContacts(Array.isArray(contactsRes.data) ? contactsRes.data : []);
+        } catch (e) {}
+    }, [fetchPartsPage]);
+
+    const loadMoreParts = useCallback(() => {
+        if (!hasMoreParts || loadingMoreRef.current || entrySearch.error) return;
+        fetchPartsPage(partsList.length, true);
+    }, [hasMoreParts, entrySearch.error, fetchPartsPage, partsList.length]);
+
+    // بارگذاری اولیه فروشندگان
+    useEffect(() => {
+        fetchAPI('/contacts').then(res => { if (res.ok) setContacts(Array.isArray(res.data) ? res.data : []); }).catch(() => {});
+    }, []);
+
+    // ارسال فیلترهای فعال مستقیم به SQL (با تأخیر کوتاه برای تایپ نرم)
+    useEffect(() => {
+        if (entrySearch.error) return undefined;
+        const hasTypingFilter = codeFilter.trim() !== '' || specConditions.some(c => c.value && c.value.trim() !== '');
+        const delay = hasTypingFilter ? 80 : 0;
+        const timer = setTimeout(() => { fetchPartsPage(0, false); }, delay);
+        return () => clearTimeout(timer);
+    }, [entrySearchTokens, codeFilter, specConditions, entrySearch.error, fetchPartsPage]);
+
+    // بررسی مشابهت در کل جدول SQL (نه فقط ۱۰۰ ردیف اول بارگذاری‌شده)
+    useEffect(() => {
+        const val = String(formData.val || '').trim();
+        if (!val || !formData.type || formData.id) { setDupCandidates([]); return undefined; }
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            try {
+                const tok = JSON.stringify([
+                    { type: 'condition', field: 'category', value: formData.type },
+                    { type: 'AND' },
+                    { type: 'condition', field: 'name', value: val },
+                ]);
+                const res = await fetchAPI(`/parts?paged=1&limit=50&offset=0&tokens=${encodeURIComponent(tok)}`);
+                if (!cancelled && res.ok && res.data && Array.isArray(res.data.items)) setDupCandidates(res.data.items);
+            } catch (e) {}
+        }, 200);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [formData.val, formData.type, formData.id]);
 
     useEffect(() => {
         const handleClickOutside = (e) => {
@@ -85,25 +155,23 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // --- تشخیص تکراری ---
+    // --- تشخیص تکراری روی ترکیب ردیف‌های نمایش‌داده‌شده و نتیجهٔ SQL ---
     const duplicates = useMemo(() => {
         if (!formData.val || !formData.type) return [];
         const clean = (str) => String(str || '').toLowerCase().replace(/\s+/g, '');
         const formFullVal = clean(formData.val + (formData.unit && formData.unit !== '-' ? formData.unit : ''));
-        
-        return partsList.filter(p => {
+        const merged = [...partsList, ...dupCandidates];
+        const seen = new Set();
+        return merged.filter(p => {
+            if (!p || seen.has(p.id)) return false;
+            seen.add(p.id);
             if (formData.id && p.id === formData.id) return false;
-            const pType = clean(p.type);
-            const pVal = clean(p.val);
-            const matchType = pType === clean(formData.type);
-            const matchVal = pVal === formFullVal;
-            if (!matchType || !matchVal) return false;
-            if (formData.pkg && p.package) {
-                if (clean(p.package) !== clean(formData.pkg)) return false;
-            }
+            if (clean(p.type) !== clean(formData.type)) return false;
+            if (clean(p.val) !== formFullVal) return false;
+            if (formData.pkg && p.package && clean(p.package) !== clean(formData.pkg)) return false;
             return true;
         });
-    }, [formData.val, formData.unit, formData.pkg, formData.type, partsList, formData.id]);
+    }, [formData.val, formData.unit, formData.pkg, formData.type, partsList, dupCandidates, formData.id]);
 
     // --- مدیریت شرط‌های جستجو ---
     const addSpecCondition = () => {
@@ -131,65 +199,8 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         ));
     };
 
-    const entrySearch = useMemo(() => window.EntrySearchEngine.compile(entrySearchTokens, p => getPartCode(p, globalConfig)), [entrySearchTokens, globalConfig]);
-
-    // --- فیلتر کردن لیست (موتور اصلی: فقط با فیلترهای صفحه؛ بدون فیلتر پنهان دستهٔ فرم) ---
-    const filteredParts = useMemo(() => {
-        const normalize = (s) => s ? String(s).toLowerCase().replace(/,/g, '').trim() : '';
-        const filterCode = normalize(codeFilter);
-
-        // فقط شرط‌هایی که مقدار دارند را در نظر می‌گیریم
-        const validConditions = specConditions.filter(c => c.value.trim() !== '');
-
-        if (!Array.isArray(partsList)) return [];
-
-        return partsList.filter(p => {
-            if (!p) return false;
-
-            // 1. جستجوی اصلی بالای صفحه (در نبود فیلتر، همهٔ دسته‌ها و قطعات نمایش داده می‌شوند)
-            if (!entrySearch.matches(p)) return false;
-
-            // 2. فیلتر کد اختصاصی (جداگانه)
-            if (filterCode) {
-                const pCode = normalize(getPartCode(p, globalConfig));
-                if (!pCode.includes(filterCode)) return false;
-            }
-
-            // 3. فیلتر پیشرفته مشخصات (Query Builder)
-            if (validConditions.length > 0) {
-                const partAllSpecs = (
-                    normalize(p.val) + " " +
-                    normalize(p.package) + " " +
-                    normalize(p.storage_location) + " " +
-                    normalize(p.tech) + " " +
-                    normalize(p.watt) + " " +
-                    normalize(p.tolerance)
-                );
-
-                let finalResult = false;
-
-                validConditions.forEach((condition, index) => {
-                    const term = normalize(condition.value);
-                    const isMatch = partAllSpecs.includes(term);
-
-                    if (index === 0) {
-                        finalResult = isMatch;
-                    } else {
-                        // اعمال منطق نسبت به نتیجه قبلی
-                        if (condition.logic === 'AND') {
-                            finalResult = finalResult && isMatch;
-                        } else {
-                            finalResult = finalResult || isMatch;
-                        }
-                    }
-                });
-
-                if (!finalResult) return false;
-            }
-            
-            return true;
-        });
-    }, [partsList, specConditions, codeFilter, globalConfig, entrySearch]);
+    // داده‌ها مستقیماً از SQL با فیلتر و صفحه‌بندی ۱۰۰تایی برگشت داده می‌شوند.
+    const filteredParts = partsList;
 
     // --- گزینه‌های داینامیک ---
     const vendorOptions = useMemo(() => {
@@ -420,7 +431,8 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         errors, setErrors,
         showSummary, setShowSummary,
         linkInput, setLinkInput,
-        duplicates, filteredParts, entrySearch, loadData,
+        duplicates, filteredParts, totalPartsCount, filteredTotal, hasMoreParts, isLoadingMore, loadMoreParts,
+        entrySearch, loadData,
         vendorOptions, locationOptions,
         currentConfig,
         handleChange, preventNonNumeric,

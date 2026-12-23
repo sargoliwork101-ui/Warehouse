@@ -10,6 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const errors = [];
   vc.on('jsdomError', e => errors.push(e.message));
 
+  const partsRequests = [];
   const dom = await JSDOM.fromURL(base.href, {
     runScripts: 'dangerously',
     resources: 'usable',
@@ -19,6 +20,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       w.fetch = (input, init) => {
         const target = new URL(typeof input === 'string' ? input : input.url, base);
         if (['localhost', '127.0.0.1'].includes(target.hostname)) target.host = base.host;
+        if (target.pathname === '/api/parts') partsRequests.push(target.search);
         return fetch(target, init);
       };
     },
@@ -63,6 +65,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // ۱. بدون هیچ فیلتری باید هم مقاومت، هم خازن و هم آی‌سی در همان ۱۰۰ ردیف اول باشند
   const headerText = d.querySelector('.entry-page-container header').textContent;
   assert(headerText.includes(String(totalExpected)), `header count must show total ${totalExpected}: ${headerText}`);
+  assert(partsRequests.some(q => q.includes('paged=1') && q.includes('limit=100') && q.includes('offset=0')),
+    `initial load must request SQL page offset=0: ${JSON.stringify(partsRequests)}`);
   const initialRows = getRows();
   assert.strictEqual(initialRows.length, 100, `initial batch must be 100 rows, got ${initialRows.length}`);
   const joinedInitial = initialRows.map(r => r.textContent).join(' ');
@@ -70,16 +74,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(joinedInitial.includes('Capacitor'), 'Capacitor missing without filter');
   assert(joinedInitial.includes('IC'), 'IC missing without filter');
 
-  // ۲. شبیه‌سازی اسکرول به انتهای لیست ← ۱۰۰ تای بعدی (باقیمانده) اضافه می‌شود
+  // ۲. شبیه‌سازی اسکرول به انتهای لیست ← درخواست SQL با offset=100 برای دریافت ۵۰ ردیف بعدی
   const scroller = d.querySelector('.entry-list-scroll');
   Object.defineProperty(scroller, 'scrollHeight', { value: 3000, configurable: true });
   Object.defineProperty(scroller, 'clientHeight', { value: 600, configurable: true });
   Object.defineProperty(scroller, 'scrollTop', { value: 2350, configurable: true, writable: true });
   scroller.dispatchEvent(new w.Event('scroll', { bubbles: true }));
   await waitFor(() => getRows().length === totalExpected, `scroll should load all ${totalExpected} rows`);
+  assert(partsRequests.some(q => q.includes('paged=1') && q.includes('offset=100')),
+    `scroll must request SQL page offset=100: ${JSON.stringify(partsRequests)}`);
   assert(!d.querySelector('[data-testid="entry-load-more"]'), 'load-more control should disappear once all rows shown');
 
-  // ۳. فیلتر جستجوی بالا فقط نتایج منطبق را می‌آورد و با پاک‌سازی به ۱۰۰ ردیف اول برمی‌گردد
+  // ۳. فیلتر جستجوی بالا مستقیم به SQL ارسال می‌شود و فقط نتایج منطبق را می‌آورد
   const panel = d.querySelector('[aria-label="جستجوی قطعات"]');
   const box = panel.querySelector('[aria-label="عبارت جستجو"]');
   const fieldSel = panel.querySelector('select');
@@ -88,6 +94,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   setInput(box, 'Capacitor');
   clickBtn('افزودن شرط', panel);
   await waitFor(() => getRows().length > 0 && getRows().length < totalExpected, 'filtered rows');
+  assert(partsRequests.some(q => q.includes('tokens=') && q.includes('Capacitor')),
+    `search filter must be sent to SQL: ${JSON.stringify(partsRequests)}`);
   assert(getRows().every(r => r.textContent.includes('Capacitor')), 'filtered rows must all be Capacitor');
 
   panel.querySelector('button[aria-label="پاک کردن جستجو"]').click();

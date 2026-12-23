@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.129
+// نسخه: 0.130
 // فایل: EntryPage.jsx
 // تغییرات:
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۵ستونه و تمام فیلترها/دکمه‌های فعلی.
@@ -18,7 +18,6 @@ const EntryPage = (props) => {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formBaseline, setFormBaseline] = useState('');
     const batchSize = window.ENTRY_PAGE_BATCH_SIZE || 100;
-    const [visibleCount, setVisibleCount] = useState(batchSize);
     const captureBaselineRef = useRef(false);
     const loadMoreRef = useRef(null);
     const dialog = useDialog();
@@ -31,7 +30,7 @@ const EntryPage = (props) => {
 
     const logic = useEntryPageLogic({ ...props, entrySearchTokens, onSaved: handleSaved });
     const {
-        formData, partsList,
+        formData, partsList, totalPartsCount, filteredTotal, hasMoreParts, isLoadingMore, loadMoreParts,
         codeFilter, setCodeFilter,
         specConditions, addSpecCondition, removeSpecCondition, updateSpecCondition, toggleSpecLogic,
         activeFilterPopup, toggleFilterPopup, clearFilterGroup,
@@ -53,32 +52,25 @@ const EntryPage = (props) => {
         }
     }, [isFormOpen, formData, linkInput]);
 
-    const visibleParts = filteredParts.slice(0, visibleCount);
-    const hasMoreParts = filteredParts.length > visibleParts.length;
-    const loadNextBatch = useCallback(() => {
-        setVisibleCount(prev => Math.min(prev + batchSize, filteredParts.length));
-    }, [batchSize, filteredParts.length]);
+    const visibleParts = filteredParts;
 
-    // با تغییر فیلترها نمایش از ۱۰۰ ردیف اول شروع شود تا لیست سریع و مرتب بماند.
-    useEffect(() => { setVisibleCount(batchSize); }, [batchSize, entrySearchTokens, codeFilter, specConditions]);
-
-    // بارگذاری خودکار ۱۰۰ تای بعدی هنگام رسیدن به انتهای اسکرول (هم اسکرول ستون و هم پنجره).
+    // بارگذاری خودکار ۱۰۰ تای بعدی از SQL هنگام رسیدن به انتهای اسکرول (هم اسکرول ستون و هم پنجره).
     useEffect(() => {
         if (!hasMoreParts || typeof IntersectionObserver === 'undefined' || !loadMoreRef.current) return undefined;
         const obs = new IntersectionObserver((entries) => {
-            if (entries.some(entry => entry.isIntersecting)) loadNextBatch();
+            if (entries.some(entry => entry.isIntersecting)) loadMoreParts();
         }, { rootMargin: '180px' });
         obs.observe(loadMoreRef.current);
         return () => obs.disconnect();
-    }, [hasMoreParts, loadNextBatch]);
+    }, [hasMoreParts, loadMoreParts]);
 
     const handleListScroll = useCallback((e) => {
         if (!hasMoreParts) return;
         const el = e.currentTarget;
-        if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) loadNextBatch();
-    }, [hasMoreParts, loadNextBatch]);
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) loadMoreParts();
+    }, [hasMoreParts, loadMoreParts]);
 
-    // بازآفرینی آیکون‌های داخل صفحهٔ بازشونده و ردیف‌های تازه‌بارگذاری‌شدهٔ لیست.
+    // بازآفرینی آیکون‌های داخل صفحهٔ بازشونده و ردیف‌های تازه‌بارگذاری‌شدهٔ SQL.
     useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length, visibleParts.length]);
 
     const openNewPartOverlay = useCallback(() => {
@@ -298,7 +290,7 @@ const EntryPage = (props) => {
                 {formOverlay}
 
                 <header className="h-16 border-b border-white/5 flex items-center justify-end px-6 bg-black/20 backdrop-blur-md sticky top-0 z-10">
-                    <div className="flex items-center gap-3"><span className="text-xs text-nexus-accent font-bold">تعداد قطعات موجود: {partsList.length}</span><div className="w-2 h-2 rounded-full bg-nexus-primary animate-pulse"></div></div>
+                    <div className="flex items-center gap-3"><span className="text-xs text-nexus-accent font-bold">تعداد قطعات موجود: {totalPartsCount}</span><div className="w-2 h-2 rounded-full bg-nexus-primary animate-pulse"></div></div>
                 </header>
 
                 <div className="flex-1 p-6">
@@ -393,10 +385,10 @@ const EntryPage = (props) => {
                                             <div className="flex flex-col items-center"><span className="text-sm font-bold">نتیجه‌ای یافت نشد</span><span className="text-[10px]">شرط‌های جستجو را تغییر دهید</span></div>
                                         </div>
                                     )}
-                                    {hasMoreParts && (
+                                    {(hasMoreParts || isLoadingMore) && (
                                         <div ref={loadMoreRef} data-testid="entry-load-more" className="flex flex-wrap items-center justify-center gap-3 py-3 text-xs text-gray-400 border-t border-white/5">
-                                            <span>نمایش {visibleParts.length} از {filteredParts.length} قطعه</span>
-                                            <button type="button" onClick={loadNextBatch} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-nexus-accent border border-white/10 font-bold transition">نمایش {Math.min(batchSize, filteredParts.length - visibleParts.length)} مورد بعدی</button>
+                                            <span>نمایش {visibleParts.length} از {filteredTotal} قطعه</span>
+                                            <button type="button" disabled={isLoadingMore} onClick={loadMoreParts} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-nexus-accent border border-white/10 font-bold transition disabled:opacity-50">{isLoadingMore ? 'در حال بارگذاری...' : `نمایش ${Math.min(batchSize, Math.max(0, filteredTotal - visibleParts.length))} مورد بعدی`}</button>
                                         </div>
                                     )}
                                 </div>

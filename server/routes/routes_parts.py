@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.129
+# نسخه: 0.130
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -18,7 +18,14 @@ from flask import jsonify, request, Response
 
 import server.core.database as database
 import server.core.usd_sources as services
+from server.core.parts_query import build_parts_where, parse_pagination
 from server.routes.routes_common import current_username, get_current_jalali_date
+
+
+def _read_count(row) -> int:
+    if not row:
+        return 0
+    return int(row["cnt"] if isinstance(row, dict) else row[0])
 
 
 def register_parts_routes(app, server_state):
@@ -27,9 +34,50 @@ def register_parts_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute('SELECT * FROM parts ORDER BY id DESC')
-            parts = cursor.fetchall()
-            return jsonify(parts)
+            if request.args.get('paged') != '1':
+                cursor.execute('SELECT * FROM parts ORDER BY id DESC')
+                parts = cursor.fetchall()
+                return jsonify(parts)
+
+            try:
+                limit, offset = parse_pagination(
+                    request.args.get('limit'),
+                    request.args.get('offset'),
+                )
+                where_sql, params = build_parts_where(
+                    tokens_raw=request.args.get('tokens'),
+                    code_raw=request.args.get('code'),
+                    specs_raw=request.args.get('specs'),
+                )
+            except ValueError as exc:
+                return jsonify({"error": str(exc)}), 400
+
+            cursor.execute('SELECT COUNT(*) AS cnt FROM parts')
+            total_all = _read_count(cursor.fetchone())
+
+            if where_sql:
+                cursor.execute(f'SELECT COUNT(*) AS cnt FROM parts WHERE {where_sql}', tuple(params))
+                total = _read_count(cursor.fetchone())
+                cursor.execute(
+                    f'SELECT * FROM parts WHERE {where_sql} ORDER BY id DESC LIMIT %s OFFSET %s',
+                    tuple(params) + (limit, offset),
+                )
+            else:
+                total = total_all
+                cursor.execute(
+                    'SELECT * FROM parts ORDER BY id DESC LIMIT %s OFFSET %s',
+                    (limit, offset),
+                )
+
+            items = cursor.fetchall()
+            return jsonify({
+                "items": items,
+                "total": total,
+                "total_all": total_all,
+                "limit": limit,
+                "offset": offset,
+                "has_more": (offset + len(items)) < total,
+            })
         finally:
             cursor.close()
             conn.close()

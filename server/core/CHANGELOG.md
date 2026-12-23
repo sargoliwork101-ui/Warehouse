@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات server/core
 
+- ۰.۱۳۰ — ۲۰۲۶-۱۲-۲۳ — افزودن `parts_query.py` (سازندهٔ پارامتری کوئری SQL با `LIMIT`/`OFFSET`، allowlist ستون‌ها، پرانتزها، نرمال‌سازی ارقام فارسی/انگلیسی و `ESCAPE '!'`) و اضافه کردن آن به `offline_setup.py`.
 - ۰.۱۲۵ — در `local_mysql.py`: افزودن `GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;` در `--init-file`، تأیید واقعی اتصال با `database=clean_db` پس از `init_db()` و ترمیم خودکار نصب‌های `0.124` با نشانگر `grants_v2` در `local_mysql.json` (رفع خطای `1044`).
 - ۰.۱۲۴ — در `local_mysql.py`: راه‌اندازی اولیه با `--init-file` و بازیابی ساخت ناقص (رفع خطای `1130`).
 - ۰.۱۲۳ — افزودن `local_mysql.py` (چرخه حیات MySQL 8.0 x64 قابل‌حمل) و ثبت `stop_local_mysql()` در `services.py`.
