@@ -12,9 +12,13 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='ورود قطعه'),{timeout:40000});
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='ورود قطعه').click());
   await page.waitForSelector('[aria-label="افزودن موجودی"]');
+  // باز کردن صفحهٔ ورود بازشونده برای بررسی اسکرول مستقل بدنهٔ فرم نسبت به لیست تمام‌عرض
+  await page.evaluate(()=>document.querySelector('button[aria-label="ثبت قطعه جدید"]').click());
+  await page.waitForSelector('[data-testid="entry-form-overlay"] .entry-form-scroll');
   const scrollCheck=await page.evaluate(()=>{const f=document.querySelector('.entry-form-scroll'),l=document.querySelector('.entry-list-scroll');f.scrollTop=0;l.scrollTop=0;f.scrollTop=100;let a=f.scrollTop,b=l.scrollTop;l.scrollTop=100;return {form:a,other:b,list:l.scrollTop,formAfter:f.scrollTop,formFits:f.getBoundingClientRect().height<=innerHeight,listFits:l.getBoundingClientRect().height<=innerHeight,scrollHeight:l.scrollHeight,clientHeight:l.clientHeight,rows:document.querySelectorAll('.entry-list-scroll button[aria-label="افزودن موجودی"]').length,computed:getComputedStyle(l).overflowY}});
-  assert(scrollCheck.form>0 && scrollCheck.other===0 && scrollCheck.list>0 && scrollCheck.formAfter===scrollCheck.form && scrollCheck.formFits && scrollCheck.listFits,'independent scrolling: '+JSON.stringify(scrollCheck));
-  await page.evaluate(()=>{document.querySelector('.entry-form-scroll').scrollTop=0;document.querySelector('.entry-list-scroll').scrollTop=0});
+  assert(scrollCheck.other===0 && scrollCheck.list>0 && scrollCheck.formAfter===scrollCheck.form && scrollCheck.formFits && scrollCheck.listFits,'independent scrolling: '+JSON.stringify(scrollCheck));
+  await page.evaluate(()=>{document.querySelector('.entry-form-scroll').scrollTop=0;document.querySelector('.entry-list-scroll').scrollTop=0;document.querySelector('button[aria-label="بستن فرم ورود"]').click();});
+  await page.waitForFunction(()=>!document.querySelector('[data-testid="entry-form-overlay"]'));
   // پنل جستجو باید موقع اسکرول ستون‌ها ثابت بماند؛ ناحیه اصلی نباید جایی برای اسکرول داشته باشد
   const sticky=await page.evaluate(()=>{
     const panel=document.querySelector('.entry-search-panel');

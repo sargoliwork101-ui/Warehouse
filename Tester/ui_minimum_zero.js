@@ -21,7 +21,11 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
    await page.evaluate(()=>document.querySelector('button[aria-label="بستن راهنما"]').click());
    await page.waitForFunction(()=>!document.querySelector('[data-testid="user-guide"]'));
   }
+  await page.evaluate(()=>document.querySelector('button[aria-label="ثبت قطعه جدید"]').click());
+  await page.waitForSelector('.entry-form-scroll button[aria-label="راهنمای حداقل موجودی"]');
   await guide('.entry-form-scroll button[aria-label="راهنمای حداقل موجودی"]');
+  await page.evaluate(()=>document.querySelector('button[aria-label="بستن فرم ورود"]').click());
+  await page.waitForFunction(()=>!document.querySelector('[data-testid="entry-form-overlay"]'));
   await page.evaluate(()=>{const row=[...document.querySelectorAll('.entry-list-scroll .grid.grid-cols-12')].find(r=>r.textContent.includes('RES000000001'));row.querySelector('button[title="ویرایش"]').click()});
   await page.waitForFunction(()=>document.querySelector('.entry-form-scroll')?.textContent.includes('ذخیره تغییرات'));
   const minimum=await page.evaluateHandle(()=>[...document.querySelectorAll('.entry-form-scroll label')].find(el=>el.textContent.trim()==='حداقل *').parentElement.querySelector('input'));

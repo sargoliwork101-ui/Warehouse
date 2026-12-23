@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.126
+// نسخه: 0.127
 // فایل: entry/logic.js
 // تغییرات: 
 // - رفع خطاهای سینتکسی مربوط به کاراکترهای اسکیپ شده در نسخه قبلی.
@@ -33,15 +33,17 @@ const getPartCode = (p, globalConfig) => {
     return `${prefix}${numeric}`;
 };
 
-const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [] }) => {
+const createEmptyEntryForm = (type = "Resistor", defaultUnit = "") => ({
+    id: null, part_code: "", val: "", unit: defaultUnit, watt: "", tol: "", pkg: "", type,
+    date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "",
+    min_qty: 1, vendor_name: "", location: "", tech: "", part_description: "", purchase_links: [],
+    invoice_number: "",
+    list5: "", list6: "", list7: "", list8: "", list9: "", list10: ""
+});
+
+const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [], onSaved }) => {
     // --- استیت‌های داده ---
-    const [formData, setFormData] = useState({ 
-        id: null, val: "", unit: "", watt: "", tol: "", pkg: "", type: "Resistor", 
-        date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "", 
-        min_qty: 1, vendor_name: "", location: "", tech: "", part_description: "", purchase_links: [],
-        invoice_number: "",
-        list5: "", list6: "", list7: "", list8: "", list9: "", list10: ""
-    });
+    const [formData, setFormData] = useState(() => createEmptyEntryForm());
     const [partsList, setPartsList] = useState([]);
     const [contacts, setContacts] = useState([]);
     
@@ -302,6 +304,15 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         setShowSummary(true);
     };
 
+    const resetForm = useCallback((keepType = true) => {
+        const nextType = keepType ? formData.type : "Resistor";
+        const typeConfig = globalConfig?.[nextType] || globalConfig?.["Resistor"] || {};
+        const defUnit = (typeConfig.units && typeConfig.units[0]) || "";
+        setFormData(createEmptyEntryForm(nextType, defUnit));
+        setLinkInput("");
+        setErrors({});
+    }, [formData.type, globalConfig]);
+
     const handleFinalSubmit = async () => {
         let fullVal = formData.val;
         if(formData.unit && formData.unit !== "-") fullVal += formData.unit;
@@ -311,17 +322,10 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             const { ok, data } = await fetchAPI('/save', { method: 'POST', body: payload });
             if (ok) { 
                 loadData(); 
-                const typeConfig = globalConfig?.[formData.type] || globalConfig?.["Resistor"] || {};
-                const defUnit = (typeConfig.units && typeConfig.units[0]) || "";
-                
-                setFormData({ 
-                    id: null, val: "", unit: defUnit, watt: "", tol: "", pkg: "", type: formData.type, 
-                    date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "", 
-                    min_qty: 1, vendor_name: "", location: "", tech: "", part_description: "", purchase_links: [],
-                    list5: "", list6: "", list7: "", list8: "", list9: "", list10: "" 
-                });
+                resetForm(true);
                 notify.show('موفقیت', 'قطعه با موفقیت در انبار ذخیره شد.', 'success');
                 setShowSummary(false);
+                if (typeof onSaved === 'function') onSaved();
             } else {
                  notify.show('خطا', data.error || 'خطا در ذخیره اطلاعات', 'error');
             }
@@ -424,10 +428,12 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         handleAddLink, handleRemoveLink,
         handleSubmit, handleFinalSubmit,
         handleEdit, handleDelete,
+        resetForm,
         getLabel, isVisible
     };
 };
 
 window.DYNAMIC_FIELDS_MAP = DYNAMIC_FIELDS_MAP;
 window.getPartCode = getPartCode;
+window.createEmptyEntryForm = createEmptyEntryForm;
 window.useEntryPageLogic = useEntryPageLogic;

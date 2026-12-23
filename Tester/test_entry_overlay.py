@@ -1,0 +1,216 @@
+# -*- coding: utf-8 -*-
+"""
+@file  Tester/test_entry_overlay.py
+@brief قفل منطق، ظاهر ۵ستونهٔ فعلی و رفتار صفحهٔ ورود بازشونده (Overlay) روی لیست تمام‌عرض.
+@note  تست‌های ساختاری بدون مرورگر اجرا می‌شوند؛ تست تعاملی jsdom در صورت نصب‌بودن jsdom اجرا می‌شود.
+"""
+import re
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGE = ROOT / 'static' / 'js' / 'entry' / 'page.jsx'
+LOGIC = ROOT / 'static' / 'js' / 'entry' / 'logic.js'
+SEARCH = ROOT / 'static' / 'js' / 'entry' / 'search.js'
+SEARCH_PANEL = ROOT / 'static' / 'js' / 'entry' / 'search-panel.jsx'
+RECEIPTS = ROOT / 'static' / 'js' / 'entry' / 'receipts.jsx'
+RECEIPTS_PRINT = ROOT / 'static' / 'js' / 'entry' / 'receipts-print.js'
+CSS = ROOT / 'static' / 'js' / 'entry' / 'styles.css'
+GUIDE = ROOT / 'static' / 'js' / 'core' / 'user-guide.jsx'
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding='utf-8')
+
+
+class EntryOverlayStructureTest(unittest.TestCase):
+    """حفظ نمایش فعلی ۵ستونه (تمام‌عرض، بدون KPI) + انتقال فرم به صفحهٔ بازشونده."""
+
+    def test_full_width_list_without_permanent_side_form_or_kpi_cards(self):
+        page = _read(PAGE)
+        self.assertIn('col-span-12 flex flex-col entry-list-scroll', page,
+                      'لیست باید تمام‌عرض (col-span-12) بدون ستون ثابت کناری باشد')
+        self.assertNotIn('lg:col-span-8', page,
+                         'ستون ۸تایی قدیمی نباید بماند؛ لیست باید تمام‌عرض باشد')
+        self.assertNotIn('lg:col-span-4', page,
+                         'ستون ۴تایی ثابت فرم نباید کنار لیست بماند')
+        for forbidden_kpi in (
+            'کل اقلام نمایش‌داده‌شده',
+            'نیاز به شارژ (کسری)',
+            'اقلام با موجودی سالم',
+            'ردیف‌های داخل سبد ورود',
+            'kpi-strip',
+        ):
+            self.assertNotIn(forbidden_kpi, page,
+                             f'نوار آمار اضافه ({forbidden_kpi}) نباید در صفحهٔ ورود باشد')
+
+    def test_exact_five_column_display_and_row_actions_preserved(self):
+        page = _read(PAGE)
+        for header in ('کد اختصاصی', 'مشخصات فنی', 'تعداد', 'قیمت', 'عملیات'):
+            self.assertIn(header, page, f'ستون فعلی «{header}» نباید حذف یا تغییر نام داده شود')
+        for token in (
+            'p.val', 'p.package', 'p.type', 'p.watt', 'p.tolerance',
+            'p.tech', 'p.storage_location', 'p.quantity', 'p.toman_price',
+            'title="افزودن موجودی"', 'title="ویرایش"', 'title="حذف"',
+            'نتیجه‌ای یافت نشد', 'شرط‌های جستجو را تغییر دهید',
+            'grid grid-cols-12 gap-2 items-center p-3',
+        ):
+            self.assertIn(token, page, f'جزئیات نمایش فعلی ردیف ({token}) باید حفظ شود')
+
+    def test_single_default_search_and_legacy_column_filters_kept(self):
+        page = _read(PAGE)
+        self.assertIn('EntrySearchPanel', page)
+        self.assertIn(
+            'oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))}',
+            page,
+            'نشانگر فیلتر قدیمی فقط وقتی مقدار دارد باید فعال شود',
+        )
+        self.assertIn('<ActiveFiltersBar', page)
+        self.assertIn("toggleFilterPopup('code')", page)
+        self.assertIn("toggleFilterPopup('specs')", page)
+        self.assertIn('EntryReceipts', page)
+
+    def test_overlay_entry_page_controls_and_dirty_guard(self):
+        page = _read(PAGE)
+        self.assertIn('aria-label="ثبت قطعه جدید"', page,
+                      'دکمهٔ باز کردن صفحهٔ ورود قطعه جدید باید وجود داشته باشد')
+        self.assertIn('data-testid="entry-form-overlay"', page,
+                      'فرم باید داخل صفحهٔ بازشونده (Overlay) روی صفحه اصلی نمایش داده شود')
+        self.assertIn('role="dialog"', page)
+        self.assertIn('aria-modal="true"', page)
+        self.assertIn('aria-label="بستن فرم ورود"', page,
+                      'دکمهٔ بستن صفحهٔ ورود باید وجود داشته باشد')
+        self.assertRegex(page, r"e\.key\s*[!=]==\s*'Escape'",
+                         'بستن صفحهٔ ورود با کلید Escape باید پشتیبانی شود')
+        self.assertIn('dialog.ask', page,
+                      'در صورت تغییر فرم، بستن نباید بدون تأیید کاربر اطلاعات را پاک کند')
+        self.assertIn('entry-overlay-footer', page,
+                      'فوتر دکمهٔ ذخیره باید همیشه پایین صفحهٔ ورود ثابت بماند')
+        self.assertIn('getPartCode(formData, globalConfig)', page,
+                      'پیش‌نمایش کد ۱۲ کاراکتری در بالای صفحهٔ ورود باید نمایش داده شود')
+        self.assertIn('<window.GuideHelp section="entry" label="ورود قطعه" />', page)
+        self.assertIn('entry-form-scroll', page,
+                      'کلاس اسکرول فرم باید روی بدنهٔ فرم داخل صفحهٔ بازشونده بماند')
+
+    def test_all_existing_form_fields_and_actions_preserved(self):
+        page = _read(PAGE)
+        for token in (
+            'هشدار: قطعات مشابه یافت شد',
+            'انتخاب و ادغام',
+            'formData.type',
+            'formData.val',
+            'formData.unit',
+            'formData.watt',
+            'formData.tol',
+            'formData.pkg',
+            'formData.tech',
+            'DYNAMIC_FIELDS_MAP',
+            'formData.part_description',
+            'formData.qty',
+            'formData.min_qty',
+            'MinimumStockGuide',
+            'formData.price_toman',
+            'formData.usd_rate',
+            'formData.location',
+            'formData.vendor_name',
+            'PersianDatePicker',
+            'formData.invoice_number',
+            'formData.reason',
+            'formData.purchase_links',
+            'handleAddLink',
+            'handleRemoveLink',
+            'handleSubmit',
+            'ذخیره تغییرات',
+            'ذخیره در انبار',
+            'سرور قطع است',
+            'انصراف',
+            'SummaryModal',
+        ):
+            self.assertIn(token, page, f'فیلد یا دکمهٔ ضروری «{token}» از صفحهٔ ورود حذف شده است')
+
+    def test_logic_keeps_contract_and_provides_empty_form_and_on_saved(self):
+        logic = _read(LOGIC)
+        for token in (
+            'window.useEntryPageLogic',
+            'window.DYNAMIC_FIELDS_MAP',
+            'window.getPartCode',
+            'duplicates',
+            'entrySearch',
+            'codeFilter',
+            'specConditions',
+            'onSaved',
+            'createEmptyEntryForm',
+            'invoice_number',
+            'list10',
+        ):
+            self.assertIn(token, logic, f'قرارداد منطق صفحهٔ ورود ({token}) باید حفظ شود')
+        # جستجو و چاپ رسید نباید در این بازنویسی دستکاری شوند
+        self.assertIn('EntrySearchEngine', _read(SEARCH))
+        self.assertIn('buildEntryReceiptHtml', _read(RECEIPTS_PRINT))
+        self.assertIn('EntryReceipts', _read(RECEIPTS))
+        self.assertIn('EntrySearchPanel', _read(SEARCH_PANEL))
+
+    def test_overlay_css_stacks_below_modal_overlay_and_keeps_sticky_search(self):
+        css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)
+        for selector in (
+            '.entry-overlay-backdrop',
+            '.entry-overlay-dialog',
+            '.entry-overlay-body',
+            '.entry-overlay-footer',
+        ):
+            self.assertIn(selector, css, f'کلاس CSS «{selector}» در entry/styles.css نیست')
+        backdrop = re.search(r'\.entry-overlay-backdrop\s*\{([^}]*)\}', css)
+        self.assertIsNotNone(backdrop)
+        z_match = re.search(r'z-index\s*:\s*(\d+)', backdrop.group(1))
+        self.assertIsNotNone(z_match, 'z-index روی .entry-overlay-backdrop تعریف نشده است')
+        self.assertLess(int(z_match.group(1)), 100,
+                        'لایهٔ صفحهٔ ورود باید زیر ModalOverlay (z-[100]) باشد تا SummaryModal و ConfirmDialog رویش باز شوند')
+        self.assertGreater(int(z_match.group(1)), 25,
+                           'لایهٔ صفحهٔ ورود باید بالای نوار جستجوی sticky (z-index: 25) باشد')
+        self.assertIn('position: sticky', css)
+        self.assertIn('var(--entry-search-h', css)
+
+    def test_user_guide_documents_new_entry_overlay_button(self):
+        guide = _read(GUIDE)
+        start = guide.index("id:'entry'")
+        end = guide.index("id:'minimum'")
+        entry_section = guide[start:end]
+        self.assertIn('ثبت قطعه جدید', entry_section,
+                      'راهنمای کاربری بخش ورود باید دکمهٔ «ثبت قطعه جدید» را توضیح دهد')
+
+
+class EntryOverlayBrowserTest(unittest.TestCase):
+    """آزمون تعاملی DOM برای لیست تمام‌عرض و صفحهٔ ورود بازشونده."""
+
+    def test_interactive_overlay_open_dirty_guard_edit_and_save(self):
+        try:
+            sys.path.insert(0, str(ROOT / 'Tester'))
+            import test_ui_pages
+            if not test_ui_pages.git_jsdom_available():
+                self.skipTest('jsdom در دسترس نیست')
+            from flask_test_server import TestServer
+        except ImportError:
+            self.skipTest('وابستگی تست رابط در دسترس نیست')
+
+        server = TestServer(extra_parts=True).start()
+        try:
+            server.db.raw.execute("INSERT INTO contacts(name) VALUES (?)", ('فروشنده تست',))
+            # فیلدهای الزامی فرم را روی قطعهٔ نمونه کامل می‌کنیم تا ذخیرهٔ واقعی از اعتبارسنجی رد شود
+            server.db.raw.execute(
+                "UPDATE parts SET package=?, storage_location=?, vendor_name=?, usd_rate=? WHERE part_code=?",
+                ('0805', 'A1', 'فروشنده تست', 100000, 'RES000000001'),
+            )
+            server.db.commit()
+            proc = subprocess.run(
+                ['node', str(ROOT / 'Tester' / 'ui_entry_overlay.js'), server.url],
+                cwd=ROOT, capture_output=True, text=True, timeout=90,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        finally:
+            server.stop()
+
+
+if __name__ == '__main__':
+    unittest.main()

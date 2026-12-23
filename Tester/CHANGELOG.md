@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات Tester
 
+- ۰.۱۲۷ — ۲۰۲۶-۱۲-۲۳ — افزودن `Tester/test_entry_overlay.py` (۸ تست ساختاری + ۱ تست تعاملی `jsdom`) و `Tester/ui_entry_overlay.js` برای قفل نمایش ۵ستونهٔ تمام‌عرض و صفحهٔ ورود بازشونده، و همگام‌سازی `Tester/ui_entry_receipt_layout.js` و `Tester/ui_minimum_zero.js`.
 - ۰.۱۲۶ (مستندات و ولیدیشن) — ۲۰۲۶-۱۲-۲۰ — به‌روزرسانی `Tester/README.md` (`۶۰۳ ← ۶۵۸` تست، `۷۷` فایل `test_*.py`، `۳۷` فایل `ui_*.js`، دستور اجرای قانون ۱۵ و قفل‌های جدید) و ایجاد پوشهٔ `validation/` برای تست دستی.
 - ۰.۱۲۶ — ۲۰۲۶-۱۲-۲۰ — اصلاح رنگ‌بندی و حذف قرمز کاذب PowerShell 5.1 در `tools/build_log.ps1` و `tools/build_all.bat` (`ConvertTo-PlainLine`، `Get-BuildLineColor`، `Get-LogEncoding`، `Invoke-NativeQuery`، بدون کد ANSI در لاگ)، افزودن ۲ تست به `Tester/test_installer_build.py` و اجرای کامل ۶۵۸ آزمون (۶۵۵ موفق، ۰ شکست، ۳ رد‌شده محیطی).
 - ۰.۱۲۵ — ۲۰۲۶-۱۲-۲۰ — رفع خطای MySQL `1044` با `GRANT ALL PRIVILEGES` و ترمیم خودکار `grants_v2`، افزودن تست `test_start_upgrades_existing_local_mysql_missing_grants_v2`، اصلاح بررسی واحد CSS `0.125rem` در `test_release_hygiene.py` و اجرای کامل ۶۵۶ آزمون (۶۵۳ موفق، ۰ شکست، ۳ رد‌شده محیطی).

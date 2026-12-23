@@ -1,0 +1,134 @@
+// jsdom: آزمون کامل لیست تمام‌عرض + صفحهٔ ورود بازشونده (Overlay) بدون حذف هیچ قابلیت.
+const { JSDOM, VirtualConsole } = require('jsdom');
+const assert = require('assert');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const base = new URL(process.argv[2]);
+  const vc = new VirtualConsole();
+  const errors = [];
+  vc.on('jsdomError', e => errors.push(e.message));
+
+  const dom = await JSDOM.fromURL(base.href, {
+    runScripts: 'dangerously',
+    resources: 'usable',
+    pretendToBeVisual: true,
+    virtualConsole: vc,
+    beforeParse(w) {
+      w.fetch = (input, init) => {
+        const target = new URL(typeof input === 'string' ? input : input.url, base);
+        if (['localhost', '127.0.0.1'].includes(target.hostname)) target.host = base.host;
+        return fetch(target, init);
+      };
+    },
+  });
+
+  const w = dom.window;
+  const d = w.document;
+  const setInput = (el, v) => {
+    assert(el, 'missing input');
+    Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, v);
+    el.dispatchEvent(new w.Event('input', { bubbles: true }));
+    el.dispatchEvent(new w.Event('change', { bubbles: true }));
+  };
+  const clickBtn = (text, scope = d) => {
+    const b = [...scope.querySelectorAll('button')].find(
+      x => x.textContent.trim() === text || x.getAttribute('aria-label') === text
+    );
+    assert(b, 'missing button: ' + text);
+    b.click();
+    return b;
+  };
+  const waitFor = async (fn, label, timeout = 8000) => {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      const val = fn();
+      if (val) return val;
+      await wait(100);
+    }
+    throw new Error('timeout waiting for: ' + label);
+  };
+
+  // ۱. ورود و رفتن به صفحه ورود قطعه
+  await waitFor(() => d.querySelectorAll('input').length >= 2, 'login inputs', 12000);
+  const loginInputs = [...d.querySelectorAll('input')];
+  setInput(loginInputs[0], 'admin');
+  setInput(loginInputs[1], 'admin');
+  [...d.querySelectorAll('button')].find(b => b.textContent.includes('ورود')).click();
+  await waitFor(() => [...d.querySelectorAll('button')].some(b => b.textContent.trim() === 'ورود قطعه'), 'entry nav', 12000);
+  clickBtn('ورود قطعه');
+  await waitFor(() => d.querySelector('.entry-list-scroll button[title="ویرایش"]'), 'entry list loaded', 10000);
+
+  // ۲. لیست تمام‌عرض، بدون نوار KPI، فقط ۱ نوار فیلتر فعال، فرم باز نیست
+  assert(!d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay must start closed');
+  assert(!d.querySelector('.active-filters-bar'), 'legacy filter bar must stay hidden when empty');
+  assert(d.querySelector('.entry-list-scroll').className.includes('col-span-12'), 'list must be full width');
+  assert(!d.querySelector('.entry-list-scroll').className.includes('lg:col-span-8'), 'must not use 8-col split');
+  assert(!d.body.textContent.includes('کل اقلام نمایش‌داده‌شده'), 'KPI cards must not exist');
+  assert(d.querySelector('.entry-list-scroll').textContent.includes('RES000000001'), 'sample part missing');
+
+  // ۳. باز کردن صفحه ورود برای ثبت قطعه جدید + بررسی پیش‌نمایش کد و فیلدها
+  clickBtn('ثبت قطعه جدید');
+  const overlay = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay open');
+  assert.strictEqual(overlay.getAttribute('role'), 'dialog');
+  assert.strictEqual(overlay.getAttribute('aria-modal'), 'true');
+  assert(overlay.textContent.includes('ثبت قطعه جدید'), 'overlay title missing');
+  assert(overlay.querySelector('[aria-label="راهنمای حداقل موجودی"]'), 'minimum stock guide missing');
+  assert(overlay.querySelector('[aria-label="توضیحات قطعه"]'), 'part description missing');
+  assert(overlay.querySelector('.entry-overlay-footer'), 'sticky footer missing');
+  assert(overlay.querySelector('.entry-form-scroll'), 'form scroll container missing');
+
+  // ۴. بستن فرم تمیز با Escape بدون دیالوگ مزاحم
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'clean overlay closes on Escape');
+
+  // ۵. تغییر فرم (dirty) → هشدار تأیید هنگام بستن (از بین نرفتن تصادفی داده)
+  clickBtn('ثبت قطعه جدید');
+  const ov2 = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay reopen');
+  const valInput = [...ov2.querySelectorAll('label')].find(l => l.textContent.includes('مقدار (Value)')).parentElement.querySelector('input');
+  setInput(valInput, '12345');
+  clickBtn('بستن فرم ورود', ov2);
+  const confirmCancel = await waitFor(() => [...d.querySelectorAll('h3')].find(h => h.textContent.includes('بستن فرم')), 'dirty close confirm');
+  clickBtn('انصراف', confirmCancel.closest('.glass-panel'));
+  await wait(150);
+  assert(d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay must stay open if user cancels discard');
+  assert.strictEqual(valInput.value, '12345', 'typed value must stay intact');
+
+  // بستن قطعی با تایید
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const confirmDiscard = await waitFor(() => [...d.querySelectorAll('h3')].find(h => h.textContent.includes('بستن فرم')), 'dirty escape confirm');
+  clickBtn('تایید', confirmDiscard.closest('.glass-panel'));
+  await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay closed after confirm');
+
+  // ۶. ویرایش RES000000001 داخل صفحهٔ ورود + ثبت حداقل صفر + بستن خودکار پس از موفقیت
+  const row = [...d.querySelectorAll('.entry-list-scroll .grid.grid-cols-12')].find(r => r.textContent.includes('RES000000001'));
+  assert(row, 'RES000000001 row missing');
+  row.querySelector('button[title="ویرایش"]').click();
+  const editOv = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'edit overlay open');
+  assert(editOv.textContent.includes('ویرایش قطعه'), 'edit title missing');
+  assert(editOv.textContent.includes('RES000000001'), 'part code preview missing in edit mode');
+  const minInput = [...editOv.querySelectorAll('label')].find(l => l.textContent.trim() === 'حداقل *').parentElement.querySelector('input');
+  setInput(minInput, '0');
+  clickBtn('ذخیره تغییرات', editOv);
+  await waitFor(() => d.body.textContent.includes('پیش‌نمایش ثبت قطعه'), 'summary modal visible');
+  clickBtn('تایید و ثبت نهایی');
+  await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay closes after successful save', 10000);
+
+  // ۷. بازکردن دوباره → فرم کاملاً پاک و آماده ثبت جدید
+  clickBtn('ثبت قطعه جدید');
+  const freshOv = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'fresh overlay open');
+  assert(freshOv.textContent.includes('ثبت قطعه جدید'), 'should reset to create mode');
+  assert(!freshOv.textContent.includes('RES000000001'), 'previous edited part code must not linger');
+  clickBtn('بستن فرم ورود', freshOv);
+  await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'fresh overlay closed cleanly');
+
+  // ۸. سبد ورود و برگه‌های ورود همچنان در دسترس‌اند
+  assert(d.body.textContent.includes('سبد ورود (0)'), 'basket button missing');
+  assert(d.body.textContent.includes('برگه‌های ورود و چاپ مجدد'), 'receipts button missing');
+  assert(!errors.some(x => /Uncaught|Error:/.test(x)), errors.join('\n'));
+  console.log(JSON.stringify({ ok: true }));
+  process.exit(0);
+})().catch(e => {
+  console.error(e.stack);
+  process.exit(1);
+});
