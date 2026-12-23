@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات Tester
 
+- ۰.۱۳۱ (حذف پنجرهٔ کنسول EXE) — ۲۰۲۶-۱۲-۲۳ — افزودن تست `--noconsole` و `start "" /wait` در `test_offline_setup.py`، تست `_ensure_windowed_streams`/`_attach_console_for_cli` و تست لاگ آرام `SecretError` در `test_database_init.py`.
 - ۰.۱۳۱ (اصلاح پیام خطای حذف) — ۲۰۲۶-۱۲-۲۳ — افزودن `Tester/ui_entry_delete_blocked.js` و `DeleteBlockedUiTest` در `test_sql_infrastructure.py` (اثبات نمایش واقعی خطای قرمز `409` و نبود پیام سبز کاذب) و تقویت تست `DISTINCT`/مفرد/بیش از ۵ پروژه در `delete_part`.
 - ۰.۱۳۱ (تست‌های هم‌ارزی و MySQL 8) — ۲۰۲۶-۱۲-۲۳ — افزودن `Tester/test_sql_parity.py` (۶ تست: مقایسهٔ دقیق سطر‌به‌سطر حالت قدیمی/`offset`/`after_id` روی ۹ فیلتر پیچیده شامل پرانتز، `۱۰k`/`10k`، `%`/`_` و `ي`/`ی`؛ ادغام پس از `rename`؛ خودترمیمی `code_counters` پس از درج دستی؛ هم‌ارزی صفحه‌بندی `/api/log`؛ چرخهٔ کامل `MySQLConnectionPool`/`reconnect`/`PoolError`؛ و اعتبارسنجی نحو MySQL 8 با `sqlglot`)، اصلاح نشت `database.get_db_connection` / `database.mysql.connector.Error` در `test_database_init.py` و `test_print_settings.py`، و نصب `exceljs` برای اجرای تست اکسل.
 - ۰.۱۳۱ — ۲۰۲۶-۱۲-۲۳ — افزودن `Tester/test_sql_infrastructure.py` (۸ تست)، همگام‌سازی `Tester/fake_mysql.py` و `Tester/ui_entry_pagination.js` (قفل `after_id` + `include_counts=0`).

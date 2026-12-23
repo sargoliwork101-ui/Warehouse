@@ -359,6 +359,10 @@ def init_db():
         # اجرای مهاجرت‌های نسخه‌دار (ایندکس‌های هسته‌ای، شمارنده کد قطعه و dedup_hash)
         run_migrations(conn, is_mysql=True)
         print("Database initialized successfully.")
+    except db_secrets.SecretError as e:
+        # نصب خام پیش از تکمیل ویزارد راه‌اندازی اولیه: خطای پیکربندی عادی است، نه کرش برنامه
+        logger.info("Database not configured yet; waiting for setup wizard: %s", e)
+        print(f"[INFO] Database not configured yet: {e}")
     except Exception as e:
         logger.exception("INIT DB ERROR")
         print(f"[INIT DB ERROR] {e}")

@@ -174,6 +174,16 @@ class DatabaseInitTest(unittest.TestCase):
         indexes = [row[1] for row in self.db.raw.execute("PRAGMA index_list(parts)").fetchall()]
         self.assertTrue(any("part_code" in name for name in indexes) or indexes, "ایندکس کد قطعه ساخته نشد")
 
+    def test_unconfigured_secret_logs_info_not_traceback(self):
+        from unittest.mock import patch
+        import server.core.db_secrets as db_secrets
+        with patch.object(database, "get_db_connection", side_effect=db_secrets.SecretError("رمز تنظیم نشده")), \
+             patch.object(database.logger, "exception") as log_exc, \
+             patch.object(database.logger, "info") as log_info:
+            database.init_db()
+        log_exc.assert_not_called()
+        log_info.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

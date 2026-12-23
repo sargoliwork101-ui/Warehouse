@@ -96,6 +96,7 @@ class OfflineSafetyTest(unittest.TestCase):
             (root/'config.py').write_text("DB_CONFIG = {'password': 'PRIVATE'}\n")
             (root/'warehouse_app.py').write_text('pass\n')
             def fake_build(command, cwd, check):
+                self.assertIn('--noconsole', command)
                 stage=Path(cwd)
                 self.assertNotIn('PRIVATE', (stage/'config.py').read_text())
                 dist=Path(command[command.index('--distpath')+1])/'HY-Warehouse'
@@ -108,7 +109,14 @@ class OfflineSafetyTest(unittest.TestCase):
             self.assertTrue((folder/'HY-Warehouse.exe').is_file())
             self.assertTrue((folder/'configure_database.bat').is_file())
             self.assertTrue((folder/'reset_users.bat').is_file())
-            self.assertNotIn(b'\r\r\n', (folder/'configure_database.bat').read_bytes())
+            cfg_bat = (folder/'configure_database.bat').read_bytes()
+            rst_bat = (folder/'reset_users.bat').read_bytes()
+            self.assertNotIn(b'\r\r\n', cfg_bat)
+            self.assertNotIn(b'\r\r\n', rst_bat)
+            self.assertIn(b'start "" /wait', cfg_bat)
+            self.assertIn(b'start "" /wait', rst_bat)
+            self.assertIn(b'--configure-db', cfg_bat)
+            self.assertIn(b'--reset-users', rst_bat)
             self.assertNotIn('password', (folder/'server_config.example.json').read_text())
             self.assertFalse((folder/'static'/'private.txt').exists())
             self.assertFalse((folder/'server_config.json').exists())
@@ -381,5 +389,40 @@ class PortableStagingAndStartupLogTest(unittest.TestCase):
             self.assertIn('ModuleNotFoundError', log_text)
             self.assertIn('server.core.precompiled', log_text)
             self.assertIn('frozen=True', log_text)
+
+    def test_windowed_streams_and_cli_console_helper(self):
+        import sys
+        import types
+        from unittest.mock import patch
+        import warehouse_app
+
+        # جایگزینی امن stdout/stderr برابر None در EXE بدون کنسول
+        orig_out, orig_err = sys.stdout, sys.stderr
+        try:
+            sys.stdout = None
+            sys.stderr = None
+            warehouse_app._ensure_windowed_streams()
+            self.assertIsNotNone(sys.stdout)
+            self.assertIsNotNone(sys.stderr)
+            sys.stdout.write('ok')
+            sys.stderr.write('ok')
+        finally:
+            sys.stdout.close()
+            sys.stderr.close()
+            sys.stdout, sys.stderr = orig_out, orig_err
+
+        # در حالت غیرویندوز یا غیرfrozen هیچ کنسولی ساخته نمی‌شود
+        self.assertFalse(warehouse_app._attach_console_for_cli())
+
+        # در EXE فریز‌شدهٔ ویندوز وقتی AttachConsole ناموفق باشد، AllocConsole صدا زده می‌شود
+        fake_kernel = types.SimpleNamespace(
+            AttachConsole=lambda pid: 0,
+            AllocConsole=lambda: 1,
+        )
+        fake_ctypes = types.SimpleNamespace(windll=types.SimpleNamespace(kernel32=fake_kernel))
+        with patch.object(warehouse_app.os, 'name', 'nt'), \
+             patch.object(warehouse_app.sys, 'frozen', True, create=True), \
+             patch.dict(sys.modules, {'ctypes': fake_ctypes}):
+            self.assertTrue(warehouse_app._attach_console_for_cli())
 
 

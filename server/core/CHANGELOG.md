@@ -1,6 +1,7 @@
 
 # تاریخچهٔ تغییرات server/core
 
+- ۰.۱۳۱ (حذف پنجرهٔ کنسول EXE) — ۲۰۲۶-۱۲-۲۳ — ثبت آرام `SecretError` با سطح `INFO` به‌جای traceback ترسناک `INIT DB ERROR` در `database.py` (در نصب خام قبل از ویزارد راه‌اندازی اولیه).
 - ۰.۱۳۱ — ۲۰۲۶-۱۲-۲۳ — افزودن `MySQLConnectionPool` تنبل و قابل تنظیم با `WAREHOUSE_DB_POOL_SIZE`/`WAREHOUSE_DB_CONNECT_TIMEOUT`، پارامترسازی `add_column_safe` در `database.py` و افزودن `db_migrations.py` (`migrations`، ایندکس‌های هسته‌ای، `code_counters` خودترمیم، `dedup_hash`) + ثبت در `offline_setup.py`.
 - ۰.۱۳۰ — ۲۰۲۶-۱۲-۲۳ — افزودن `parts_query.py` (سازندهٔ پارامتری کوئری SQL با `LIMIT`/`OFFSET`، allowlist ستون‌ها، پرانتزها، نرمال‌سازی ارقام فارسی/انگلیسی و `ESCAPE '!'`) و اضافه کردن آن به `offline_setup.py`.
 - ۰.۱۲۵ — در `local_mysql.py`: افزودن `GRANT ALL PRIVILEGES ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION;` در `--init-file`، تأیید واقعی اتصال با `database=clean_db` پس از `init_db()` و ترمیم خودکار نصب‌های `0.124` با نشانگر `grants_v2` در `local_mysql.json` (رفع خطای `1044`).

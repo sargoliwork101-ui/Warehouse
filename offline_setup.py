@@ -215,6 +215,7 @@ def build_portable():
         stage = base / 'source'
         stage_sources(stage)
         command = [str(py), '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
+                   '--noconsole',
                    '--name', 'HY-Warehouse',
                    '--icon', str(ROOT / 'installer_config' / 'warehouse.ico'),
                    '--add-data', str(ROOT / 'installer_config' / 'warehouse.ico') + os.pathsep + 'installer_config',
@@ -246,8 +247,12 @@ def build_portable():
         (built / 'server_config.example.json').write_text(
             '{\n  "host": "127.0.0.1",\n  "user": "root",\n'
             '  "database": "HY",\n  "port": 3306\n}\n', encoding='utf-8')
-        (built / 'configure_database.bat').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\n"%~dp0HY-Warehouse.exe" --configure-db\r\npause\r\n')
-        (built / 'reset_users.bat').write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\n"%~dp0HY-Warehouse.exe" --reset-users\r\npause\r\n')
+        (built / 'configure_database.bat').write_bytes(
+            b'@echo off\r\ncd /d "%~dp0"\r\nstart "" /wait "%~dp0HY-Warehouse.exe" --configure-db\r\npause\r\n'
+        )
+        (built / 'reset_users.bat').write_bytes(
+            b'@echo off\r\ncd /d "%~dp0"\r\nstart "" /wait "%~dp0HY-Warehouse.exe" --reset-users\r\npause\r\n'
+        )
         shutil.copytree(built, destination)
     archive = shutil.make_archive(str(destination), 'zip', root_dir=str(output_root), base_dir=name)
     print('Portable folder:', destination)

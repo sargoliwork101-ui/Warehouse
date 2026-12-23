@@ -70,17 +70,57 @@ def report_startup_error(exc, base_dir=None, show_dialog=True):
     return str(log_path)
 
 
+def _ensure_windowed_streams():
+    """در EXE بدون کنسول ویندوز، stdout/stderr برابر None است؛ stream امن جایگزین می‌شود."""
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, 'w', encoding='utf-8', errors='replace')
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, 'w', encoding='utf-8', errors='replace')
+
+
+def _attach_console_for_cli():
+    """برای دستورات تعاملی (--configure-db / --reset-users) در EXE بدون کنسول، کنسول متصل یا ایجاد می‌شود."""
+    if os.name != 'nt' or not getattr(sys, 'frozen', False):
+        return False
+    allocated = False
+    try:
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        if not kernel32.AttachConsole(-1):  # ATTACH_PARENT_PROCESS
+            allocated = bool(kernel32.AllocConsole())
+    except Exception:
+        _ensure_windowed_streams()
+        return False
+    try:
+        if sys.stdin is None:
+            sys.stdin = open('CONIN$', 'r', encoding='utf-8', errors='replace')
+        if sys.stdout is None:
+            sys.stdout = open('CONOUT$', 'w', encoding='utf-8', errors='replace')
+        if sys.stderr is None:
+            sys.stderr = open('CONOUT$', 'w', encoding='utf-8', errors='replace')
+    except OSError:
+        _ensure_windowed_streams()
+    return allocated
+
+
 # بازیابی رمز، حتی وقتی اتصال بانک و صفحه ورود در دسترس نیست.
 if __name__ == '__main__' and sys.argv[1:] == ['--configure-db']:
+    _allocated = _attach_console_for_cli()
     from server.core.config import BASE_DIR
     import server.core.db_secrets as db_secrets
+    exit_code = 0
     try:
         db_secrets.configure_interactively(os.path.join(BASE_DIR, 'server_config.json'))
         print('Database password saved for this Windows account.')
     except (db_secrets.SecretError, OSError) as exc:
         print('Database password setup failed:', exc, file=sys.stderr)
-        raise SystemExit(1)
-    raise SystemExit(0)
+        exit_code = 1
+    if _allocated and sys.stdin is not None:
+        try:
+            input('Press Enter to close...')
+        except EOFError:
+            pass
+    raise SystemExit(exit_code)
 
 # فقط در اجرای مستقیم فایل منبع، وابستگی‌های کمبود از بسته محلی آماده می‌شوند.
 # در فایل اجرایی، همه وابستگی‌ها باید هنگام ساخت داخل بسته قرار گرفته باشند.
@@ -94,8 +134,18 @@ if __name__ == '__main__' and not getattr(sys, 'frozen', False):
 
 # بازنشانی کاربران فقط با فراخوانی محلی و تأیید صریح اجرا می‌شود، نه هنگام شروع عادی.
 if __name__ == '__main__' and sys.argv[1:] == ['--reset-users']:
+    _allocated = _attach_console_for_cli()
     import reset_users
-    raise SystemExit(reset_users.main())
+    exit_code = reset_users.main()
+    if _allocated and sys.stdin is not None:
+        try:
+            input('Press Enter to close...')
+        except EOFError:
+            pass
+    raise SystemExit(exit_code)
+
+if __name__ == '__main__':
+    _ensure_windowed_streams()
 
 try:
     from flask import Flask
