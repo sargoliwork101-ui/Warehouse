@@ -58,6 +58,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await waitFor(() => [...d.querySelectorAll('button')].some(b => b.textContent.trim() === 'ورود قطعه'), 'entry nav', 12000);
   clickBtn('ورود قطعه');
   await waitFor(() => d.querySelector('.entry-list-scroll button[title="ویرایش"]'), 'entry list loaded', 10000);
+  assert(d.querySelector('.entry-search-heading').textContent.includes('(1)'), 'search heading must show total part count in parentheses');
 
   // ۲. لیست تمام‌عرض، بدون نوار KPI، فقط ۱ نوار فیلتر فعال، فرم باز نیست
   assert(!d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay must start closed');
@@ -140,10 +141,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay closed after confirm');
 
   // ۶. ویرایش RES000000001 داخل صفحهٔ ورود + ثبت حداقل صفر + بستن خودکار پس از موفقیت
-  const row = [...d.querySelectorAll('.entry-list-scroll .grid.grid-cols-12')].find(r => r.textContent.includes('RES000000001'));
+  const row = [...d.querySelectorAll('.entry-list-scroll [data-testid="entry-part-row"]')].find(r => r.textContent.includes('RES000000001'));
   assert(row, 'RES000000001 row missing');
-  row.querySelector('button[title="ویرایش"]').click();
-  const editOv = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'edit overlay open');
+  assert(row.querySelector('button[title="ویرایش"]'), 'edit button missing');
+  row.dispatchEvent(new w.MouseEvent('dblclick', { bubbles: true }));
+  const editOv = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'edit overlay open after double click');
   assert(editOv.textContent.includes('ویرایش قطعه'), 'edit title missing');
   assert(editOv.textContent.includes('RES000000001'), 'part code preview missing in edit mode');
   const editUnit = await checkFullDropdown(editOv, 'واحد', ['R', 'k', 'M']);

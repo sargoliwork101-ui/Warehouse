@@ -6,7 +6,7 @@
         ['package', 'بسته‌بندی'], ['specs', 'مشخصات فنی'],
         ['location', 'محل نگهداری'], ['vendor', 'فروشنده'], ['description', 'توضیحات']
     ];
-    function EntrySearchPanel({tokens, setTokens, error, oldFiltersActive}) {
+    function EntrySearchPanel({tokens, setTokens, error, oldFiltersActive, partCount = null}) {
         const [field, setField] = React.useState('name');
         const [value, setValue] = React.useState('');
         const [editing, setEditing] = React.useState(null);
@@ -59,7 +59,7 @@
         const clear = () => { setTokens([]); setValue(''); setEditing(null); };
         return (
             <section ref={panelRef} className="entry-search-panel" aria-label="جستجوی قطعات">
-                <div className="entry-search-heading"><strong>جستجوی قطعه</strong></div>
+                <div className="entry-search-heading"><strong>جستجوی قطعه{partCount !== null ? ` (${partCount})` : ''}</strong></div>
                 <div className="entry-search-inputs">
                     <select aria-label="نوع شرط جستجو" value={field} onChange={e => setField(e.target.value)}>
                         {fields.map(([key, text]) => <option value={key} key={key}>{text}</option>)}

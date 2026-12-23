@@ -70,6 +70,22 @@ class EntryOverlayStructureTest(unittest.TestCase):
             self.assertNotIn(forbidden, page + logic,
                              f'نرخ روز/زنده ({forbidden}) نباید در قیمت دلاری خرید استفاده شود')
 
+    def test_double_click_edits_row_and_search_heading_shows_total_count(self):
+        page = _read(PAGE)
+        panel = _read(SEARCH_PANEL)
+        self.assertIn('onDoubleClick=', page,
+                      'ردیف قطعه باید رویداد دابل‌کلیک داشته باشد')
+        self.assertIn('handlePartRowDoubleClick(event, p)', page)
+        self.assertIn('openEditOverlay(part)', page,
+                      'دابل‌کلیک باید همان فرم ویرایش را باز کند')
+        self.assertIn("event.target.closest('button, a, input, select, textarea')", page,
+                      'دابل‌کلیک روی کنترل‌های ردیف نباید فرم ویرایش را باز کند')
+        self.assertIn('partCount={totalPartsCount}', page,
+                      'شمارندهٔ کل قطعات باید به پنل جستجو داده شود')
+        self.assertIn('partCount !== null', panel)
+        self.assertIn('(${partCount})', panel,
+                      'تعداد قطعات باید داخل پرانتز کنار عنوان جستجو باشد')
+
     def test_single_default_search_and_legacy_column_filters_kept(self):
         page = _read(PAGE)
         self.assertIn('EntrySearchPanel', page)

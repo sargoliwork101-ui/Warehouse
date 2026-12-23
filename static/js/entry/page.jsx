@@ -105,6 +105,12 @@ const EntryPage = (props) => {
         setIsFormOpen(true);
     }, [handleEdit]);
 
+    // دابل‌کلیک روی خود ردیف فرم ویرایش را باز می‌کند؛ روی کنترل‌های داخل ردیف اثر ندارد.
+    const handlePartRowDoubleClick = useCallback((event, part) => {
+        if (event.target.closest('button, a, input, select, textarea')) return;
+        openEditOverlay(part);
+    }, [openEditOverlay]);
+
     const mergeDuplicate = useCallback((part) => {
         handleEdit(part);
         captureBaselineRef.current = true;
@@ -313,7 +319,7 @@ const EntryPage = (props) => {
                     <div className="grid grid-cols-12 gap-6">
                         <div className="col-span-12 flex flex-col entry-list-scroll custom-scroll" onScroll={handleListScroll}>
                             <div className="glass-panel rounded-2xl flex flex-col relative min-h-[450px]">
-                                <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} />
+                                <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} partCount={totalPartsCount} />
 
                                 <div ref={newPartRowRef} className="entry-newpart-row flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
                                     <div className="px-3 py-2">
@@ -376,7 +382,7 @@ const EntryPage = (props) => {
                                             const purchaseUsdRate = Number(p.usd_rate);
                                             const purchaseUsdPrice = purchasePrice > 0 && purchaseUsdRate > 0 ? (purchasePrice / purchaseUsdRate) : null;
                                             return (
-                                                <div key={p.id} data-testid="entry-part-row" className={`grid grid-cols-12 gap-2 items-center py-1.5 px-2 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
+                                                <div key={p.id} data-testid="entry-part-row" onDoubleClick={(event) => handlePartRowDoubleClick(event, p)} className={`grid grid-cols-12 gap-2 items-center py-1.5 px-2 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all cursor-pointer ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
                                                     <div dir="ltr" className="col-span-2 text-right text-nexus-accent font-mono text-[14px] font-bold tracking-tighter">{pCode}</div>
                                                     <div className="col-span-4 text-right flex flex-col justify-center gap-1">
                                                         <div className="flex items-center gap-2">
