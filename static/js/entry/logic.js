@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.128
+// نسخه: 0.129
 // فایل: entry/logic.js
 // تغییرات: 
 // - رفع خطاهای سینتکسی مربوط به کاراکترهای اسکیپ شده در نسخه قبلی.
@@ -7,6 +7,7 @@
 // ====================================================================================================
 
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
+const ENTRY_PAGE_BATCH_SIZE = 100;
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: نگاشت فیلدهای پویا]
@@ -132,10 +133,9 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
     const entrySearch = useMemo(() => window.EntrySearchEngine.compile(entrySearchTokens, p => getPartCode(p, globalConfig)), [entrySearchTokens, globalConfig]);
 
-    // --- فیلتر کردن لیست (موتور اصلی) ---
+    // --- فیلتر کردن لیست (موتور اصلی: فقط با فیلترهای صفحه؛ بدون فیلتر پنهان دستهٔ فرم) ---
     const filteredParts = useMemo(() => {
         const normalize = (s) => s ? String(s).toLowerCase().replace(/,/g, '').trim() : '';
-        const activeCategory = normalize(formData.type);
         const filterCode = normalize(codeFilter);
 
         // فقط شرط‌هایی که مقدار دارند را در نظر می‌گیریم
@@ -146,8 +146,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return partsList.filter(p => {
             if (!p) return false;
 
-            // 1. فیلتر دسته‌بندی اصلی (تب بالا)
-            if (!entrySearchTokens.length && activeCategory && normalize(p.type) !== activeCategory) return false;
+            // 1. جستجوی اصلی بالای صفحه (در نبود فیلتر، همهٔ دسته‌ها و قطعات نمایش داده می‌شوند)
             if (!entrySearch.matches(p)) return false;
 
             // 2. فیلتر کد اختصاصی (جداگانه)
@@ -190,7 +189,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             
             return true;
         });
-    }, [partsList, specConditions, codeFilter, formData.type, globalConfig, entrySearch, entrySearchTokens]);
+    }, [partsList, specConditions, codeFilter, globalConfig, entrySearch]);
 
     // --- گزینه‌های داینامیک ---
     const vendorOptions = useMemo(() => {
@@ -433,6 +432,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     };
 };
 
+window.ENTRY_PAGE_BATCH_SIZE = ENTRY_PAGE_BATCH_SIZE;
 window.DYNAMIC_FIELDS_MAP = DYNAMIC_FIELDS_MAP;
 window.getPartCode = getPartCode;
 window.createEmptyEntryForm = createEmptyEntryForm;

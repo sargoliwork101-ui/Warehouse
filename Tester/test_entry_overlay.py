@@ -180,9 +180,49 @@ class EntryOverlayStructureTest(unittest.TestCase):
         self.assertIn('ثبت قطعه جدید', entry_section,
                       'راهنمای کاربری بخش ورود باید دکمهٔ «ثبت قطعه جدید» را توضیح دهد')
 
+    def test_no_hidden_category_filter_and_batch_size_100(self):
+        logic = _read(LOGIC)
+        page = _read(PAGE)
+        self.assertNotIn('normalize(p.type) !== activeCategory', logic,
+                         'نباید فیلتر پنهان دسته‌بندی از فرم بسته روی لیست اعمال شود')
+        self.assertIn('ENTRY_PAGE_BATCH_SIZE = 100', logic,
+                      'اندازهٔ دستهٔ بارگذاری لیست باید روی ۱۰۰ تعریف شود')
+        self.assertIn('visibleParts', page,
+                      'فهرست صفحه باید بر اساس visibleParts (۱۰۰تایی) رندر شود')
+        self.assertIn('visibleParts.length', page,
+                      'useLucide باید هنگام بارگذاری دستهٔ بعدی آیکون‌های ردیف‌های جدید را بسازد')
+
 
 class EntryOverlayBrowserTest(unittest.TestCase):
     """آزمون تعاملی DOM برای لیست تمام‌عرض و صفحهٔ ورود بازشونده."""
+
+    def test_interactive_all_categories_and_infinite_scroll_100_batches(self):
+        try:
+            sys.path.insert(0, str(ROOT / 'Tester'))
+            import test_ui_pages
+            if not test_ui_pages.git_jsdom_available():
+                self.skipTest('jsdom در دسترس نیست')
+            from flask_test_server import TestServer
+        except ImportError:
+            self.skipTest('وابستگی تست رابط در دسترس نیست')
+
+        server = TestServer(extra_parts=False).start()
+        try:
+            cats = [('Resistor', 'RES', '10k'), ('Capacitor', 'CAP', '100nF'), ('IC', 'ICC', 'LM358')]
+            for idx in range(1, 151):
+                ctype, prefix, val = cats[(idx - 1) % 3]
+                server.db.raw.execute(
+                    "INSERT INTO parts (val,quantity,toman_price,type,part_code,min_quantity,package) VALUES (?,?,?,?,?,?,?)",
+                    (f'{val}-{idx}', 10, 1000, ctype, f'{prefix}{idx:09d}', 1, '0805'),
+                )
+            server.db.commit()
+            proc = subprocess.run(
+                ['node', str(ROOT / 'Tester' / 'ui_entry_pagination.js'), server.url, '150'],
+                cwd=ROOT, capture_output=True, text=True, timeout=90,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        finally:
+            server.stop()
 
     def test_interactive_overlay_open_dirty_guard_edit_and_save(self):
         try:

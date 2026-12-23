@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.128
+// نسخه: 0.129
 // فایل: EntryPage.jsx
 // تغییرات:
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۵ستونه و تمام فیلترها/دکمه‌های فعلی.
@@ -17,7 +17,10 @@ const EntryPage = (props) => {
     const [entrySelection, setEntrySelection] = useState(null);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formBaseline, setFormBaseline] = useState('');
+    const batchSize = window.ENTRY_PAGE_BATCH_SIZE || 100;
+    const [visibleCount, setVisibleCount] = useState(batchSize);
     const captureBaselineRef = useRef(false);
+    const loadMoreRef = useRef(null);
     const dialog = useDialog();
 
     const handleSaved = useCallback(() => {
@@ -50,8 +53,33 @@ const EntryPage = (props) => {
         }
     }, [isFormOpen, formData, linkInput]);
 
-    // بازآفرینی آیکون‌های داخل صفحهٔ بازشونده هنگام باز شدن یا تغییر لینک‌ها/مشابه‌ها.
-    useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length]);
+    const visibleParts = filteredParts.slice(0, visibleCount);
+    const hasMoreParts = filteredParts.length > visibleParts.length;
+    const loadNextBatch = useCallback(() => {
+        setVisibleCount(prev => Math.min(prev + batchSize, filteredParts.length));
+    }, [batchSize, filteredParts.length]);
+
+    // با تغییر فیلترها نمایش از ۱۰۰ ردیف اول شروع شود تا لیست سریع و مرتب بماند.
+    useEffect(() => { setVisibleCount(batchSize); }, [batchSize, entrySearchTokens, codeFilter, specConditions]);
+
+    // بارگذاری خودکار ۱۰۰ تای بعدی هنگام رسیدن به انتهای اسکرول (هم اسکرول ستون و هم پنجره).
+    useEffect(() => {
+        if (!hasMoreParts || typeof IntersectionObserver === 'undefined' || !loadMoreRef.current) return undefined;
+        const obs = new IntersectionObserver((entries) => {
+            if (entries.some(entry => entry.isIntersecting)) loadNextBatch();
+        }, { rootMargin: '180px' });
+        obs.observe(loadMoreRef.current);
+        return () => obs.disconnect();
+    }, [hasMoreParts, loadNextBatch]);
+
+    const handleListScroll = useCallback((e) => {
+        if (!hasMoreParts) return;
+        const el = e.currentTarget;
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) loadNextBatch();
+    }, [hasMoreParts, loadNextBatch]);
+
+    // بازآفرینی آیکون‌های داخل صفحهٔ بازشونده و ردیف‌های تازه‌بارگذاری‌شدهٔ لیست.
+    useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length, visibleParts.length]);
 
     const openNewPartOverlay = useCallback(() => {
         resetForm(true);
@@ -275,7 +303,7 @@ const EntryPage = (props) => {
 
                 <div className="flex-1 p-6">
                     <div className="grid grid-cols-12 gap-6">
-                        <div className="col-span-12 flex flex-col entry-list-scroll custom-scroll">
+                        <div className="col-span-12 flex flex-col entry-list-scroll custom-scroll" onScroll={handleListScroll}>
                             <div className="glass-panel rounded-2xl flex flex-col relative min-h-[450px]">
                                 <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} />
 
@@ -330,11 +358,11 @@ const EntryPage = (props) => {
                                 </div>
 
                                 <div className="p-2 space-y-2 flex-1">
-                                    {filteredParts.length > 0 ? (
-                                        filteredParts.map(p => {
+                                    {visibleParts.length > 0 ? (
+                                        visibleParts.map(p => {
                                             const pCode = getPartCode(p, globalConfig);
                                             return (
-                                                <div key={p.id} className={`grid grid-cols-12 gap-2 items-center p-3 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
+                                                <div key={p.id} data-testid="entry-part-row" className={`grid grid-cols-12 gap-2 items-center p-3 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
                                                     <div className="col-span-2 text-right text-nexus-accent font-mono text-[14px] font-bold tracking-tighter">{pCode}</div>
                                                     <div className="col-span-5 text-right flex flex-col justify-center gap-1">
                                                         <div className="flex items-center gap-2">
@@ -363,6 +391,12 @@ const EntryPage = (props) => {
                                         <div className="flex flex-col items-center justify-center py-20 text-gray-500 gap-4 opacity-40 animate-in fade-in zoom-in-95">
                                             <i data-lucide="search-x" className="w-16 h-16"></i>
                                             <div className="flex flex-col items-center"><span className="text-sm font-bold">نتیجه‌ای یافت نشد</span><span className="text-[10px]">شرط‌های جستجو را تغییر دهید</span></div>
+                                        </div>
+                                    )}
+                                    {hasMoreParts && (
+                                        <div ref={loadMoreRef} data-testid="entry-load-more" className="flex flex-wrap items-center justify-center gap-3 py-3 text-xs text-gray-400 border-t border-white/5">
+                                            <span>نمایش {visibleParts.length} از {filteredParts.length} قطعه</span>
+                                            <button type="button" onClick={loadNextBatch} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-nexus-accent border border-white/10 font-bold transition">نمایش {Math.min(batchSize, filteredParts.length - visibleParts.length)} مورد بعدی</button>
                                         </div>
                                     )}
                                 </div>

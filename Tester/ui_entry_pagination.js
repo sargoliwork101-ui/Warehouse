@@ -1,0 +1,102 @@
+// jsdom: آزمون نمایش همهٔ دسته‌ها بدون فیلتر پنهان + بارگذاری ۱۰۰تایی با اسکرول.
+const { JSDOM, VirtualConsole } = require('jsdom');
+const assert = require('assert');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const base = new URL(process.argv[2]);
+  const totalExpected = Number(process.argv[3] || 150);
+  const vc = new VirtualConsole();
+  const errors = [];
+  vc.on('jsdomError', e => errors.push(e.message));
+
+  const dom = await JSDOM.fromURL(base.href, {
+    runScripts: 'dangerously',
+    resources: 'usable',
+    pretendToBeVisual: true,
+    virtualConsole: vc,
+    beforeParse(w) {
+      w.fetch = (input, init) => {
+        const target = new URL(typeof input === 'string' ? input : input.url, base);
+        if (['localhost', '127.0.0.1'].includes(target.hostname)) target.host = base.host;
+        return fetch(target, init);
+      };
+    },
+  });
+
+  const w = dom.window;
+  const d = w.document;
+  const setInput = (el, v) => {
+    assert(el, 'missing input');
+    Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, v);
+    el.dispatchEvent(new w.Event('input', { bubbles: true }));
+    el.dispatchEvent(new w.Event('change', { bubbles: true }));
+  };
+  const clickBtn = (text, scope = d) => {
+    const b = [...scope.querySelectorAll('button')].find(
+      x => x.textContent.trim() === text || x.getAttribute('aria-label') === text
+    );
+    assert(b, 'missing button: ' + text);
+    b.click();
+    return b;
+  };
+  const waitFor = async (fn, label, timeout = 12000) => {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      const val = fn();
+      if (val) return val;
+      await wait(100);
+    }
+    throw new Error('timeout waiting for: ' + label);
+  };
+  const getRows = () => [...d.querySelectorAll('.entry-list-scroll [data-testid="entry-part-row"], .entry-list-scroll .grid.grid-cols-12.gap-2.items-center.p-3.rounded-lg')];
+
+  await waitFor(() => d.querySelectorAll('input').length >= 2, 'login inputs');
+  const loginInputs = [...d.querySelectorAll('input')];
+  setInput(loginInputs[0], 'admin');
+  setInput(loginInputs[1], 'admin');
+  [...d.querySelectorAll('button')].find(b => b.textContent.includes('ورود')).click();
+  await waitFor(() => [...d.querySelectorAll('button')].some(b => b.textContent.trim() === 'ورود قطعه'), 'entry nav');
+  clickBtn('ورود قطعه');
+  await waitFor(() => getRows().length > 0, 'parts rendered');
+
+  // ۱. بدون هیچ فیلتری باید هم مقاومت، هم خازن و هم آی‌سی در همان ۱۰۰ ردیف اول باشند
+  const headerText = d.querySelector('.entry-page-container header').textContent;
+  assert(headerText.includes(String(totalExpected)), `header count must show total ${totalExpected}: ${headerText}`);
+  const initialRows = getRows();
+  assert.strictEqual(initialRows.length, 100, `initial batch must be 100 rows, got ${initialRows.length}`);
+  const joinedInitial = initialRows.map(r => r.textContent).join(' ');
+  assert(joinedInitial.includes('Resistor'), 'Resistor missing without filter');
+  assert(joinedInitial.includes('Capacitor'), 'Capacitor missing without filter');
+  assert(joinedInitial.includes('IC'), 'IC missing without filter');
+
+  // ۲. شبیه‌سازی اسکرول به انتهای لیست ← ۱۰۰ تای بعدی (باقیمانده) اضافه می‌شود
+  const scroller = d.querySelector('.entry-list-scroll');
+  Object.defineProperty(scroller, 'scrollHeight', { value: 3000, configurable: true });
+  Object.defineProperty(scroller, 'clientHeight', { value: 600, configurable: true });
+  Object.defineProperty(scroller, 'scrollTop', { value: 2350, configurable: true, writable: true });
+  scroller.dispatchEvent(new w.Event('scroll', { bubbles: true }));
+  await waitFor(() => getRows().length === totalExpected, `scroll should load all ${totalExpected} rows`);
+  assert(!d.querySelector('[data-testid="entry-load-more"]'), 'load-more control should disappear once all rows shown');
+
+  // ۳. فیلتر جستجوی بالا فقط نتایج منطبق را می‌آورد و با پاک‌سازی به ۱۰۰ ردیف اول برمی‌گردد
+  const panel = d.querySelector('[aria-label="جستجوی قطعات"]');
+  const box = panel.querySelector('[aria-label="عبارت جستجو"]');
+  const fieldSel = panel.querySelector('select');
+  fieldSel.value = 'category';
+  fieldSel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  setInput(box, 'Capacitor');
+  clickBtn('افزودن شرط', panel);
+  await waitFor(() => getRows().length > 0 && getRows().length < totalExpected, 'filtered rows');
+  assert(getRows().every(r => r.textContent.includes('Capacitor')), 'filtered rows must all be Capacitor');
+
+  panel.querySelector('button[aria-label="پاک کردن جستجو"]').click();
+  await waitFor(() => getRows().length === 100, 'clearing search should reset back to initial batch of 100');
+
+  assert(!errors.some(x => /Uncaught|Error:/.test(x)), errors.join('\n'));
+  console.log(JSON.stringify({ ok: true, totalExpected, initialCount: initialRows.length }));
+  process.exit(0);
+})().catch(e => {
+  console.error(e.stack);
+  process.exit(1);
+});
