@@ -53,12 +53,22 @@ class EntryOverlayStructureTest(unittest.TestCase):
         for token in (
             'p.val', 'p.package', 'p.type', 'p.watt', 'p.tolerance',
             'p.tech', 'p.storage_location', 'p.quantity', 'p.toman_price', 'p.usd_rate',
-            'p.toman_price / p.usd_rate', 'usdPrice',
+            'purchasePrice / purchaseUsdRate', 'purchaseUsdPrice',
             'title="افزودن موجودی"', 'title="ویرایش"', 'title="حذف"',
             'نتیجه‌ای یافت نشد', 'شرط‌های جستجو را تغییر دهید',
             'grid grid-cols-12 gap-2 items-center py-1.5 px-2', 'space-y-0.5',
         ):
             self.assertIn(token, page, f'جزئیات نمایش فعلی ردیف ({token}) باید حفظ شود')
+
+    def test_usd_column_uses_historical_purchase_rate_not_todays_rate(self):
+        page = _read(PAGE)
+        logic = _read(LOGIC)
+        self.assertIn('Number(p.usd_rate)', page,
+                      'ستون دلاری باید از نرخ دلار ثبت‌شده هنگام خرید استفاده کند')
+        self.assertIn('purchasePrice / purchaseUsdRate', page)
+        for forbidden in ('live_usd_price', 'usd/quotes', 'fetch_daily_usd_price'):
+            self.assertNotIn(forbidden, page + logic,
+                             f'نرخ روز/زنده ({forbidden}) نباید در قیمت دلاری خرید استفاده شود')
 
     def test_single_default_search_and_legacy_column_filters_kept(self):
         page = _read(PAGE)
