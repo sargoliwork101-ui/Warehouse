@@ -309,10 +309,6 @@ const EntryPage = (props) => {
                 <SummaryModal isOpen={showSummary} onClose={() => setShowSummary(false)} onConfirm={handleFinalSubmit} data={formData} globalConfig={globalConfig} />
                 {formOverlay}
 
-                <header className="h-16 border-b border-white/5 flex items-center justify-end px-6 bg-black/20 backdrop-blur-md sticky top-0 z-10">
-                    <div className="flex items-center gap-3"><span className="text-xs text-nexus-accent font-bold">تعداد قطعات موجود: {totalPartsCount}</span><div className="w-2 h-2 rounded-full bg-nexus-primary animate-pulse"></div></div>
-                </header>
-
                 <div className="flex-1 p-6">
                     <div className="grid grid-cols-12 gap-6">
                         <div className="col-span-12 flex flex-col entry-list-scroll custom-scroll" onScroll={handleListScroll}>
@@ -411,6 +407,13 @@ const EntryPage = (props) => {
                                             <button type="button" disabled={isLoadingMore} onClick={loadMoreParts} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-nexus-accent border border-white/10 font-bold transition disabled:opacity-50">{isLoadingMore ? 'در حال بارگذاری...' : `نمایش ${Math.min(batchSize, Math.max(0, filteredTotal - visibleParts.length))} مورد بعدی`}</button>
                                         </div>
                                     )}
+                                    {/* فوتر باکس: تعداد کل قطعات (از هدر بالا به پایین منتقل شد) */}
+                                    <div className="flex items-center justify-between gap-2 px-4 py-2 border-t border-white/5 text-[11px] text-gray-400">
+                                        <span className="flex items-center gap-2">
+                                            <span className="w-2 h-2 rounded-full bg-nexus-primary animate-pulse"></span>
+                                            تعداد قطعات موجود: <span className="text-nexus-accent font-bold">{totalPartsCount}</span>
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                         </div>

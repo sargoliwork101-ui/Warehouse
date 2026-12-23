@@ -304,7 +304,7 @@
 /* صفحه ورود: لیست تمام‌عرض و بدنهٔ فرم داخل صفحهٔ بازشونده مستقل پیمایش می‌شوند. */
 @media (min-width: 1024px) {
     .entry-list-scroll {
-        max-height: calc(100vh - 180px);
+        max-height: calc(100vh - 130px);
         min-height: 0;
         overflow-y: auto;
         align-self: start;
