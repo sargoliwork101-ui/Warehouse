@@ -65,4 +65,31 @@
     };
 
     boot(); // اجرای فوری هنگام لود فایل در <head> (قبل از رندر صفحه)
+
+    // مقیاس نمایش و ابعاد (Display Scale) — ذخیره محلی در localStorage برای هر مانیتور
+    var SCALE_KEY = 'hy-display-scale';
+    function clampScale(val) {
+        var n = parseInt(val, 10);
+        if (isNaN(n)) return 100;
+        if (n < 70) return 70;
+        if (n > 140) return 140;
+        return n;
+    }
+    function applyScale(pct) {
+        var s = clampScale(pct);
+        if (s === 100) document.documentElement.style.zoom = '';
+        else document.documentElement.style.zoom = s + '%';
+    }
+    function getScale() {
+        try { return clampScale(localStorage.getItem(SCALE_KEY) || '100'); }
+        catch (e) { return 100; }
+    }
+    function setScale(pct) {
+        var s = clampScale(pct);
+        try { localStorage.setItem(SCALE_KEY, String(s)); } catch (e) {}
+        applyScale(s);
+        return s;
+    }
+    window.HYDisplayScale = { get: getScale, set: setScale, reset: function () { return setScale(100); } };
+    applyScale(getScale());
 })();

@@ -150,6 +150,11 @@ const ServerSettingsPage = ({ serverStatus, globalConfig, onConfigUpdate }) => {
     // یا حساب کاربری وابسته نیست (کلید hy-theme — جزئیات در core/theme-boot.js).
     // ----------------------------------------------------------------------------------------------------
     const [theme, setThemeState] = useState(() => (window.HYTheme ? window.HYTheme.get() : 'default'));
+    const [displayScale, setDisplayScaleState] = useState(() => (window.HYDisplayScale ? window.HYDisplayScale.get() : 100));
+    const applyDisplayScale = (val) => {
+        const next = window.HYDisplayScale ? window.HYDisplayScale.set(val) : 100;
+        setDisplayScaleState(next);
+    };
     useEffect(() => {
         const timer = setTimeout(() => { if (window.lucide) window.lucide.createIcons(); }, 50);
         return () => clearTimeout(timer);
@@ -449,6 +454,43 @@ const ServerSettingsPage = ({ serverStatus, globalConfig, onConfigUpdate }) => {
                                         <span key={i} className="w-4 h-4 rounded-full border border-white/10" style={{ background: c }}></span>
                                     ))}
                                 </div>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {/* مقیاس نمایش و ابعاد (ذخیره محلی در مرورگر/سیستم فعلی) */}
+                <div className="mt-6 pt-5 border-t border-white/10 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 className="text-sm font-bold text-white">مقیاس نمایش و ابعاد</h4>
+                            <p className="text-[11px] text-gray-400">اگر ابعاد برنامه روی این مانیتور کوچک یا بزرگ است، مقیاس نمایش را تنظیم کنید (فقط روی همین سیستم ذخیره می‌شود).</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-lg px-2.5 py-1" dir="ltr">{displayScale}%</span>
+                            <button type="button" onClick={() => applyDisplayScale(100)} className="text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition">بازنشانی</button>
+                        </div>
+                    </div>
+                    <input
+                        id="display-scale-range"
+                        type="range"
+                        min="70"
+                        max="140"
+                        step="5"
+                        value={displayScale}
+                        onChange={(e) => applyDisplayScale(e.target.value)}
+                        className="w-full accent-blue-500 cursor-pointer"
+                        dir="ltr"
+                    />
+                    <div className="flex flex-wrap gap-2" dir="ltr">
+                        {[80, 90, 100, 110, 125].map(pct => (
+                            <button
+                                key={pct}
+                                type="button"
+                                onClick={() => applyDisplayScale(pct)}
+                                className={`px-3 py-1 rounded-lg text-xs font-mono font-bold border transition ${displayScale === pct ? 'border-blue-500/50 bg-blue-500/20 text-blue-300' : 'border-white/10 bg-white/5 text-gray-400 hover:bg-white/10'}`}
+                            >
+                                {pct}%
                             </button>
                         ))}
                     </div>
