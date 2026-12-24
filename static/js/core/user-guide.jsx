@@ -111,6 +111,7 @@ const UserGuideModal = () => {
   const [open, setOpen] = React.useState(false);
   const [selected, setSelected] = React.useState('start');
   const [query, setQuery] = React.useState('');
+  useEscapeClose(open, () => setOpen(false));
   const normalize = value => value.toLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').trim();
   const needle = normalize(query);
   const matches = needle ? USER_GUIDE_SECTIONS.filter(section => normalize([section.title, ...section.paragraphs].join(' ')).includes(needle)) : [];

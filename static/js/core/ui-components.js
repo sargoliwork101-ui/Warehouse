@@ -21,6 +21,41 @@
 // کامپوننت‌های رابط کاربری عمومی (Modal, Input, Select, etc)
 
 // ----------------------------------------------------------------------------------------------------
+// [تگ: پشته مرکزی کلید Escape]
+// هر مودال باز، خودش را روی این پشته ثبت می‌کند؛ با زدن Escape فقط بالاترین مودال بسته می‌شود
+// تا مودال‌های تودرتو هم‌زمان بسته نشوند و با SweetAlert2 تداخلی پیش نیاید.
+// ----------------------------------------------------------------------------------------------------
+const warehouseEscapeStack = window.__warehouseEscapeStack || (window.__warehouseEscapeStack = []);
+if (!window.__warehouseEscapeListenerBound) {
+    window.__warehouseEscapeListenerBound = true;
+    window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        if (document.querySelector('.swal2-container')) return;
+        if (warehouseEscapeStack.length === 0) return;
+        const top = warehouseEscapeStack[warehouseEscapeStack.length - 1];
+        if (top && typeof top.onClose === 'function') {
+            e.preventDefault();
+            e.stopPropagation();
+            top.onClose();
+        }
+    });
+}
+
+const useEscapeClose = (isOpen, onClose) => {
+    const closeRef = React.useRef(onClose);
+    closeRef.current = onClose;
+    React.useEffect(() => {
+        if (!isOpen) return undefined;
+        const entry = { onClose: () => { if (typeof closeRef.current === 'function') closeRef.current(); } };
+        warehouseEscapeStack.push(entry);
+        return () => {
+            const idx = warehouseEscapeStack.indexOf(entry);
+            if (idx !== -1) warehouseEscapeStack.splice(idx, 1);
+        };
+    }, [isOpen]);
+};
+
+// ----------------------------------------------------------------------------------------------------
 // [تگ: لایه زیرین مودال]
 // این کامپوننت یک لایه تمام صفحه نیمه‌شفاف ایجاد می‌کند که روی سایر محتوا قرار می‌گیرد.
 // وظیفه آن تمرکز کاربر روی مودال و بستن مودال با کلیک روی فضای خالی است.
@@ -42,6 +77,7 @@ const ModalOverlay = ({ children, onClick }) => (
 // - success: سبز (تایید موفقیت)
 // ----------------------------------------------------------------------------------------------------
 const ConfirmDialog = ({ isOpen, title, message, type = 'danger', onConfirm, onCancel }) => {
+ useEscapeClose(isOpen, onCancel);
  if (!isOpen) return null;
  
  // پیکربندی استایل‌ها بر اساس نوع دیالوگ
@@ -76,6 +112,7 @@ const ConfirmDialog = ({ isOpen, title, message, type = 'danger', onConfirm, onC
 // نسخه ساده‌تر دیالوگ که فقط برای نمایش پیام (Alert) استفاده می‌شود و فقط یک دکمه "متوجه شدم" دارد.
 // ----------------------------------------------------------------------------------------------------
 const NotificationModal = ({ isOpen, onClose, title, message, type }) => {
+ useEscapeClose(isOpen, onClose);
  if (!isOpen) return null;
  const config = type === 'error' 
 ? { color: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/50', icon: 'alert-triangle' }
@@ -103,6 +140,7 @@ return (
 // طراحی آن برای جلب توجه بیشتر به رنگ قرمز/سبز متمایز شده است.
 // ----------------------------------------------------------------------------------------------------
 const ExitDialog = ({ isOpen, onClose, onConfirm, onBackupAndExit, title, message, loading }) => {
+    useEscapeClose(isOpen && !loading, onClose);
     if (!isOpen) return null;
     return (
         <ModalOverlay>
@@ -147,6 +185,7 @@ const ExitDialog = ({ isOpen, onClose, onConfirm, onBackupAndExit, title, messag
 // ----------------------------------------------------------------------------------------------------
 const InputModal = ({ isOpen, onClose, onConfirm, title, label, initialValue = "" }) => {
  const [value, setValue] = useState(initialValue);
+ useEscapeClose(isOpen, onClose);
  useEffect(() => { if (isOpen) setValue(initialValue); }, [isOpen, initialValue]);
  if (!isOpen) return null;
  return (
