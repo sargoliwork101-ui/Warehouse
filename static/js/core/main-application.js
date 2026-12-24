@@ -110,7 +110,7 @@ const App = () => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setNotifyState({ isOpen: true, title, message, type }); 
     if (type === 'success' || type === 'info') {
-        toastTimerRef.current = setTimeout(() => { setNotifyState(prev => ({ ...prev, isOpen: false })); }, 8000);
+        toastTimerRef.current = setTimeout(() => { setNotifyState(prev => ({ ...prev, isOpen: false })); }, 2500);
     }
   }, []);
 
