@@ -250,11 +250,11 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                     <div className="w-12 h-12 rounded-xl bg-nexus-primary/20 flex items-center justify-center text-nexus-primary"><i data-lucide={config[selectedType].icon || 'box'} className="w-6 h-6"></i></div>
                                     <div><h3 className="text-xl font-bold text-white">{config[selectedType].label}</h3><p className="text-xs text-gray-500">ویرایش لیست‌های زیرمجموعه</p></div>
                                 </div>
-                                <div className="flex items-center gap-4">
+                                <div className="flex items-end gap-3">
                                     <button
                                         type="button"
                                         onClick={() => setPreviewOpen(true)}
-                                        className="px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-bold transition flex items-center gap-1.5"
+                                        className="h-[38px] px-4 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-bold transition flex items-center gap-1.5 shrink-0"
                                     >
                                         <i data-lucide="eye" className="w-3.5 h-3.5"></i>
                                         <span>پیش‌نمایش لیست</span>
