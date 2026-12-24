@@ -43,6 +43,7 @@
         const [items,setItems]=useState(()=>{try {const p=readPending();if(p)return p.items;const v=JSON.parse(sessionStorage.getItem(basketKey)||'[]');return Array.isArray(v)?v:[];}catch(_){return [];}});
         const [draft,setDraft]=useState(null), [editing,setEditing]=useState(null), [linkInput,setLinkInput]=useState('');
         const [basketOpen,setBasketOpen]=useState(()=>!!readPending()), [recentOpen,setRecentOpen]=useState(false), [recent,setRecent]=useState([]);
+        useEscapeClose(Boolean(draft) && !busy, () => setDraft(null));
         const [busy,setBusy]=useState(false), [lastReceipt,setLastReceipt]=useState(null), [errors,setErrors]=useState({});
         const [search,setSearch]=useState(''), [historyDate,setHistoryDate]=useState(''), [historyPage,setHistoryPage]=useState(1), [historyTotal,setHistoryTotal]=useState(0), [historyLoading,setHistoryLoading]=useState(false);
         const historyRequest=useRef(0), appliedHistory=useRef({query:'',date:''});
@@ -183,7 +184,7 @@
                         <div className="space-y-1.5">{draft.links.map((link,index)=><div key={index} className="flex items-center justify-between bg-black/20 p-2 rounded-lg text-xs"><a href={link} target="_blank" className="text-blue-400 truncate" rel="noreferrer">{link}</a><button type="button" aria-label="حذف لینک خرید" title="حذف لینک خرید" className="text-red-400 hover:text-red-300 p-1" onClick={()=>change('links',draft.links.filter((_,i)=>i!==index))}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg></button></div>)}</div>
                     </div>
                 </div>
-                <div className="flex gap-2 mt-4"><button type="button" disabled={busy} className="bg-indigo-600 text-white rounded-lg px-3 py-2" onClick={add}>بررسی و تأیید قطعه</button><button type="button" disabled={busy} className="bg-slate-700 text-white rounded-lg px-3 py-2" onClick={()=>setDraft(null)}>انصراف</button></div>
+                <div className="flex gap-2 mt-4 w-full"><button type="button" disabled={busy} className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg px-3 py-2.5 font-bold transition" onClick={add}>بررسی و تأیید قطعه</button><button type="button" disabled={busy} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white rounded-lg px-3 py-2.5 font-bold transition" onClick={()=>setDraft(null)}>انصراف</button></div>
             </div></ModalOverlay>}
             {basketOpen && <ModalOverlay><div className="glass-panel border border-white/10 p-5 rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-auto shadow-2xl" role="dialog" aria-label="سبد ورود">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
