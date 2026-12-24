@@ -82,6 +82,8 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
         openRenameModal, openAddCategoryModal, confirmDeleteCategory, confirmDeleteItem,
         setRenameModal, setAddCategoryModal, setDeleteCategoryModal, setDeleteItemModal // برای بستن دستی
     } = window.useAdminManagementLogic({ globalConfig, onConfigUpdate });
+    const [previewList, setPreviewList] = useState(null);
+    useEscapeClose(Boolean(previewList), () => setPreviewList(null));
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: رندر رابط کاربری]
@@ -98,6 +100,28 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                 value={inputValue} 
                 onChange={setInputValue} 
             />
+            {previewList && (
+                <ModalOverlay onClick={() => setPreviewList(null)}>
+                    <div className="glass-panel border border-emerald-500/30 p-6 rounded-2xl max-w-sm w-full shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-2">
+                            <h3 className="text-sm font-bold text-white">پیش‌نمایش فیلد در ورود قطعه</h3>
+                            <button type="button" onClick={() => setPreviewList(null)} className="text-gray-400 hover:text-white text-xs px-2 py-1 rounded bg-white/5">بستن</button>
+                        </div>
+                        <div className="space-y-3">
+                            <NexusSelect
+                                label={`${previewList.label}${previewList.required ? ' *' : ''}`}
+                                options={previewList.options}
+                                value={previewList.options[0] || ''}
+                                onChange={() => {}}
+                            />
+                            <div className="flex items-center justify-between text-[11px] text-gray-400">
+                                <span>وضعیت نمایش: <strong className={previewList.visible ? 'text-blue-300' : 'text-amber-300'}>{previewList.visible ? 'نمایش' : 'مخفی'}</strong></span>
+                                <span>تعداد گزینه: <strong className="text-emerald-300">{previewList.options.length}</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                </ModalOverlay>
+            )}
             
             <CustomModal 
                 isOpen={addCategoryModal} 
@@ -203,7 +227,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                                         />
                                                     </div>
                                                 </div>
-                                                {/* دکمه‌های کنترلی: الزامی / نمایش */}
+                                                {/* دکمه‌های کنترلی: الزامی / نمایش / پیش‌نمایش */}
                                                 <div className="flex gap-2">
                                                     <button 
                                                         onClick={() => handleFieldConfigChange(listName, 'required', !isRequired)}
@@ -216,6 +240,13 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                                         className={`flex-1 text-[10px] py-1 rounded border transition font-bold ${isVisible ? 'bg-blue-500/20 text-blue-300 border-blue-500/50' : 'bg-white/5 text-gray-500 border-white/10 hover:bg-white/10'}`}
                                                     >
                                                         {isVisible ? 'نمایش' : 'مخفی'}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setPreviewList({ name: listName, label: displayLabel, required: isRequired, visible: isVisible, options: config[selectedType][listName] || [] })}
+                                                        className="flex-1 text-[10px] py-1 rounded border transition font-bold bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25"
+                                                    >
+                                                        پیش‌نمایش
                                                     </button>
                                                 </div>
                                             </div>
