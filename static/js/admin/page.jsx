@@ -100,38 +100,93 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                 value={inputValue} 
                 onChange={setInputValue} 
             />
-            {previewOpen && selectedType && config[selectedType] && (
+            {previewOpen && selectedType && config[selectedType] && (() => {
+                const cfg = config[selectedType];
+                const fieldVisible = (k) => (cfg.fields?.[k]?.visible !== false);
+                const fieldLabel = (k, fallback) => {
+                    const f = cfg.fields?.[k] || {};
+                    const base = f.label || (listLabels[k] && listLabels[k].label) || fallback;
+                    return `${base}${f.required ? ' *' : ''}`;
+                };
+                const dynamicListKeys = listKeys.filter(k => k.startsWith('list') && fieldVisible(k));
+                return (
                 <ModalOverlay onClick={() => setPreviewOpen(false)}>
-                    <div className="glass-panel border border-emerald-500/30 p-6 rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto custom-scroll shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+                    <div className="glass-panel border border-emerald-500/30 rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-white/[0.02] shrink-0">
                             <div>
-                                <h3 className="text-base font-bold text-white">پیش‌نمایش فرم ورود قطعه — {config[selectedType].label}</h3>
-                                <p className="text-[11px] text-gray-400 mt-0.5">نمایش یکجای تمام فیلدهای فعال این دسته</p>
+                                <h3 className="text-base font-bold text-white">پیش‌نمایش فرم ورود قطعه — {cfg.label}</h3>
+                                <p className="text-[11px] text-gray-400 mt-0.5">دقیقاً مطابق چیدمان و جایگاه فیلدها در صفحه ورود قطعه (فقط نمایشی)</p>
                             </div>
-                            <button type="button" onClick={() => setPreviewOpen(false)} className="text-gray-300 hover:text-white text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10">بستن</button>
+                            <button type="button" onClick={() => setPreviewOpen(false)} className="text-gray-300 hover:text-white text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10">بستن ×</button>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {listKeys.map(listName => {
-                                const meta = listLabels[listName] || { label: listName, icon: 'list' };
-                                const fieldSettings = config[selectedType].fields?.[listName] || {};
-                                if (fieldSettings.visible === false) return null;
-                                const displayLabel = fieldSettings.label || meta.label;
-                                const isRequired = !!fieldSettings.required;
-                                const opts = config[selectedType][listName] || [];
-                                return (
-                                    <NexusSelect
-                                        key={listName}
-                                        label={`${displayLabel}${isRequired ? ' *' : ''}`}
-                                        options={opts}
-                                        value={opts[0] || ''}
-                                        onChange={() => {}}
-                                    />
-                                );
-                            })}
+                        <div className="flex-1 overflow-y-auto custom-scroll p-5 space-y-4">
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-4">
+                                    <div className="text-xs font-bold text-nexus-accent border-b border-white/10 pb-2">۱. مشخصات فنی قطعه</div>
+                                    <div className="flex flex-col">
+                                        <label className="text-nexus-accent text-xs mb-1 block font-bold">دسته‌بندی قطعه (Component Type)</label>
+                                        <select disabled value={selectedType} className="nexus-input w-full px-3 py-2 text-sm appearance-none font-bold text-yellow-400 bg-slate-900/80 border-nexus-accent/30">
+                                            <option value={selectedType}>{cfg.label}</option>
+                                        </select>
+                                    </div>
+                                    <div className="flex gap-3">
+                                        <NexusInput label="مقدار (Value) *" value="" onChange={() => {}} placeholder="مثلا 100" className="flex-1" dir="rtl" disabled />
+                                        {fieldVisible('units') && <NexusSelect label={fieldLabel('units', 'واحد')} options={cfg.units || []} value="" onChange={() => {}} className="flex-1" />}
+                                    </div>
+                                    <div className="flex gap-3">
+                                        {fieldVisible('paramOptions') && <NexusSelect label={fieldLabel('paramOptions', cfg.paramLabel || 'پارامتر')} options={cfg.paramOptions || []} value="" onChange={() => {}} className="flex-1" />}
+                                        {fieldVisible('tolerances') && <NexusSelect label={fieldLabel('tolerances', 'تولرانس')} options={cfg.tolerances || []} value="" onChange={() => {}} className="flex-1" />}
+                                    </div>
+                                    <div className="flex gap-3">
+                                        {fieldVisible('packages') && <NexusSelect label={fieldLabel('packages', 'پکیج (Package)')} options={cfg.packages || []} value="" onChange={() => {}} className="flex-1" />}
+                                        {fieldVisible('techs') && <NexusSelect label={fieldLabel('techs', 'تکنولوژی/نوع دقیق')} options={cfg.techs || []} value="" onChange={() => {}} className="flex-1" />}
+                                    </div>
+                                    {dynamicListKeys.length > 0 && (
+                                        <div className="grid grid-cols-2 gap-3">
+                                            {dynamicListKeys.map(k => (
+                                                <NexusSelect key={k} label={fieldLabel(k, k)} options={cfg[k] || []} value="" onChange={() => {}} />
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-4">
+                                    <div className="text-xs font-bold text-nexus-accent border-b border-white/10 pb-2">۲. موجودی، قیمت و محل انبار</div>
+                                    <div className="flex gap-3">
+                                        <NexusInput label="تعداد *" type="number" value="" onChange={() => {}} className="flex-1" disabled />
+                                        <NexusInput label="حداقل *" type="number" value="" onChange={() => {}} className="flex-1" disabled />
+                                    </div>
+                                    <div className="flex gap-3">
+                                        <NexusInput label="قیمت قطعه *" value="" onChange={() => {}} className="flex-1" disabled />
+                                        <NexusInput label="قیمت دلار (تومان) *" value="" onChange={() => {}} className="flex-1" disabled />
+                                    </div>
+                                    <div className="flex gap-3">
+                                        <NexusSelect label={fieldLabel('location', 'آدرس نگهداری')} options={cfg.location || []} value="" onChange={() => {}} className="flex-1" />
+                                        <NexusSelect label="نام فروشنده *" options={[]} value="" onChange={() => {}} className="flex-1" disabled />
+                                    </div>
+                                    <div className="flex gap-3">
+                                        <NexusInput label="تاریخ خرید/فاکتور" value="" onChange={() => {}} className="flex-1" disabled />
+                                        <NexusInput label="شماره فاکتور" value="" onChange={() => {}} placeholder="مثلاً ۱۲۳۴۵" className="flex-1" disabled />
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4">
+                                <div className="text-xs font-bold text-nexus-accent border-b border-white/10 pb-2 mb-3">۳. پروژه، توضیحات و لینک‌های خرید</div>
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                    <div className="space-y-3">
+                                        <NexusInput label="پروژه / دلیل خرید" value="" onChange={() => {}} disabled />
+                                        <label className="block text-xs text-gray-400">توضیحات قطعه (اختیاری)<textarea className="nexus-input w-full px-3 py-2 mt-1 text-sm" rows="2" disabled value="" onChange={() => {}} /></label>
+                                    </div>
+                                    <div className="bg-white/5 p-3 rounded-xl border border-white/5">
+                                        <label className="text-nexus-accent text-xs mb-2 block font-bold">لینک‌های خرید (اختیاری - حداکثر ۵ مورد)</label>
+                                        <input className="nexus-input w-full px-3 py-2 text-xs ltr placeholder-gray-600" placeholder="https://..." disabled value="" onChange={() => {}} />
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </ModalOverlay>
-            )}
+                );
+            })()}
             
             <CustomModal 
                 isOpen={addCategoryModal} 
