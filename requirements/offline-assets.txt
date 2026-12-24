@@ -23,6 +23,7 @@ static/compiled/admin/backup.js
 static/compiled/admin/logic.js
 static/compiled/admin/main.js
 static/compiled/admin/page.js
+static/compiled/admin/server-entry.js
 static/compiled/admin/server.js
 static/compiled/admin/users.js
 static/compiled/contacts/logic.js

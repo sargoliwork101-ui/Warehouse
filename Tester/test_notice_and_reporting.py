@@ -5,10 +5,12 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent
 
 class NoticeAndReportingTest(unittest.TestCase):
-    def test_success_and_info_notices_stay_longer_and_can_close(self):
+    def test_success_and_info_notices_close_quickly_and_can_close(self):
         app = (ROOT / 'static/js/core/main-application.js').read_text(encoding='utf8')
         toast = (ROOT / 'static/js/core/main-shell.js').read_text(encoding='utf8')
-        self.assertIn('8000', app)
+        # از نسخهٔ ۰.۱۴۴ پیام موفقیت/اطلاع پس از ۲٫۵ ثانیه خودکار بسته می‌شود (درخواست کاربر)
+        self.assertIn('2500', app)
+        self.assertNotIn('8000', app)
         self.assertIn('aria-label="بستن اعلان"', toast)
         self.assertIn('onClose', toast)
 

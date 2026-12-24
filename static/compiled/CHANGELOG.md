@@ -1,5 +1,7 @@
 # تاریخچه تغییرات static/compiled
 
+- ۰.۱۴۸ — ۲۰۲۶-۱۲-۲۴ — افزودن خروجی `admin/server-entry.js` (جداسازی تب «ورود قطعه» از `server.js` برای سقف ۵۰۰ خط؛ مجموع ۳۹ فایل).
+
 - ۰.۱۲۳ — افزودن خروجی پیش‌کامپایل `core/setup-wizard.js` (مجموع ۳۸ فایل) و بازسازی `core/main-shell.js` و `core/user-guide.js`.
 - ۰.۱۲۱ تا ۰.۱۲۲ — بازسازی `core/user-guide.js` پس از به‌روزرسانی راهنمای کاربر و پیام `startup_error.log`.
 - ۱۴۰۵/۰۹/۲۳ — خروجی فشرده و بدون کامنت شد (`compact` + `comments:false`) و

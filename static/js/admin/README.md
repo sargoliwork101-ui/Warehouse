@@ -13,10 +13,11 @@
 | `users.js` | مدیریت کاربران و سطوح دسترسی |
 | `backup.js` | ساخت و بازیابی پشتیبان |
 | `server.js` | تنظیمات هستهٔ سرور: اتصال MySQL (آدرس، پورت، کاربر، رمز، بانک) |
+| `server-entry.js` | تب «ورود قطعه» در تنظیمات (رقم اعشار قیمت دلاری)؛ جدا شده از `server.js` در ۰.۱۴۸ (سقف ۵۰۰ خط) |
 | `styles.css` | استایل اختصاصی |
 
 ## ترتیب لود در index.html
-`users ← styles ← logic ← page ← backup ← main ← server`
+`users ← styles ← logic ← page ← backup ← main ← server-entry ← server`
 
 ## وابستگی‌ها
 از core استفاده می‌کند.

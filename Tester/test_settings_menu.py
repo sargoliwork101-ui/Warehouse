@@ -36,13 +36,16 @@ class SettingsPageTabsTest(unittest.TestCase):
         self.assertIn('role="tablist"', self.src, 'نوار تب‌ها تعریف نشده')
 
     def test_entry_tab_updates_shared_component_config(self):
+        # تب «ورود قطعه» از ۰.۱۴۸ در server-entry.js است (سقف ۵۰۰ خط)؛
+        # انتخاب تب در server.js و بدنهٔ تب در server-entry.js بررسی می‌شود.
+        entry_src = (ROOT / 'static/js/admin/server-entry.js').read_text(encoding='utf-8')
         self.assertIn("settingsTab === 'entry'", self.src)
-        self.assertIn('usd_decimal_places', self.src)
-        self.assertIn("fetchAPI('/settings/config'", self.src)
-        self.assertIn('onConfigUpdate', self.src)
-        self.assertIn('type="number"', self.src)
-        self.assertIn('min="0"', self.src)
-        self.assertIn('max="6"', self.src)
+        self.assertIn('usd_decimal_places', entry_src)
+        self.assertIn("fetchAPI('/settings/config'", entry_src)
+        self.assertIn('onConfigUpdate', entry_src)
+        self.assertIn('type="number"', entry_src)
+        self.assertIn('min="0"', entry_src)
+        self.assertIn('max="6"', entry_src)
 
     def test_theme_section_is_in_appearance_tab_not_server_tab(self):
         """بخش تم در تب ظاهر برنامه رندر می‌شود، نه داخل کارت تنظیمات سرور."""

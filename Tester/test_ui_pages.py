@@ -180,7 +180,8 @@ class UiPagesTest(unittest.TestCase):
 
     def test_retry_button_targets_only_selected_source(self):
         report = self._report("ui_usd_retry.js")
-        self.assertEqual(report['buttonCount'], 3)
+        # چهار منبع نرخ دلار از ۰.۱۳۶ (با رهاورد۳۶۵)؛ هر منبع یک دکمهٔ تلاش مجدد دارد
+        self.assertEqual(report['buttonCount'], 4)
         self.assertTrue(report['wasEnabled'])
         self.assertEqual(report['calls'], [{'source': 'alanchand'}])
 

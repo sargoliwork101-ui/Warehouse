@@ -1,20 +1,21 @@
-# Tester/ — مجموعه تست خودکار (۶۵۸ تست در نسخه ۰.۱۲۶)
+# Tester/ — مجموعه تست خودکار (۹۰ فایل `test_*.py` و ۴۰ اسکریپت `ui_*.js`)
 
-شامل **۷۷ فایل `test_*.py`** و **۳۷ اسکریپت `ui_*.js`**.
+شامل **۹۰ فایل `test_*.py`** و **۴۰ اسکریپت `ui_*.js`**.
 
 ## اجرا (قوانین ۱۳ و ۱۵)
 از **ریشهٔ پروژه** (نه داخل `Tester`)، اجرای کامل با تمام ابزارهای آماده خارج از گیت:
 ```bash
-PYTHONPATH=.venv/test-deps RUN_PRINT_BROWSER_TEST=1 EXCELJS_MODULE=/home/user/Warehouse/node_modules/exceljs LD_LIBRARY_PATH=/tmp/al2023-libs/lib ./.warehouse-venv/bin/python Tester/run_all_tests.py
+PYTHONPATH=.venv/test-deps RUN_PRINT_BROWSER_TEST=1 EXCELJS_MODULE=<repo>/node_modules/exceljs LD_LIBRARY_PATH=/tmp/al2023-libs/lib ./.warehouse-venv/bin/python Tester/run_all_tests.py
 ```
 اجرای یک ماژول واحد روی ویندوز:
 ```bat
-.\.warehouse-venv\bin\python -m unittest Tester.test_first_run_setup
+.\.warehouse-venv\Scripts\python.exe -m unittest Tester.test_first_run_setup
 ```
 (در لینوکس اگر بدون `run_all_tests.py` اجرا می‌کنید، `PYTHONPATH=.:Tester` بگذارید.)
 
-## وضعیت مرجع در نسخه ۰.۱۲۶
-- **۶۵۸ آزمون کل:** **۶۵۵ موفق | ۰ شکست | ۰ خطای اجرا | ۳ رد‌شده محیطی** (`test_tracked_database_has_no_personal_data`، `test_generated_xlsx_conforms_to_ooxml_schema` و `test_real_spreadsheet_engine_renders_form_and_decimals`).
+## وضعیت مرجع
+- آخرین نتیجهٔ اجرای کامل مجموعه در مدخل‌های `docs/HISTORY.md` ثبت می‌شود؛ در این فایل عدد ثابتِ جمع کل نگه داشته نمی‌شود تا با افزودن تست تازه کهنه نشود.
+- سه ردشدهٔ محیطیِ معمول (وقتی ابزار بیرونی آن‌ها در دسترس نیست): `test_tracked_database_has_no_personal_data` (فایل بانک محلی در گیت نیست)، `test_generated_xlsx_conforms_to_ooxml_schema` (نیازمند `OOXML_XSD_DIR`) و `test_real_spreadsheet_engine_renders_form_and_decimals` (نیازمند LibreOffice).
 
 ## قواعد و قفل‌های مهم
 - **تست اول، بعد کد (قرمز → سبز).**
