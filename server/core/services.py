@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.134 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.135 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -107,8 +107,9 @@ def _apply_window_icon(window):
         if not hwnd_value:
             return
         hwnd = ctypes.c_void_p(hwnd_value)
-        user32.SendMessageW(hwnd, 0x8001, 1, hicon)  # WM_SETICON, ICON_BIG (عنوان)
-        user32.SendMessageW(hwnd, 0x8000, 0, hicon)  # WM_SETICON, ICON_SMALL (تسک‌بار)
+        WM_SETICON = 0x0080
+        user32.SendMessageW(hwnd, WM_SETICON, 1, hicon)  # ICON_BIG (تسک‌بار / Alt-Tab)
+        user32.SendMessageW(hwnd, WM_SETICON, 0, hicon)  # ICON_SMALL (نوار عنوان)
     except Exception as error:
         print(f"[INFO] window icon not applied: {error}")
 
