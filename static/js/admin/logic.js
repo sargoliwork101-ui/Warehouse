@@ -375,7 +375,32 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
         setAddCategoryModal(false);
     };
     
-    const listKeys = selectedType ? Object.keys(listLabels).filter(key => (selectedType === 'General' ? key === 'locations' : key !== 'locations')) : [];
+    const baseListKeys = selectedType ? Object.keys(listLabels).filter(key => (selectedType === 'General' ? key === 'locations' : key !== 'locations')) : [];
+    const savedFieldOrder = (selectedType && Array.isArray(config[selectedType]?.fieldOrder)) ? config[selectedType].fieldOrder : [];
+    const listKeys = [
+        ...savedFieldOrder.filter(k => baseListKeys.includes(k)),
+        ...baseListKeys.filter(k => !savedFieldOrder.includes(k)),
+    ];
+
+    const dragCardIdx = React.useRef(null);
+    const handleCardDragStart = (e, index) => {
+        dragCardIdx.current = index;
+        if (e.currentTarget) e.currentTarget.classList.add('opacity-60');
+    };
+    const handleCardDragEnter = (index) => {
+        if (dragCardIdx.current === null || dragCardIdx.current === index || !selectedType) return;
+        const nextOrder = [...listKeys];
+        const [moved] = nextOrder.splice(dragCardIdx.current, 1);
+        nextOrder.splice(index, 0, moved);
+        dragCardIdx.current = index;
+        const newConfig = { ...config };
+        newConfig[selectedType] = { ...newConfig[selectedType], fieldOrder: nextOrder };
+        setConfig(newConfig);
+    };
+    const handleCardDragEnd = (e) => {
+        if (e.currentTarget) e.currentTarget.classList.remove('opacity-60');
+        dragCardIdx.current = null;
+    };
 
     const handlePrefixChange = (val) => {
         if (!selectedType) return;
@@ -420,6 +445,9 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
         handleItemDragStart,
         handleItemDragEnter,
         handleItemDragEnd,
+        handleCardDragStart,
+        handleCardDragEnter,
+        handleCardDragEnd,
         handleSave,
         handleDeleteCategory,
         handleRenameSubmit,

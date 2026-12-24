@@ -34,7 +34,7 @@ class EntryOverlayStructureTest(unittest.TestCase):
                       'لیست باید تمام‌عرض (col-span-12) بدون ستون ثابت کناری باشد')
         self.assertIn('glass-panel entry-list-card', page,
                       'اسکرول باید داخل کارت قطعات قرار بگیرد')
-        self.assertIn('ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1" onScroll={handleListScroll}', page,
+        self.assertIn('ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1 min-h-0" onScroll={handleListScroll}', page,
                       'اسکرول و رویداد صفحه‌بندی باید روی scrollport داخلی کارت باشند')
         self.assertIn('entry-list-footer', page,
                       'فوتر شمارش باید پایین کارت و خارج از ناحیهٔ اسکرول بماند')

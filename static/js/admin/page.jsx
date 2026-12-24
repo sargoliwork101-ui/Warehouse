@@ -78,6 +78,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
         handleDragStart, handleDragEnter, handleDragEnd,
         handleFieldConfigChange, handleAddItem, handleDeleteItem,
         handleItemDragStart, handleItemDragEnter, handleItemDragEnd,
+        handleCardDragStart, handleCardDragEnter, handleCardDragEnd,
         handleSave, handleDeleteCategory, handleRenameSubmit, handleAddCategorySubmit, handlePrefixChange,
         openRenameModal, openAddCategoryModal, confirmDeleteCategory, confirmDeleteItem,
         setRenameModal, setAddCategoryModal, setDeleteCategoryModal, setDeleteItemModal // برای بستن دستی
@@ -277,7 +278,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                             
                             {/* شبکه کارت‌ها برای هر نوع لیست (مثلاً Units, Packages, ...) */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                {listKeys.map(listName => { 
+                                {listKeys.map((listName, cardIndex) => { 
                                     const meta = listLabels[listName] || { label: listName, icon: 'list' }; 
                                     // دریافت تنظیمات ذخیره شده برای این فیلد
                                     const fieldSettings = config[selectedType].fields?.[listName] || {};
@@ -286,11 +287,20 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                     const isVisible = fieldSettings.visible !== false; // پیش‌فرض نمایش داده شود
 
                                     return (
-                                        <div key={listName} className="bg-slate-900/50 p-4 rounded-xl border border-white/5 hover:border-white/10 transition group/card">
+                                        <div
+                                            key={listName}
+                                            draggable
+                                            onDragStart={(e) => handleCardDragStart(e, cardIndex)}
+                                            onDragEnter={() => handleCardDragEnter(cardIndex)}
+                                            onDragEnd={handleCardDragEnd}
+                                            onDragOver={(e) => e.preventDefault()}
+                                            className="bg-slate-900/50 p-4 rounded-xl border border-white/5 hover:border-white/10 transition group/card"
+                                        >
                                             {/* هدر کارت: تنظیمات نام و دکمه‌های وضعیت */}
                                             <div className="flex flex-col gap-2 mb-4 border-b border-white/5 pb-3">
                                                 <div className="flex items-center justify-between">
                                                     <div className="flex items-center gap-2 flex-1">
+                                                        <i data-lucide="grip-vertical" className="w-4 h-4 text-gray-500 cursor-grab shrink-0" title="برای جابه‌جایی کارت بکشید"></i>
                                                         <i data-lucide={meta.icon} className="w-4 h-4 text-nexus-accent"></i> 
                                                         {/* ورودی تغییر نام فیلد نمایشی */}
                                                         <input 

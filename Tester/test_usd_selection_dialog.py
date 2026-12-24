@@ -22,7 +22,7 @@ class UsdSelectionDialogTest(unittest.TestCase):
 
     def test_each_source_has_manual_retry_action_and_cooldown(self):
         js = (ROOT / 'static/js/core/usd-status.js').read_text(encoding='utf-8')
-        self.assertEqual(js.count('data-usd-retry disabled'), 3)
+        self.assertEqual(js.count('data-usd-retry disabled'), 4)
         self.assertIn("'/usd/retry'", js)
         self.assertIn('retry_after', js)
         self.assertIn('تلاش دوباره', js)
