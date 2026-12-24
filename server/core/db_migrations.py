@@ -113,8 +113,16 @@ def ensure_index_safe(
     cursor = conn.cursor()
     try:
         if not _index_exists(cursor, table, index_name, is_mysql):
-            cursor.execute(f"CREATE INDEX `{index_name}` ON `{table}` ({cols_ddl})")
-            conn.commit()
+            try:
+                cursor.execute(f"CREATE INDEX `{index_name}` ON `{table}` ({cols_ddl})")
+                conn.commit()
+            except Exception as exc:
+                # در دیتابیس‌های MySQL قدیمی، ستون‌های متنی (TEXT/BLOB) بدون طول کلید خطای 1170 می‌دهند؛
+                # این ایندکس را با هشدار رد می‌کنیم تا مهاجرت‌های بعدی (مثل dedup_hash) متوقف نشوند.
+                if is_mysql and (getattr(exc, "errno", None) == 1170 or "1170" in str(exc)):
+                    logger.warning("Index %s on %s skipped due to MySQL 1170: %s", index_name, table, exc)
+                else:
+                    raise
     finally:
         cursor.close()
 

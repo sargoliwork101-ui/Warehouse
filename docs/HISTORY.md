@@ -20,6 +20,16 @@
 
 ## تغییرات
 
+### 0.133 — 2026-12-24 — رفع خطای ذخیره قطعه (`Unknown column 'dedup_hash'`) با مهار خطای MySQL 1170 در مهاجرت‌ها
+
+**گزارش کاربر:** هنگام ویرایش/ذخیره قطعه، خطای `1054: Unknown column 'dedup_hash' in 'field list'` رخ می‌داد. در لاگ شروع سرور، مهاجرت `001_core_indexes` به‌علت خطای `1170 (42000): BLOB/TEXT column 'timestamp' used in key specification without a key length` روی جدول `purchase_log` متوقف می‌شد و نوبت به مهاجرت `003_parts_dedup_hash` نمی‌رسید.
+
+**تغییرات:**
+- `server/core/db_migrations.py`: در `ensure_index_safe` خطای MySQL شماره `1170` با `logger.warning` رد می‌شود تا یک ایندکسِ ناسازگار با ستون‌های قدیمی `TEXT/BLOB` نتواند مهاجرت‌های بعدی (`002_part_code_counters` و `003_parts_dedup_hash`) را متوقف کند.
+- `Tester/test_db_migrations_1170.py`: تست بازتولید خطای `1170` و ادامه مهاجرت تا اضافه شدن ستون `dedup_hash` اضافه شد.
+- شماره نسخه در همه ۹ فایل نسخه‌دار و `README.md` از `0.132` به `0.133` افزایش یافت.
+- **راهنمای کاربر (قانون ۱۴):** بررسی شد؛ تغییری در راهنمای کاربر لازم نبود.
+
 ### 0.132 — 2026-12-24 — پشته مرکزی کلید Escape برای مودال‌ها + به‌روزرسانی مستندات قوانین کار
 
 **درخواست کاربر:**
