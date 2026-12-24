@@ -18,7 +18,7 @@ const USD_LAST_KEY = 'hy_last_usd_info';
 // تا دریافت نرخ واقعی یا ورود دستی، عدد ۱۰۰ در محاسبات هم به کار می‌رود.
 const USD_PLACEHOLDER_PRICE = 100;
 const USD_SELECTED_KEY = 'hy_selected_usd_source';
-const USD_SOURCE_NAMES = { tgju: 'TGJU', alanchand: 'الان‌چند', nerkhsanj: 'نرخ‌سنج' };
+const USD_SOURCE_NAMES = { tgju: 'TGJU', alanchand: 'الان‌چند', nerkhsanj: 'نرخ‌سنج', rahavard365: 'رهاورد۳۶۵' };
 const readUsdSelection = () => {
     try {
         const selected = JSON.parse(localStorage.getItem(USD_SELECTED_KEY) || 'null');
@@ -159,6 +159,9 @@ const USD_SOURCE_DIALOG_HTML = `<div class="usd-source-list" aria-label="وضع�
     <div class="usd-source-row" data-usd-source="nerkhsanj"><b>نرخ‌سنج</b><span data-usd-source-status>در حال بررسی…</span>
         <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button>
         <button type="button" class="usd-source-retry" data-usd-retry disabled>تلاش دوباره</button></div>
+    <div class="usd-source-row" data-usd-source="rahavard365"><b>رهاورد۳۶۵</b><span data-usd-source-status>در حال بررسی…</span>
+        <button type="button" class="usd-source-choice" data-usd-site-choice disabled>انتخاب قیمت</button>
+        <button type="button" class="usd-source-retry" data-usd-retry disabled>تلاش دوباره</button></div>
     <small>زمان دریافت توسط برنامه نمایش داده می‌شود؛ زمان خود سایت ممکن است قدیمی‌تر یا نامشخص باشد. برای اعمال، ثبت را بزنید.</small>
 </div>`;
 
@@ -202,7 +205,7 @@ const loadUsdDialogStatus = async (popup) => {
             const quote = response.data[chosen.source];
             chosen.status = quote && quote.status === 'online' && Number(quote.fetched_at) === chosen.fetchedAt && Number(quote.price) === chosen.price ? 'online' : 'offline';
         }
-        for (const name of ['tgju', 'alanchand', 'nerkhsanj']) {
+        for (const name of ['tgju', 'alanchand', 'nerkhsanj', 'rahavard365']) {
             const row = popup.querySelector(`[data-usd-source="${name}"]`);
             const status = row.querySelector('[data-usd-source-status]');
             const choice = row.querySelector('[data-usd-site-choice]');

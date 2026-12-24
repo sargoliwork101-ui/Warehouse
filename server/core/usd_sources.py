@@ -260,6 +260,21 @@ def parse_nerkhsanj(payload):
     return rate, ' '.join(part for part in (date, clock) if part)
 
 
+def parse_rahavard365(html):
+    """Read the live dollar quote from rahavard365 (`NumberHandler__price`), converting rial to toman."""
+    from bs4 import BeautifulSoup
+
+    element = BeautifulSoup(html, 'html.parser').find('span', class_='NumberHandler__price')
+    if not element:
+        return None
+    raw = element.get_text(strip=True)
+    match = re.fullmatch(r'[\d,٬]+(?:\.\d+)?', raw)
+    if not match:
+        return None
+    value = _valid_quote(match.group(0))
+    return value / 10 if value is not None else None
+
+
 def fetch_public_quote(source):
     """Get one public source without credentials; never return an unparsed quote."""
     if not SCRAPING_AVAILABLE:
@@ -268,6 +283,7 @@ def fetch_public_quote(source):
         'tgju': 'https://www.tgju.org/profile/price_dollar_rl',
         'alanchand': 'https://alanchand.com/en/currencies-price',
         'nerkhsanj': 'https://nerkh.jahankhahan.shop/data/live.json',
+        'rahavard365': 'https://rahavard365.com/asset/2/%D8%AF%D9%84%D8%A7%D8%B1-%D8%A2%D9%85%D8%B1%DB%8C%DA%A9%D8%A7',
     }
     url = endpoints[source]
     response = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=(3, 5), allow_redirects=False)
@@ -277,6 +293,8 @@ def fetch_public_quote(source):
         quote = parse_nerkhsanj(response.json())
     elif source == 'alanchand':
         quote = (parse_alanchand(response.text), '')
+    elif source == 'rahavard365':
+        quote = (parse_rahavard365(response.text), '')
     else:
         quote = (parse_tgju(response.text), '')
     if not quote or _valid_quote(quote[0]) is None:
@@ -367,4 +385,4 @@ class SourceQuoteManager:
                     for name, item in self.items.items()}
 
 
-PUBLIC_USD_QUOTES = SourceQuoteManager(('tgju', 'alanchand', 'nerkhsanj'), fetch_public_quote)
+PUBLIC_USD_QUOTES = SourceQuoteManager(('tgju', 'alanchand', 'nerkhsanj', 'rahavard365'), fetch_public_quote)
