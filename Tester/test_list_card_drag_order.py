@@ -18,13 +18,14 @@ class ListCardDragOrderTest(unittest.TestCase):
         self.assertIn("handleCardDragEnter", src)
         self.assertIn("handleCardDragEnd", src)
 
-    def test_admin_page_wires_draggable_list_cards(self):
+    def test_admin_preview_and_entry_page_respect_field_order(self):
         with open(os.path.join(ROOT, "static", "js", "admin", "page.jsx"), encoding="utf-8") as fh:
-            src = fh.read()
-        self.assertIn("handleCardDragStart", src)
-        self.assertIn("handleCardDragEnter", src)
-        self.assertIn("handleCardDragEnd", src)
-        self.assertIn("grip-vertical", src)
+            admin_src = fh.read()
+        self.assertIn("orderedPreviewKeys", admin_src)
+        with open(os.path.join(ROOT, "static", "js", "entry", "page.jsx"), encoding="utf-8") as fh:
+            entry_src = fh.read()
+        self.assertIn("fieldOrder", entry_src)
+        self.assertIn("orderedTechnicalKeys", entry_src)
 
 
 if __name__ == "__main__":

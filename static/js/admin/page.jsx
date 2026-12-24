@@ -109,7 +109,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                     const base = f.label || (listLabels[k] && listLabels[k].label) || fallback;
                     return `${base}${f.required ? ' *' : ''}`;
                 };
-                const dynamicListKeys = listKeys.filter(k => k.startsWith('list') && fieldVisible(k));
+                const orderedPreviewKeys = listKeys.filter(k => k !== 'locations' && fieldVisible(k));
                 return (
                 <ModalOverlay onClick={() => setPreviewOpen(false)}>
                     <div className="glass-panel border border-emerald-500/30 rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
@@ -130,25 +130,12 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                             <option value={selectedType}>{cfg.label}</option>
                                         </select>
                                     </div>
-                                    <div className="flex gap-3">
-                                        <NexusInput label="مقدار (Value) *" value="" onChange={() => {}} placeholder="مثلا 100" className="flex-1" dir="rtl" disabled />
-                                        {fieldVisible('units') && <NexusSelect label={fieldLabel('units', 'واحد')} options={cfg.units || []} value="" onChange={() => {}} className="flex-1" />}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <NexusInput label="مقدار (Value) *" value="" onChange={() => {}} placeholder="مثلا 100" dir="rtl" disabled />
+                                        {orderedPreviewKeys.map(k => (
+                                            <NexusSelect key={k} label={fieldLabel(k, k === 'paramOptions' ? (cfg.paramLabel || 'پارامتر') : k)} options={cfg[k] || []} value="" onChange={() => {}} />
+                                        ))}
                                     </div>
-                                    <div className="flex gap-3">
-                                        {fieldVisible('paramOptions') && <NexusSelect label={fieldLabel('paramOptions', cfg.paramLabel || 'پارامتر')} options={cfg.paramOptions || []} value="" onChange={() => {}} className="flex-1" />}
-                                        {fieldVisible('tolerances') && <NexusSelect label={fieldLabel('tolerances', 'تولرانس')} options={cfg.tolerances || []} value="" onChange={() => {}} className="flex-1" />}
-                                    </div>
-                                    <div className="flex gap-3">
-                                        {fieldVisible('packages') && <NexusSelect label={fieldLabel('packages', 'پکیج (Package)')} options={cfg.packages || []} value="" onChange={() => {}} className="flex-1" />}
-                                        {fieldVisible('techs') && <NexusSelect label={fieldLabel('techs', 'تکنولوژی/نوع دقیق')} options={cfg.techs || []} value="" onChange={() => {}} className="flex-1" />}
-                                    </div>
-                                    {dynamicListKeys.length > 0 && (
-                                        <div className="grid grid-cols-2 gap-3">
-                                            {dynamicListKeys.map(k => (
-                                                <NexusSelect key={k} label={fieldLabel(k, k)} options={cfg[k] || []} value="" onChange={() => {}} />
-                                            ))}
-                                        </div>
-                                    )}
                                 </div>
                                 <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-4">
                                     <div className="text-xs font-bold text-nexus-accent border-b border-white/10 pb-2">۲. موجودی، قیمت و محل انبار</div>

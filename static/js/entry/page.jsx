@@ -228,24 +228,27 @@ const EntryPage = (props) => {
                                     {Object.keys(globalConfig).filter(key => key !== 'General').sort((a, b) => (globalConfig[b].priority || 0) - (globalConfig[a].priority || 0)).map(key => <option key={key} value={key}>{globalConfig[key].label}</option>)}
                                 </select>
                             </div>
-                            <div className="flex gap-3">
-                                <NexusInput label="مقدار (Value) *" value={formData.val} onChange={e => handleChange('val', e.target.value)} placeholder="مثلا 100" className="flex-1" disabled={!serverStatus} dir="rtl" error={errors.val} />
-                                {isVisible('units') && <SearchableDropdown label={getLabel('units', 'واحد')} options={currentConfig.units} value={formData.unit} onChange={(val) => handleChange('unit', val)} disabled={!serverStatus} error={errors.unit} />}
-                            </div>
-                            <div className="flex gap-3">
-                                {isVisible('paramOptions') && <SearchableDropdown label={getLabel('paramOptions', currentConfig.paramLabel)} options={currentConfig.paramOptions} value={formData.watt} onChange={(val) => handleChange('watt', val)} disabled={!serverStatus} error={errors.watt} />}
-                                {isVisible('tolerances') && <SearchableDropdown label={getLabel('tolerances', 'تولرانس')} options={currentConfig.tolerances || []} value={formData.tol} onChange={(val) => handleChange('tol', val)} disabled={!serverStatus} error={errors.tol} />}
-                            </div>
-                            <div className="flex gap-3">
-                                {isVisible('packages') && <SearchableDropdown label={getLabel('packages', 'پکیج (Package)')} options={currentConfig.packages} value={formData.pkg} onChange={(val) => handleChange('pkg', val)} disabled={!serverStatus} error={errors.pkg} />}
-                                {isVisible('techs') && <SearchableDropdown label={getLabel('techs', 'تکنولوژی/نوع دقیق')} options={currentConfig.techs} value={formData.tech} onChange={(val) => handleChange('tech', val)} disabled={!serverStatus} error={errors.tech} />}
-                            </div>
                             <div className="grid grid-cols-2 gap-3">
-                                {DYNAMIC_FIELDS_MAP.filter(f => f.key.startsWith('list')).map(field => {
-                                    const fConfig = currentConfig.fields?.[field.key];
-                                    if (fConfig?.visible === false) return null;
-                                    return <NexusSelect key={field.key} label={getLabel(field.key, field.label)} value={formData[field.stateKey]} options={currentConfig[field.key] || []} onChange={e => handleChange(field.stateKey, e.target.value)} disabled={!serverStatus} error={errors[field.stateKey]} />;
-                                })}
+                                <NexusInput label="مقدار (Value) *" value={formData.val} onChange={e => handleChange('val', e.target.value)} placeholder="مثلا 100" disabled={!serverStatus} dir="rtl" error={errors.val} />
+                                {(() => {
+                                    const baseKeys = ['units', 'paramOptions', 'tolerances', 'packages', 'techs', ...DYNAMIC_FIELDS_MAP.filter(f => f.key.startsWith('list')).map(f => f.key)];
+                                    const savedOrder = Array.isArray(currentConfig.fieldOrder) ? currentConfig.fieldOrder : [];
+                                    const orderedTechnicalKeys = [
+                                        ...savedOrder.filter(k => baseKeys.includes(k)),
+                                        ...baseKeys.filter(k => !savedOrder.includes(k)),
+                                    ];
+                                    return orderedTechnicalKeys.map(k => {
+                                        if (!isVisible(k)) return null;
+                                        if (k === 'units') return <SearchableDropdown key={k} label={getLabel('units', 'واحد')} options={currentConfig.units} value={formData.unit} onChange={(val) => handleChange('unit', val)} disabled={!serverStatus} error={errors.unit} />;
+                                        if (k === 'paramOptions') return <SearchableDropdown key={k} label={getLabel('paramOptions', currentConfig.paramLabel)} options={currentConfig.paramOptions} value={formData.watt} onChange={(val) => handleChange('watt', val)} disabled={!serverStatus} error={errors.watt} />;
+                                        if (k === 'tolerances') return <SearchableDropdown key={k} label={getLabel('tolerances', 'تولرانس')} options={currentConfig.tolerances || []} value={formData.tol} onChange={(val) => handleChange('tol', val)} disabled={!serverStatus} error={errors.tol} />;
+                                        if (k === 'packages') return <SearchableDropdown key={k} label={getLabel('packages', 'پکیج (Package)')} options={currentConfig.packages} value={formData.pkg} onChange={(val) => handleChange('pkg', val)} disabled={!serverStatus} error={errors.pkg} />;
+                                        if (k === 'techs') return <SearchableDropdown key={k} label={getLabel('techs', 'تکنولوژی/نوع دقیق')} options={currentConfig.techs} value={formData.tech} onChange={(val) => handleChange('tech', val)} disabled={!serverStatus} error={errors.tech} />;
+                                        const field = DYNAMIC_FIELDS_MAP.find(f => f.key === k);
+                                        if (!field) return null;
+                                        return <NexusSelect key={field.key} label={getLabel(field.key, field.label)} value={formData[field.stateKey]} options={currentConfig[field.key] || []} onChange={e => handleChange(field.stateKey, e.target.value)} disabled={!serverStatus} error={errors[field.stateKey]} />;
+                                    });
+                                })()}
                             </div>
                         </div>
 
