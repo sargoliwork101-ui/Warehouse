@@ -326,7 +326,6 @@ const EntryPage = (props) => {
                     <div className="grid grid-cols-12 gap-6">
                         <div className="col-span-12 flex flex-col entry-list-container">
                             <div className="glass-panel entry-list-card rounded-2xl flex flex-col relative">
-                                <div ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1" onScroll={handleListScroll}>
                                 <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} partCount={totalPartsCount} />
 
                                 <div ref={newPartRowRef} className="entry-newpart-row flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
@@ -380,6 +379,7 @@ const EntryPage = (props) => {
                                     <div className="col-span-1 text-center">عملیات</div>
                                 </div>
 
+                                <div ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1 min-h-0" onScroll={handleListScroll}>
                                 <div className="entry-list-rows p-2 space-y-0.5">
                                     {visibleParts.length > 0 ? (
                                         visibleParts.map(p => {
