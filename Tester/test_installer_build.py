@@ -36,6 +36,8 @@ class InstallerBuildChainTest(unittest.TestCase):
         self.assertTrue(p.is_file(), 'installer/warehouse-installer.iss موجود نیست')
         text = p.read_text(encoding='utf-8', errors='replace')
         self.assertIn('OutputBaseFilename=HY-Warehouse-Setup-', text)
+        # خروجی باید در release\ ریشه پروژه بیاید (نه Output پیش‌فرض کنار iss)
+        self.assertIn('OutputDir=..\\release', text)
         self.assertIn('HY-Warehouse.exe', text, 'باید exe ساخته‌شده را نصب کند')
         self.assertIn('{#SourceDir}', text, 'پوشه ساخت build_offline باید ورودی باشد')
         self.assertIn('ArchitecturesAllowed=x64', text)

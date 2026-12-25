@@ -1,5 +1,5 @@
 ; =============================================================================
-; نسخه: 0.156
+; نسخه: 0.157
 ; فایل: installer/warehouse-installer.iss
 ; تهیه کننده: ------
 ; توضیح: اسکریپت ساخت اینستالر ویندوز با Inno Setup 6 — کاملاً آفلاین.
@@ -34,6 +34,7 @@ DefaultDirName={localappdata}\Programs\HY-Warehouse
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
+OutputDir=..\release
 #ifdef UpdateOnly
 OutputBaseFilename=HY-Warehouse-Update-{#AppVersion}
 #else
