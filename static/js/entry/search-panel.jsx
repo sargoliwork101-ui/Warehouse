@@ -6,7 +6,7 @@
         ['package', 'بسته‌بندی'], ['specs', 'مشخصات فنی'],
         ['location', 'محل نگهداری'], ['vendor', 'فروشنده'], ['description', 'توضیحات']
     ];
-    function EntrySearchPanel({tokens, setTokens, error, oldFiltersActive, partCount = null}) {
+    function EntrySearchPanel({tokens, setTokens, error, oldFiltersActive, partCount = null, categoryOptions = []}) {
         const [field, setField] = React.useState('name');
         const [value, setValue] = React.useState('');
         const [editing, setEditing] = React.useState(null);
@@ -66,7 +66,14 @@
                     </select>
                     {/* مورد ۲ و ۳: پاک‌کن و افزودنِ سبز داخل خود کادرِ ورودی (ردیف کم‌شلوغ‌تر) */}
                     <div className="entry-search-field">
-                        <input aria-label="عبارت جستجو" placeholder="عبارت جستجو را وارد کنید" value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => {if (e.key === 'Enter') {e.preventDefault(); addCondition();}}} />
+                        {field === 'category' && categoryOptions.length > 0 ? (
+                            <select aria-label="مقدار دسته" value={value} onChange={e => setValue(e.target.value)}>
+                                <option value="">دسته را انتخاب کنید</option>
+                                {categoryOptions.map(category => <option key={category} value={category}>{category}</option>)}
+                            </select>
+                        ) : (
+                            <input aria-label="عبارت جستجو" placeholder="عبارت جستجو را وارد کنید" value={value} onChange={e => setValue(e.target.value)} onKeyDown={e => {if (e.key === 'Enter') {e.preventDefault(); addCondition();}}} />
+                        )}
                         <button type="button" className="entry-search-add" onClick={addCondition} title={editing !== null ? 'ذخیره شرط' : 'افزودن شرط'} aria-label={editing !== null ? 'ذخیره شرط' : 'افزودن شرط'}>{editing !== null ? '✓' : '+'}</button>
                         <button type="button" className="entry-search-clear" onClick={clear} title="پاک کردن جستجو" aria-label="پاک کردن جستجو">×</button>
                     </div>

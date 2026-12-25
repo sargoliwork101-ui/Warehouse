@@ -56,7 +56,7 @@ const EntryPage = (props) => {
         specConditions, addSpecCondition, removeSpecCondition, updateSpecCondition, toggleSpecLogic,
         activeFilterPopup, toggleFilterPopup, clearFilterGroup,
         errors, setErrors, showSummary, setShowSummary,
-        linkInput, setLinkInput, duplicates, filteredParts, entrySearch, loadData,
+        linkInput, setLinkInput, duplicates, filteredParts, entrySearch, loadData, categoryOptions,
         vendorOptions, locationOptions, currentConfig,
         handleChange, preventNonNumeric, handleAddLink, handleRemoveLink,
         handleSubmit, handleFinalSubmit, handleEdit, handleDelete,
@@ -329,7 +329,7 @@ const EntryPage = (props) => {
                     <div className="grid grid-cols-12 gap-6">
                         <div className="col-span-12 flex flex-col entry-list-container">
                             <div className="glass-panel entry-list-card rounded-2xl flex flex-col relative">
-                                <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} partCount={totalPartsCount} />
+                                <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} partCount={totalPartsCount} categoryOptions={categoryOptions} />
 
                                 <div ref={newPartRowRef} className="entry-newpart-row flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
                                     <div className="px-3 py-2">

@@ -83,6 +83,8 @@ const WithdrawPage = ({ user, serverStatus }) => {
     // شرط‌ها با AND/OR و پرانتز. نتایج به ۵۰ مورد محدود می‌شوند تا عملکرد UI حفظ شود.
     // ------------------------------------------------------------------------------------------------
     const withdrawSearch = useMemo(() => window.EntrySearchEngine.compile(searchTokens, p => getPartCodeLocal(p, globalConfig)), [searchTokens, globalConfig]);
+    // فهرست دسته‌های موجود انبار برای selects «دسته» در همان پنل جستجو.
+    const categoryOptions = useMemo(() => [...new Set(partsList.map(p => p.type).filter(Boolean))].sort(), [partsList]);
     const filteredParts = useMemo(() => partsList.filter(p => withdrawSearch.matches(p)).slice(0, 50), [partsList, withdrawSearch]);
 
     // بروزرسانی آیکون‌ها هنگام تغییر نتایج
@@ -272,7 +274,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                         {partsList.length} قطعه در انبار
                     </div>
                 </div>
-                <window.EntrySearchPanel tokens={searchTokens} setTokens={setSearchTokens} error={withdrawSearch.error} oldFiltersActive={false} partCount={partsList.length} />
+                <window.EntrySearchPanel tokens={searchTokens} setTokens={setSearchTokens} error={withdrawSearch.error} oldFiltersActive={false} partCount={partsList.length} categoryOptions={categoryOptions} />
             </header>
             
             <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-0">

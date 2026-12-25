@@ -170,6 +170,14 @@ class BackupRoutesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"SELECT 1", response.data)
 
+    def test_backup_download_stays_inside_the_app(self):
+        # دانلود پشتیبان نباید با window.open مرورگر خارجی را باز کند (در برنامهٔ نصب‌شده کاربر را بیرون می‌برد)؛
+        # باید داخل خود برنامه با Blob دانلود شود (همان الگوی دانلود اکسل).
+        code = open(os.path.join(ROOT, 'static/js/admin/backup.js'), encoding='utf-8').read()
+        self.assertNotIn('window.open', code, 'دانلود پشتیبان هنوز مرورگر خارجی باز می‌کند')
+        self.assertIn('createObjectURL', code, 'دانلود داخل برنامه (Blob) نیست')
+        self.assertIn('.download = filename', code, 'نام فایل دانلودی تنظیم نمی‌شود')
+
     def test_download_missing_backup_is_404(self):
         self.assertEqual(self.client.get("/api/backup/download/nope.sql", headers=self.headers).status_code, 404)
 

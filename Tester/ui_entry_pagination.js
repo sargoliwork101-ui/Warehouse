@@ -94,7 +94,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const fieldSel = panel.querySelector('select');
   fieldSel.value = 'category';
   fieldSel.dispatchEvent(new w.Event('change', { bubbles: true }));
-  setInput(box, 'Capacitor');
+  await wait(200);
+  const catBox = panel.querySelector('[aria-label="مقدار دسته"]');
+  assert(catBox, 'category select should replace the text box');
+  assert([...catBox.options].some(o => o.value === 'Capacitor'), 'existing categories must be listed');
+  Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype, 'value').set.call(catBox, 'Capacitor');
+  catBox.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await wait(100);
   clickBtn('افزودن شرط', panel);
   await waitFor(() => getRows().length > 0 && getRows().length < totalExpected, 'filtered rows');
   assert(partsRequests.some(q => q.includes('tokens=') && q.includes('Capacitor')),

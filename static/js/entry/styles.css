@@ -201,6 +201,7 @@
 /* مورد ۲ و ۳: آیکون‌های داخل کادر ورودی — پاک‌کن (×) و افزودن سبز (+) */
 .entry-search-field { position:relative; flex:1; min-width:200px; display:flex; }
 .entry-search-field input { flex:1; min-width:0; padding-left:76px; }
+.entry-search-field select { flex:1; min-width:0; padding-left:76px; }
 .entry-search-field .entry-search-add, .entry-search-field .entry-search-clear {
     position:absolute; top:50%; transform:translateY(-50%);
     min-width:30px; padding:6px 7px; border:0; border-radius:7px;

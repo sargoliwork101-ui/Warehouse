@@ -191,11 +191,26 @@ const BackupPage = () => {
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: دانلود فایل]
-    // باز کردن لینک دانلود فایل در یک تب جدید مرورگر.
+    // دانلود داخل خود برنامه: فایل با هدر احراز هویت گرفته و به‌صورت Blob ذخیره می‌شود
+    // (همان الگوی دانلود اکسل) تا در برنامهٔ نصب‌شده مرورگر خارجی باز نشود.
     // ------------------------------------------------------------------------------------------------
-    const handleDownload = (filename) => {
-        // مرورگر در باز کردن لینک هدر نمی‌فرستد؛ توکن به‌صورت پارامتر در آدرس فرستاده می‌شود
-        window.open(`${API_URL}/backup/download/${encodeURIComponent(filename)}?token=${encodeURIComponent(getAuthToken())}`, '_blank');
+    const handleDownload = async (filename) => {
+        try {
+            const response = await fetch(`${API_URL}/backup/download/${encodeURIComponent(filename)}`, {
+                headers: { 'Authorization': `Bearer ${getAuthToken()}` }
+            });
+            if (!response.ok) throw new Error('download failed');
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (e) {
+            notify.show('خطا', 'دانلود فایل پشتیبان انجام نشد؛ دوباره تلاش کنید.', 'error');
+        }
     };
 
     // ------------------------------------------------------------------------------------------------

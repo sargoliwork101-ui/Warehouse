@@ -85,6 +85,13 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
     const entrySearch = useMemo(() => window.EntrySearchEngine.compile(entrySearchTokens, p => getPartCode(p, globalConfig)), [entrySearchTokens, globalConfig]);
 
+    // فهرست دسته‌های موجود برای selects «دسته» در پنل جستجو: کلیدهای تنظیمات (به‌جز General) + نوع‌های قطعات بارگذاری‌شده.
+    const categoryOptions = useMemo(() => {
+        const fromConfig = globalConfig ? Object.keys(globalConfig).filter(key => key !== 'General') : [];
+        const fromParts = partsList.map(p => p.type).filter(Boolean);
+        return [...new Set([...fromConfig, ...fromParts])].sort();
+    }, [globalConfig, partsList]);
+
     const buildPartsUrl = useCallback((offset, tokens, code, specs, afterId = null) => {
         const params = new URLSearchParams({ paged: '1', limit: String(ENTRY_PAGE_BATCH_SIZE) });
         if (afterId) {
@@ -464,7 +471,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         showSummary, setShowSummary,
         linkInput, setLinkInput,
         duplicates, filteredParts, totalPartsCount, filteredTotal, hasMoreParts, isLoadingMore, loadMoreParts,
-        entrySearch, loadData,
+        entrySearch, loadData, categoryOptions,
         vendorOptions, locationOptions,
         currentConfig,
         handleChange, preventNonNumeric,

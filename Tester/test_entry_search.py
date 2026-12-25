@@ -129,5 +129,18 @@ class SearchPanelLayoutTest(unittest.TestCase):
         self.assertIn("e.key === 'Enter'", panel,
                       'اینتر باید شرط را اضافه کند (مورد ۳)')
 
+    def test_category_field_offers_existing_categories_as_select(self):
+        # وقتی فیلد روی «دسته» است، به‌جای تایپ آزاد فهرست دسته‌های موجود می‌آید تا کاربر انتخاب کند.
+        panel = self._panel()
+        self.assertIn('categoryOptions', panel, 'پنل فهرست دسته‌های موجود را نمی‌گیرد')
+        self.assertIn("field === 'category'", panel, 'حالت انتخاب دسته در پنل نیست')
+        self.assertIn('aria-label="مقدار دسته"', panel, 'برای دسته باید selects فهرست باشد نه ورودی متن')
+
+    def test_entry_and_withdraw_pass_category_options(self):
+        entry_page = (ROOT / 'static/js/entry/page.jsx').read_text(encoding='utf-8')
+        withdraw = (ROOT / 'static/js/withdraw/page.js').read_text(encoding='utf-8')
+        self.assertIn('categoryOptions={categoryOptions}', entry_page, 'صفحه ورود دسته‌ها را به پنل نمی‌دهد')
+        self.assertIn('categoryOptions={categoryOptions}', withdraw, 'صفحه برداشت دسته‌ها را به پنل نمی‌دهد')
+
 
 if __name__ == '__main__': unittest.main()
