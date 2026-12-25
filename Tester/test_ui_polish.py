@@ -92,6 +92,34 @@ class FontTest(unittest.TestCase):
         self.assertTrue((fonts / 'Vazirmatn-Regular.ttf').exists())
         self.assertTrue((fonts / 'Vazirmatn-Bold.ttf').exists())
 
+    def test_vazirmatn_ships_with_the_offline_build(self):
+        # فونت باید همراه برنامه نصب شود (نه وابسته به نصب بودن آن روی ویندوز کاربر):
+        # هر دو فایل در مانیفست دارایی آفلاین باشند تا بیلد آن‌ها را داخل خروجی کپی کند.
+        manifest = (ROOT / 'requirements' / 'offline-assets.txt').read_text(encoding='utf-8')
+        html = (ROOT / 'index.html').read_text(encoding='utf-8')
+        for name in ('static/fonts/Vazirmatn-Regular.ttf', 'static/fonts/Vazirmatn-Bold.ttf'):
+            self.assertIn(name, manifest, f'{name} در مانیفست آفلاین نیست؛ داخل نصب نمی‌رود')
+            self.assertIn(f"url('/{name}')", html, f'برای {name} فونت‌فیس لوکال نیست')
+
+
+class WithdrawSearchAndHoverTest(unittest.TestCase):
+    # جستجوی برداشت باید دقیقاً پنل و موتور صفحهٔ ورود قطعه باشد؛ ورودی هوشمند و
+    # چیپ‌های دستهٔ مدل قبلی حذف می‌شوند. کارت هاورشده هم باید بالای همسایه‌ها بیاید.
+    def setUp(self):
+        self.text = (ROOT / 'static/js/withdraw/page.js').read_text(encoding='utf-8')
+
+    def test_withdraw_uses_entry_search_panel(self):
+        self.assertIn('window.EntrySearchPanel', self.text, 'پنل جستجوی ورود قطعه در برداشت نیست')
+        self.assertIn('EntrySearchEngine.compile', self.text, 'موتور جستجوی برداشت، موتور ورود قطعه نیست')
+        self.assertNotIn('جستجوی هوشمند', self.text, 'مدل جستجوی قبلی برداشت حذف نشده است')
+        self.assertNotIn('selectedCategory', self.text, 'چیپ‌های دستهٔ مدل قبلی حذف نشده‌اند')
+        self.assertNotIn('searchTerm', self.text, 'ورودی جستجوی قبلی حذف نشده است')
+
+    def test_withdraw_card_hover_stays_above_neighbors(self):
+        self.assertIn('hover:-translate-y-1', self.text, 'بالا آمدن کارت هنگام هاور حذف شده است')
+        self.assertIn('hover:z-10', self.text, 'کارت هاورشده زیر کارت‌های بعدی می‌رود')
+        self.assertIn('gap-4 pt-2 pb-20', self.text, 'سایه/لبهٔ بالایی کارت ردیف اول باید فضای تنفس داشته باشد')
+
 
 if __name__ == '__main__':
     unittest.main()

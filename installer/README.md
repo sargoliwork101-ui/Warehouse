@@ -7,6 +7,7 @@
 | `build_all.bat` | ساخت کامل (پوشه + ZIP + EXE + اینستالر) با لاگ زنده؛ لاگ هر اجرا از نو در `installer/build_all.log` نوشته می‌شود |
 | `build_offline.bat` | ساخت نسخهٔ پوشه‌ای/ZIP و `HY-Warehouse.exe` آفلاین |
 | `build_installer.bat` | ساخت `Setup.exe` با Inno Setup 6 (فقط یک بار روی رایانهٔ ساخت نصب می‌شود؛ بعد از آن بیلد کاملاً آفلاین است) |
+| `build_update.bat` | ساخت بستهٔ آپدیت افزایشی `HY-Warehouse-Update-<نسخه>.exe` با Inno Setup 6؛ فقط روی نصب کاملِ موجود اجرا می‌شود و MySQL و WebView2 همراه را دوباره نصب نمی‌کند |
 | `build_log.ps1` | ثبت زندهٔ خروجی و خطا با رنگ‌بندی معنایی (فیروزه‌ای/سبز/زرد/قرمز)، تبدیل `NativeCommandError` در PowerShell 5.1 به متن ساده تا پیام‌های `INFO:` قرمز کاذب نشوند، و تشخیص انکودینگ BOM در `build_all.log` بدون کد خام ANSI (۰.۱۲۶) |
 | `warehouse-installer.iss` | اسکریپت Inno Setup: نصب برنامه، کپی فایل‌ها، میانبرها و اجرای اولیه |
 | `warehouse.ico` | آیکون برنامه (EXE، پنجره و اینستالر) |
@@ -16,7 +17,7 @@
 | `reset_users.bat` | بازگردانی حساب اصلی به admin/admin (فقط با تأیید صریح و روی بانک موجود) |
 | `safe_config_update.bat` | به‌روزرسانی امن فایل تنظیمات؛ پیش از به‌روزرسانیِ نسخه‌های قدیمی آن را جداگانه در ریشهٔ پوشهٔ پروژهٔ فعلی کپی کنید (دستور کامل در README اصلی) |
 
-ساخت اینستالر با `build_all.bat` (همه‌چیز) یا بعد از `build_offline.bat` فقط با `build_installer.bat`. خروجی: `release\HY-Warehouse-Setup-<نسخه>.exe`. پیش از ساخت جدید با `vendor/mysql/`، بیلدهای قدیمی داخل `release\` و `%TEMP%\warehouse-build-*` را پاک کنید تا خطای کمبود فضای دیسک (`WinError 112`) رخ ندهد. فایل لاگ به‌دلیل قانون `*.log` وارد Git نمی‌شود.
+ساخت اینستالر با `build_all.bat` (همه‌چیز) یا بعد از `build_offline.bat` فقط با `build_installer.bat`. خروجی: `release\HY-Warehouse-Setup-<نسخه>.exe`. آپدیت افزایشی روی نصب موجود: بعد از `build_offline.bat` با `installer\build_update.bat` ساخته و خروجی‌اش `release\HY-Warehouse-Update-<نسخه>.exe` است؛ حذف برنامه با حذف‌کنندهٔ Inno (تنظیمات ویندوز یا میانبر «حذف H&Y Warehouse») انجام می‌شود و داده‌ها پیش‌فرض نگه داشته می‌شوند. پیش از ساخت جدید با `vendor/mysql/`، بیلدهای قدیمی داخل `release\` و `%TEMP%\warehouse-build-*` را پاک کنید تا خطای کمبود فضای دیسک (`WinError 112`) رخ ندهد. فایل لاگ به‌دلیل قانون `*.log` وارد Git نمی‌شود.
 
 ## جای‌گذاری‌های دستی که باید خودتان انجام دهید (خارج از گیت)
 

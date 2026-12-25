@@ -56,6 +56,34 @@ class InstallerBuildChainTest(unittest.TestCase):
         iss = (ROOT / 'installer' / 'warehouse-installer.iss').read_text(encoding='utf-8')
         self.assertIn('HY-Warehouse.exe', iss)
 
+    def test_uninstaller_is_explicit_and_asks_about_user_data(self):
+        iss = (ROOT / 'installer' / 'warehouse-installer.iss').read_text(encoding='utf-8')
+        self.assertIn('Uninstallable=yes', iss, 'حذف‌کننده باید صریحاً فعال باشد')
+        self.assertIn('CloseApplications=yes', iss, 'برنامهٔ در حال اجرا هنگام حذف/ارتقا باید بسته شود')
+        self.assertIn('{uninstallexe}', iss, 'میانبر حذف برنامه باید در منوی شروع ساخته شود')
+        self.assertIn('CurUninstallStepChanged', iss, 'پرسش حذف داده‌ها هنگام حذف باید در کد باشد')
+        self.assertIn('usPostUninstall', iss)
+        self.assertIn('DelTree', iss, 'حذف داده‌ها (در صورت تأیید) با DelTree انجام می‌شود')
+        for token in ('backups', 'uploads', 'server_config.secure.json', 'local_mysql.json', 'HY-Warehouse'):
+            self.assertIn(token, iss, f'مسیر دادهٔ جاافتاده در کد حذف: {token}')
+
+    def test_update_only_package_skips_bundled_mysql_and_webview2(self):
+        iss = (ROOT / 'installer' / 'warehouse-installer.iss').read_text(encoding='utf-8')
+        self.assertIn('#ifdef UpdateOnly', iss, 'اسکریپت باید حالت آپدیت-only داشته باشد')
+        self.assertIn('HY-Warehouse-Update-', iss, 'خروجی آپدیت باید نام جدا داشته باشد')
+        self.assertIn('Excludes:', iss, 'آپدیت نباید MySQL و WebView2 همراه را دوباره نصب کند')
+        self.assertIn('\\mysql\\*', iss)
+        self.assertIn('\\webview2\\*', iss)
+        self.assertIn('InitializeSetup', iss, 'آپدیت روی سیستم بدون نصب قبلی باید متوقف شود')
+        bat = ROOT / 'installer' / 'build_update.bat'
+        self.assertTrue(bat.is_file(), 'installer/build_update.bat موجود نیست')
+        text = bat.read_text(encoding='utf-8', errors='replace')
+        self.assertIn('/DUpdateOnly=1', text)
+        self.assertIn('ISCC', text)
+        self.assertIn('warehouse-installer.iss', text)
+        self.assertIn('cd /d "%~dp0.."', text)
+        self.assertNotIn('password', text.lower(), 'نباید رمز در اسکریپت باشد')
+
     def test_build_logger_records_stderr_and_always_writes_step_footer(self):
         logger = (ROOT / 'installer' / 'build_log.ps1').read_text(encoding='utf-8')
         self.assertIn("$ErrorActionPreference = 'Continue'", logger,

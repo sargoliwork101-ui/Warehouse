@@ -39,15 +39,14 @@ const getPartCodeLocal = (p, config) => {
 const WithdrawPage = ({ user, serverStatus }) => {
     // ------------------------------------------------------------------------------------------------
     // [تگ: مدیریت وضعیت (State)]
-    // searchTerm: عبارت جستجو شده توسط کاربر.
-    // selectedCategory: فیلتر دسته‌بندی انتخاب شده (پیش‌فرض: All).
+    // searchTokens: شرط‌های جستجو؛ دقیقاً همان پنل/موتور صفحهٔ ورود قطعه
+    // (فیلد + عبارت + AND/OR + پرانتز) تا جستجوی برداشت مثل ورود قطعه باشد.
     // cart: آرایه‌ای از اشیاء که اقلام موجود در سبد خروج را نگهداری می‌کند.
     // partsList: لیست کل قطعات موجود در انبار.
     // projectReason: دلیل مصرف یا نام پروژه (الزامی برای خروج).
     // globalConfig: تنظیمات سیستم برای تولید کدها.
     // ------------------------------------------------------------------------------------------------
-    const [searchTerm, setSearchTerm] = useState("");
-    const [selectedCategory, setSelectedCategory] = useState("All");
+    const [searchTokens, setSearchTokens] = useState([]);
     const [cart, setCart] = useState([]);
     const [partsList, setPartsList] = useState([]);
     const [projectReason, setProjectReason] = useState("");
@@ -78,41 +77,16 @@ const WithdrawPage = ({ user, serverStatus }) => {
     useEffect(() => { loadParts(); }, [loadParts]);
 
     // ------------------------------------------------------------------------------------------------
-    // [تگ: محاسبات دسته‌بندی]
-    // استخراج لیست دسته‌بندی‌های موجود از لیست قطعات برای نمایش در فیلترها.
-    // ------------------------------------------------------------------------------------------------
-    const categories = useMemo(() => {
-        const cats = ["All", ...new Set(partsList.map(p => p.type || "Other"))];
-        return cats.sort();
-    }, [partsList]);
-
-    // ------------------------------------------------------------------------------------------------
     // [تگ: فیلترینگ لیست قطعات]
-    // فیلتر کردن قطعات بر اساس متن جستجو (نام، کد، آدرس، پکیج) و دسته‌بندی انتخاب شده.
-    // نتایج به ۵۰ مورد محدود می‌شوند تا عملکرد UI حفظ شود.
+    // دقیقاً با همان موتور و پنل جستجوی صفحهٔ ورود قطعه (EntrySearchEngine/EntrySearchPanel):
+    // انتخاب فیلد (نام، کد، دسته، بسته‌بندی، مشخصات، محل نگهداری، فروشنده، توضیحات) و ترکیب
+    // شرط‌ها با AND/OR و پرانتز. نتایج به ۵۰ مورد محدود می‌شوند تا عملکرد UI حفظ شود.
     // ------------------------------------------------------------------------------------------------
-    const filteredParts = useMemo(() => {
-        let res = partsList;
-        // فیلتر دسته‌بندی
-        if (selectedCategory !== "All") {
-            res = res.filter(p => (p.type || "Other") === selectedCategory);
-        }
-        // فیلتر جستجو
-        if (searchTerm) {
-            const lower = searchTerm.toLowerCase();
-            res = res.filter(p => 
-                (p.val && p.val.toLowerCase().includes(lower)) || 
-                (p.package && p.package.toLowerCase().includes(lower)) ||
-                (p.storage_location && p.storage_location.toLowerCase().includes(lower)) ||
-                (p.type && p.type.toLowerCase().includes(lower)) ||
-                (getPartCodeLocal(p, globalConfig).toLowerCase().includes(lower))
-            );
-        }
-        return res.slice(0, 50);
-    }, [searchTerm, partsList, selectedCategory, globalConfig]);
+    const withdrawSearch = useMemo(() => window.EntrySearchEngine.compile(searchTokens, p => getPartCodeLocal(p, globalConfig)), [searchTokens, globalConfig]);
+    const filteredParts = useMemo(() => partsList.filter(p => withdrawSearch.matches(p)).slice(0, 50), [partsList, withdrawSearch]);
 
     // بروزرسانی آیکون‌ها هنگام تغییر نتایج
-    useLucide([cart, filteredParts, selectedCategory]);
+    useLucide([cart, filteredParts, searchTokens]);
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: تعیین وضعیت موجودی]
@@ -301,19 +275,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                         {partsList.length} قطعه در انبار
                     </div>
                 </div>
-                <div className="flex flex-col md:flex-row gap-3">
-                    <div className="relative flex-1">
-                        <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
-                            <i data-lucide="search" className="w-5 h-5"></i>
-                        </div>
-                        <input className="nexus-input w-full pr-10 pl-4 py-3 text-sm shadow-lg border-white/10 focus:border-nexus-primary/50" placeholder="جستجوی هوشمند (کد، نام، پکیج، آدرس...)" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} autoFocus />
-                    </div>
-                    <div className="flex gap-2 overflow-x-auto pb-1 md:pb-0 max-w-full md:max-w-md custom-scroll items-center">
-                        {categories.map(cat => (
-                            <button key={cat} onClick={() => setSelectedCategory(cat)} className={`whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition border ${selectedCategory === cat ? 'bg-nexus-primary text-white border-nexus-primary shadow-[0_0_10px_rgba(99,102,241,0.4)]' : 'bg-white/5 text-gray-400 border-white/5 hover:bg-white/10 hover:text-gray-200'}`}>{cat === "All" ? "همه" : cat}</button>
-                        ))}
-                    </div>
-                </div>
+                <window.EntrySearchPanel tokens={searchTokens} setTokens={setSearchTokens} error={withdrawSearch.error} oldFiltersActive={false} partCount={partsList.length} />
             </header>
             
             <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-0">
@@ -394,7 +356,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                 {/* ------------------------------------------------------------------------------ */}
                 <div className="md:col-span-8 lg:col-span-9 order-1 md:order-2 flex flex-col min-h-0">
                     <div className="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-20">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pt-2 pb-20">
                             {filteredParts.length === 0 ? (
                                 <div className="col-span-full flex flex-col items-center justify-center py-20 text-gray-500"><i data-lucide="search-x" className="w-16 h-16 mb-4 opacity-20"></i><p>موردی یافت نشد</p></div>
                             ) : (
@@ -403,7 +365,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                     const inCart = cart.find(c => c.id === part.id);
                                     const pCode = getPartCodeLocal(part, globalConfig);
                                     return (
-                                        <div key={part.id} className={`glass-panel p-4 rounded-2xl border transition-all duration-200 group relative flex flex-col justify-between hover:-translate-y-1 hover:shadow-xl ${inCart ? 'border-nexus-primary/50 bg-nexus-primary/5' : 'border-white/5 hover:border-white/20'}`}>
+                                        <div key={part.id} className={`glass-panel p-4 rounded-2xl border transition-all duration-200 group relative flex flex-col justify-between hover:-translate-y-1 hover:shadow-xl hover:z-10 ${inCart ? 'border-nexus-primary/50 bg-nexus-primary/5' : 'border-white/5 hover:border-white/20'}`}>
                                             <div className={`absolute top-0 inset-x-4 h-0.5 rounded-b-full ${status.color} opacity-50`}></div>
                                             <div>
                                                 <div className="flex justify-between items-start mb-2">
