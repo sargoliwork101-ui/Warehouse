@@ -334,6 +334,10 @@ class EntryOverlayStructureTest(unittest.TestCase):
                          'ترتیب عملیات هر ردیف باید افزودن موجودی ← ویرایش ← کپی ← حذف باشد؛ کپی درست قبل از سطل زباله است')
         self.assertIn('openCopyOverlay', page)
         self.assertIn('handleCopy', page)
+        # آیکن کپی هم‌اندازه و هم‌راستا با بقیهٔ عملیات ردیف (دکمهٔ w-7 h-7 و آیکن w-5 h-5)
+        copy_line = next(line for line in page.splitlines() if 'aria-label="کپی قطعه"' in line)
+        self.assertIn('className="w-7 h-7 rounded-full bg-amber-500/20', copy_line)
+        self.assertIn('className="w-5 h-5"', copy_line)
 
         logic = _read(LOGIC)
         self.assertIn("asCopy ? { id: null, part_code: '', qty: '', date: getJalaliDate() }", logic,
