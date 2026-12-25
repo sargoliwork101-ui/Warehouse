@@ -297,6 +297,27 @@ class EntryOverlayStructureTest(unittest.TestCase):
         self.assertIn('dir="ltr"', match.group(1),
                       'مقدار فنی (عدد + واحد، مثل 1 uF) باید چپ‌به‌راست باشد تا در متن راست‌به‌چپ برعکس (uF 1) دیده نشود')
 
+    def test_duplicate_cards_show_complete_part_info(self):
+        page = _read(PAGE)
+        start = page.index('duplicates.map(d =>')
+        end = page.index('انتخاب و ادغام', start)
+        card = page[start:end]
+        for token in (
+            'getPartCode(d, globalConfig)',
+            'd.type',
+            'd.watt',
+            'd.tolerance',
+            'd.min_quantity',
+            'd.part_description',
+            'توضیحات:',
+            'd.toman_price',
+            'd.usd_rate',
+            'd.quantity',
+            'd.vendor_name',
+            'd.storage_location',
+        ):
+            self.assertIn(token, card, f'کارت قطعهٔ مشابه باید اطلاعات کامل قطعه را نشان دهد ({token})')
+
     def test_overlay_css_stacks_below_modal_overlay_and_keeps_sticky_search(self):
         css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)
         for selector in (
@@ -388,8 +409,8 @@ class EntryOverlayBrowserTest(unittest.TestCase):
             server.db.raw.execute("INSERT INTO contacts(name) VALUES (?)", ('فروشنده تست',))
             # فیلدهای الزامی فرم را روی قطعهٔ نمونه کامل می‌کنیم تا ذخیرهٔ واقعی از اعتبارسنجی رد شود
             server.db.raw.execute(
-                "UPDATE parts SET package=?, storage_location=?, vendor_name=?, usd_rate=? WHERE part_code=?",
-                ('0805', 'A1', 'فروشنده تست', 100000, 'RES000000001'),
+                "UPDATE parts SET package=?, storage_location=?, vendor_name=?, usd_rate=?, watt=?, tolerance=?, tech=?, part_description=? WHERE part_code=?",
+                ('0805', 'A1', 'فروشنده تست', 100000, '0.25W', '1%', 'SMD', 'دقیق و کم‌مصرف', 'RES000000001'),
             )
             server.db.commit()
             proc = subprocess.run(

@@ -196,19 +196,34 @@ const EntryPage = (props) => {
                                         <div className="flex justify-between items-start mb-2 pr-3">
                                             <div className="flex flex-col gap-1">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-white font-bold text-sm">{d.val} {d.unit}</span>
+                                                    <span dir="ltr" className="text-white font-bold text-sm inline-block">{d.val} {d.unit}</span>
                                                     <span className="text-[10px] text-gray-400 bg-white/5 px-1.5 rounded">{d.package}</span>
                                                 </div>
+                                                <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
+                                                    <span>کد اختصاصی:</span>
+                                                    <span dir="ltr" className="font-mono text-nexus-accent font-bold">{getPartCode(d, globalConfig)}</span>
+                                                </div>
                                                 <div className="flex flex-wrap gap-3 text-[11px] text-gray-500">
+                                                    {d.type && <span className="text-blue-300 font-bold">{d.type}</span>}
+                                                    {d.watt && <span className="flex items-center gap-1"><i data-lucide="zap" className="w-3 h-3 text-yellow-500"></i>{d.watt}</span>}
+                                                    {d.tolerance && <span className="text-purple-400 font-bold">{d.tolerance}</span>}
                                                     <span className="flex items-center gap-1.5"><i data-lucide="map-pin" className="w-3 h-3 text-orange-400"></i><span className="text-gray-300">{d.storage_location}</span></span>
                                                     <span className="flex items-center gap-1.5"><i data-lucide="store" className="w-3 h-3 text-blue-400"></i><span>{d.vendor_name || 'فروشنده نامشخص'}</span></span>
+                                                    {d.min_quantity != null && <span>حداقل: {d.min_quantity}</span>}
                                                 </div>
                                             </div>
                                             <div className="flex flex-col items-end gap-1">
-                                                <span className="text-emerald-400 font-mono font-bold text-sm bg-emerald-500/10 px-2 py-0.5 rounded-lg">{d.quantity} عدد</span>
+                                                <span className={`font-mono font-bold text-sm px-2 py-0.5 rounded-lg ${d.quantity < d.min_quantity ? 'bg-red-500/20 text-red-400' : 'text-emerald-400 bg-emerald-500/10'}`}>{d.quantity} عدد</span>
                                                 <span className="text-amber-500/60 text-[10px] font-mono ltr">{formatNumberWithCommas(d.toman_price)} T</span>
+                                                {d.toman_price > 0 && d.usd_rate > 0 && <span dir="ltr" className="text-sky-400 text-[10px] font-mono">{formatEntryUsdPrice(Number(d.toman_price) / Number(d.usd_rate), globalConfig)}</span>}
                                             </div>
                                         </div>
+                                        {d.part_description && (
+                                            <div className="flex items-center gap-1.5 mt-1 pr-3 text-[11px]">
+                                                <span className="text-gray-500 shrink-0">توضیحات:</span>
+                                                <span title={d.part_description} className="text-gray-300 truncate min-w-0">{d.part_description}</span>
+                                            </div>
+                                        )}
                                         <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5 pr-3">
                                             <span className="text-[10px] text-gray-600 truncate max-w-[200px]">{d.tech || d.reason || '-'}</span>
                                             <button type="button" onClick={() => mergeDuplicate(d)} className="bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500 hover:text-white px-3 py-1.5 rounded-lg transition text-xs font-bold flex items-center gap-2 shadow-lg shadow-yellow-500/5"><span>انتخاب و ادغام</span><i data-lucide="check-circle-2" className="w-3.5 h-3.5"></i></button>

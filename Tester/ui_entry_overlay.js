@@ -93,6 +93,46 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(overlay.querySelector('.entry-form-scroll'), 'form scroll container missing');
   assertPendingCode(overlay);
 
+  // ۳الف. هشدار قطعات مشابه: کارت باید اطلاعات کامل قطعهٔ موجود را نشان دهد تا قابل تشخیص باشد
+  const seedRow = d.querySelector('[data-testid="entry-part-row"]');
+  assert(seedRow, 'seed part row missing for duplicate scenario');
+  const seedVal = [...seedRow.querySelectorAll('span')].find(s => s.className.includes('text-lg')).textContent.trim();
+  assert(seedVal, 'seed part value missing for duplicate scenario');
+  assert(seedVal.endsWith('k'), 'seed value must end with unit k for duplicate trigger: ' + seedVal);
+  const dupUnitWrap = [...overlay.querySelectorAll('label')].find(l => l.textContent.includes('واحد')).parentElement;
+  const dupUnitInp = dupUnitWrap.querySelector('input');
+  dupUnitInp.focus();
+  dupUnitInp.click();
+  await wait(150);
+  const dupUnitItem = [...dupUnitWrap.querySelectorAll('.absolute.z-50 > div')].find(c => c.textContent.trim() === 'k');
+  assert(dupUnitItem, 'unit k option missing for duplicate trigger');
+  dupUnitItem.click();
+  const dupValInp = [...overlay.querySelectorAll('label')].find(l => l.textContent.includes('مقدار (Value)')).parentElement.querySelector('input');
+  setInput(dupValInp, seedVal.slice(0, -1));
+  const dupTitle = await waitFor(() => [...overlay.querySelectorAll('span')].find(x => x.textContent.trim() === 'هشدار: قطعات مشابه یافت شد'), 'duplicate warning visible', 10000);
+  let dupBox = dupTitle;
+  while (dupBox && !dupBox.textContent.includes('انتخاب و ادغام')) dupBox = dupBox.parentElement;
+  assert(dupBox, 'duplicate warning box missing');
+  const dupText = dupBox.textContent;
+  assert(dupText.includes('RES000000001'), 'duplicate card must show full part code: ' + dupText);
+  assert(dupText.includes('Resistor'), 'duplicate card must show category: ' + dupText);
+  assert(dupText.includes('0.25W'), 'duplicate card must show watt/voltage: ' + dupText);
+  assert(dupText.includes('1%'), 'duplicate card must show tolerance: ' + dupText);
+  assert(dupText.includes('SMD'), 'duplicate card must show tech: ' + dupText);
+  assert(dupText.includes('دقیق و کم‌مصرف'), 'duplicate card must show part description: ' + dupText);
+  assert(dupText.includes('حداقل: 1'), 'duplicate card must show minimum quantity: ' + dupText);
+  assert(dupText.includes('1,500'), 'duplicate card must show toman price: ' + dupText);
+  assert(dupText.includes('0.015'), 'duplicate card must show USD price: ' + dupText);
+  // برگشت فرم به حالت اولیه تا ادامهٔ سناریو روی فرم خالی اجرا شود
+  setInput(dupValInp, '');
+  dupUnitInp.focus();
+  dupUnitInp.click();
+  await wait(150);
+  const dupUnitReset = [...dupUnitWrap.querySelectorAll('.absolute.z-50 > div')].find(c => c.textContent.trim() === 'R');
+  assert(dupUnitReset, 'unit R option missing for duplicate scenario reset');
+  dupUnitReset.click();
+  await wait(150);
+
   // ۳ب. فوکوس روی «واحد *» در حالت ثبت جدید مقاومت باید همهٔ گزینه‌های R/k/M را نشان دهد، نه فقط مقدار پیش‌فرض R
   const checkFullDropdown = async (scope, labelPart, expectedItems) => {
     const lbl = [...scope.querySelectorAll('label')].find(l => l.textContent.includes(labelPart));
@@ -187,6 +227,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(freshOv.textContent.includes('ثبت قطعه جدید'), 'should reset to create mode');
   assert(!freshOv.textContent.includes('RES000000001'), 'previous edited part code must not linger');
   assertPendingCode(freshOv);
+
   clickBtn('بستن فرم ورود', freshOv);
   await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'fresh overlay closed cleanly');
 
