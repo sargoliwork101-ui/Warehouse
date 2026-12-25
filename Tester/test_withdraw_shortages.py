@@ -102,6 +102,13 @@ class WithdrawShortageTest(FlowBase):
         for term in ('data-withdraw-shortage', 'shortages', 'required', 'in_stock', 'missing'):
             self.assertIn(term, code)
 
+    def test_cart_items_show_package_location_type_and_stock(self):
+        # کارت هر ردیف سبد خروج باید کنار مقدار و کد، دسته/بسته‌بندی/آدرس انبار/
+        # مشخصات و موجودی انبار را هم نشان دهد (نه فقط val و کد).
+        code = (Path(__file__).resolve().parent.parent / 'static/js/withdraw/page.js').read_text(encoding='utf8')
+        for term in ('item.package', 'item.storage_location', 'item.quantity', 'item.type', 'موجودی انبار'):
+            self.assertIn(term, code, f'اطلاعات قطعه در کارت سبد نیست: {term}')
+
     def test_receipt_builder_receives_current_user(self):
         root = Path(__file__).resolve().parent.parent / 'static/js'
         self.assertIn('globalConfig, user)', (root / 'withdraw/print.js').read_text(encoding='utf8'))

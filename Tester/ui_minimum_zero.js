@@ -44,11 +44,10 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   await guide('th button[aria-label="راهنمای حداقل موجودی"]');
   const table=await page.$eval('table',el=>el.textContent);assert(table.includes('RES000000002'),'active minimum shortage missing');assert(!table.includes('RES000000001')&&!table.includes('RES000000003'),'zero minimum items must not appear');
   assert(table.includes('RES000000004') && table.includes('نامشخص'),'legacy missing minimum should be distinguished from zero');assert(!(await page.$('[style*="NaN"]')),'invalid progress width');
-  const popupPromise=new Promise(resolve=>page.once('popup',resolve));
-  await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes('پرینت لیست خرید')).click());
-  const popup=await popupPromise;await popup.waitForSelector('table');const printed=await popup.$eval('table',el=>el.textContent);
+  await page.evaluate(()=>{window.printHtmlDocument=html=>{window.__printedHtml=html;return true;};[...document.querySelectorAll('button')].find(b=>b.textContent.includes('پرینت لیست خرید')).click();});
+  await page.waitForFunction(()=>!!window.__printedHtml,{timeout:10000});
+  const printed=await page.evaluate(()=>window.__printedHtml);
   assert(printed.includes('RES000000002')&&!printed.includes('RES000000003'),'printed report must exclude disabled minimum');
-  await popup.close();
   console.log('ok');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exit(1)});

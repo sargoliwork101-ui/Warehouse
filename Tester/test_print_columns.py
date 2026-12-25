@@ -137,7 +137,7 @@ const run = new Function('stats', 'config', 'getJalaliDate', 'getPartCodeInv', '
   body + '\nreturn handlePrintShortages();');
 function render(shortages) {
   const parts = [];
-  const fakeWindow = { open: () => ({ document: { write: h => parts.push(h), close() {} } }) };
+  const fakeWindow = { printHtmlDocument: h => parts.push(h) };
   run({ shortages }, {}, () => '۱/۱/۱۴۰۵', item => item.part_code || 'CODE',
       () => 'test-token', fakeWindow);
   return parts.join('');
@@ -202,6 +202,32 @@ class ProjectDetailsFieldsTest(FlowBase):
         for key in ('loc', 'min', 'qty'):
             with self.subTest(key=key):
                 self.assertIn(key, row)
+
+
+
+class PrintWithoutPopupTest(unittest.TestCase):
+    """چاپ در WebView2 نباید با window.open('', '_blank') باشد (خطای about لینک)؛
+    همهٔ مسیرهای چاپ باید از helper مشترک iframe در print-profile استفاده کنند."""
+
+    PRINT_FILES = (
+        'static/js/withdraw/page.js',
+        'static/js/entry/receipts-print.js',
+        'static/js/entry/receipts.jsx',
+        'static/js/inventory/logic.js',
+        'static/js/projects/logic.js',
+        'static/js/projects/print.js',
+    )
+
+    def test_shared_iframe_print_helper_exists(self):
+        profile = (ROOT / 'static/js/core/print-profile.js').read_text(encoding='utf-8')
+        self.assertIn('window.printHtmlDocument', profile, 'helper مشترک چاپ در print-profile نیست')
+        self.assertIn("createElement('iframe')", profile, 'helper باید با iframe مخفی چاپ کند')
+
+    def test_print_flows_do_not_open_blank_popup(self):
+        for rel in self.PRINT_FILES:
+            text = (ROOT / rel).read_text(encoding='utf-8')
+            self.assertNotIn("window.open('', '_blank')", text, f'{rel} هنوز popup خالی باز می‌کند')
+            self.assertIn('printHtmlDocument', text, f'{rel} از helper مشترک چاپ استفاده نمی‌کند')
 
 
 if __name__ == '__main__':

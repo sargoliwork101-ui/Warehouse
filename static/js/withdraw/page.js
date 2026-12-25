@@ -191,11 +191,8 @@ const WithdrawPage = ({ user, serverStatus }) => {
     // ------------------------------------------------------------------------------------------------
     const handlePrintPickList = (currentCart = cart, reason = projectReason) => {
         if (currentCart.length === 0) return;
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) throw new Error('print window blocked');
         const htmlContent = window.buildWithdrawPrintHtml(currentCart, reason, getJalaliDate(), globalConfig, user);
-        printWindow.document.write(htmlContent);
-        printWindow.document.close();
+        window.printHtmlDocument(htmlContent);
     };
 
     // ------------------------------------------------------------------------------------------------
@@ -310,10 +307,19 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                     <div key={item.id} className="bg-[#1e293b] p-3 rounded-xl border border-white/5 group relative overflow-hidden transition hover:border-orange-500/30">
                                         <div className="flex justify-between items-start mb-2">
                                             <div className="flex flex-col">
-                                                <span className="text-white font-bold text-sm ltr font-mono text-right">{item.val}</span>
+                                                <span className="text-white font-bold text-sm ltr font-mono text-right">{item.val}{item.unit && <span className="text-[10px] font-normal text-gray-400"> {item.unit}</span>}</span>
                                                 <span className="text-[9px] text-nexus-accent font-mono font-bold tracking-tighter">{getPartCodeLocal(item, globalConfig)}</span>
                                             </div>
                                             <button onClick={() => updateCartQty(item.id, -item.qty)} className="text-gray-600 hover:text-red-400 transition"><i data-lucide="x" className="w-4 h-4"></i></button>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                                            {item.type && <span className="text-[9px] text-blue-400 font-bold uppercase">{item.type}</span>}
+                                            {item.package && <span className="text-[9px] bg-white/5 text-gray-300 px-1.5 py-0.5 rounded-md border border-white/5">{item.package}</span>}
+                                            {item.watt && <span className="text-[9px] text-yellow-500/80 font-bold bg-yellow-500/5 px-1.5 rounded">{item.watt}</span>}
+                                            {item.tolerance && <span className="text-[9px] text-purple-400 font-bold bg-purple-500/5 px-1.5 rounded">{item.tolerance}</span>}
+                                            {item.tech && <span className="text-[9px] text-gray-400 bg-black/20 px-1.5 rounded truncate max-w-[110px]">{item.tech}</span>}
+                                            {item.storage_location && <span className="text-[9px] text-orange-300/80 font-bold flex items-center gap-0.5"><i data-lucide="map-pin" className="w-3 h-3 text-orange-400"></i>{item.storage_location}</span>}
+                                            <span className="text-[9px] text-gray-400">موجودی انبار: <span className="font-mono font-bold text-gray-200">{item.quantity}</span></span>
                                         </div>
                                         {shortage && remainingMissing > 0 && (
                                             <div data-withdraw-shortage role="alert" className="mb-2 p-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">

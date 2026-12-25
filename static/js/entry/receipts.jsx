@@ -152,10 +152,8 @@
             finally {if(requestNumber===historyRequest.current)setHistoryLoading(false);}
         };
         const reprint=async id=>{
-            const win=window.open('', '_blank');
-            if(!win){notify.show('چاپ باز نشد','پنجره چاپ مسدود شد.','error');return;}
-            try{const r=await window.fetchAPI('/entry-receipts/'+encodeURIComponent(id));if(!r.ok) throw Error();window.writeEntryReceiptWindow(win,r.data.receipt);}
-            catch(_){win.close();notify.show('خطا','برگه دریافت نشد.','error');}
+            try{const r=await window.fetchAPI('/entry-receipts/'+encodeURIComponent(id));if(!r.ok) throw Error();window.printHtmlDocument(window.buildEntryReceiptHtml(r.data.receipt));}
+            catch(_){notify.show('خطا','برگه دریافت نشد.','error');}
         };
         return <>
             <div className="flex flex-wrap gap-2 p-3 border-b border-white/10">

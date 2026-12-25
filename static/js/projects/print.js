@@ -203,10 +203,7 @@ window.normalizePurchaseQuantity = value => {
 };
 window.openShortagePrint = data => {
     const html = window.buildShortagePrintHtml(data);
-    const popup = window.open('', '_blank');
-    if (!popup) throw new Error('print window blocked');
-    popup.document.write(html);
-    popup.document.close();
+    window.printHtmlDocument(html);
 };
 
 // استخراج همان ردیف‌های چاپ برای فایل اکسل؛ اطلاعات در حافظه باقی می‌ماند.

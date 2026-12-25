@@ -16,17 +16,8 @@
         @font-face{font-family:Vazirmatn;src:url('/static/fonts/Vazirmatn-Regular.ttf')}body{font-family:Vazirmatn,sans-serif;color:#000;background:#fff;padding:20px}.header{text-align:center;border-bottom:2px solid #000}.meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin:12px 0;flex-wrap:wrap}table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #555;padding:6px;text-align:center}th{background:#f2f2f2}.signatures{display:flex;justify-content:space-around;margin-top:40px;font-size:11px}thead{display:table-header-group}tr{break-inside:avoid}@media print{body{padding:0}}
         </style></head><body data-report-name="entry"><div class="header"><h2>${heading}</h2></div><div class="meta">${meta}</div><table><thead><tr><th>ردیف</th><th>کد قطعه</th><th>نام قطعه</th><th>بسته‌بندی</th><th>مشخصات</th><th>آدرس انبار</th><th>تعداد ورودی</th></tr></thead><tbody>${rows}</tbody></table><div class="signatures"><span>امضای تحویل‌دهنده: ...............</span><span>امضای انباردار: ...............</span></div>${authMeta()}<script src="/static/js/core/print-profile.js"><\/script><script src="/static/js/core/print-preview.js"><\/script></body></html>`;
     };
-    window.writeEntryReceiptWindow = (win, receipt) => {
-        win.addEventListener('load', () => {
-            const ready = win.document.fonts ? win.document.fonts.ready : Promise.resolve();
-            ready.then(() => { try { win.focus(); win.print(); } catch (_) {} });
-        }, {once:true});
-        win.document.open(); win.document.write(window.buildEntryReceiptHtml(receipt)); win.document.close();
-    };
     window.openEntryReceiptPrint = receipt => {
-        const win = window.open('', '_blank');
-        if (!win) return false;
-        window.writeEntryReceiptWindow(win, receipt);
-        return true;
+        try { return window.printHtmlDocument(window.buildEntryReceiptHtml(receipt)); }
+        catch (_) { return false; }
     };
 })();

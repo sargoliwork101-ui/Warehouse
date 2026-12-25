@@ -139,7 +139,6 @@ window.useInventoryLogic = () => {
     // ------------------------------------------------------------------------------------------------
     const handlePrintShortages = () => {
         if (!stats || !stats.shortages || stats.shortages.length === 0) return;
-        const printWindow = window.open('', '_blank');
         const today = typeof getJalaliDate === 'function' ? getJalaliDate() : new Date().toLocaleDateString('fa-IR');
         
         let htmlContent = `
@@ -220,8 +219,7 @@ window.useInventoryLogic = () => {
         const authToken = typeof getAuthToken === 'function' ? getAuthToken() : '';
         const authHeader = authToken ? `<meta name="print-auth-token" content="${authToken}">` : '';
         htmlContent += `</tbody></table>${authHeader}<script src="/static/js/core/print-profile.js"></script><script src="/static/js/core/print-preview.js"></script></body></html>`;
-        printWindow.document.write(htmlContent);
-        printWindow.document.close();
+        window.printHtmlDocument(htmlContent);
     };
 
     // ------------------------------------------------------------------------------------------------

@@ -101,6 +101,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const invalidFinal = finalQty?.value;
   find('دانلود اکسل')?.click();
   await wait(500);
+  w.printHtmlDocument = html => { w.__printHtml = html; return true; };
   find('چاپ لیست خرید')?.click();
   await wait(200);
   const printedHtml = w.__printHtml;

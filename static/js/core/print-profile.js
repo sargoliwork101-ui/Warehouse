@@ -93,5 +93,34 @@
         });
     }
 
+    // چاپ بدون پنجرهٔ جدید: در WebView2 مقدار window.open('', '_blank') به برنامهٔ خارجی
+    // سپرده می‌شود و برای about:blank خطای «Get an app to open this 'about' link» می‌دهد.
+    // iframe مخفی داخل همان پنجرهٔ برنامه بعد از load و آماده‌شدن فونت‌ها چاپ می‌شود.
+    window.printHtmlDocument = htmlContent => {
+        const frame = document.createElement('iframe');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.cssText = 'position:fixed;top:0;left:-10000px;width:800px;height:600px;border:0;visibility:hidden';
+        document.body.appendChild(frame);
+        const cleanup = () => { try { frame.remove(); } catch (_) {} };
+        const startPrint = () => {
+            try {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+            } catch (error) {
+                console.error('چاپ سند انجام نشد', error);
+            }
+            setTimeout(cleanup, 1000);
+        };
+        frame.addEventListener('load', () => {
+            const ready = frame.contentWindow.document.fonts ? frame.contentWindow.document.fonts.ready : Promise.resolve();
+            Promise.resolve(ready).then(startPrint, startPrint);
+        }, {once: true});
+        const doc = frame.contentWindow.document;
+        doc.open();
+        doc.write(String(htmlContent));
+        doc.close();
+        return true;
+    };
+
     window.PrintProfile = { REPORT_NAMES, MAX_FILE_BYTES, validateProfile, readProfileFile, escape };
 })();

@@ -17,7 +17,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     beforeParse(window) {
       window.__withdrawCalls = [];
       window.__firstWithdraw = true;
-      window.open = () => process.argv[3] === 'blocked' ? null : ({document: {write() {}, close() {}}});
+      const __origCreateElement = window.document.createElement.bind(window.document);
+      window.document.createElement = (tag, options) => {
+        if (process.argv[3] === 'blocked' && String(tag).toLowerCase() === 'iframe') throw new Error('print blocked');
+        return __origCreateElement(tag, options);
+      };
       window.fetch = (input, init) => {
         const target = typeof input === 'string' ? input : input.url;
         const options = Object.assign({}, init || {});

@@ -182,10 +182,8 @@ window.useProjectsLogic = (user, serverStatus) => {
     // [SECTION 6] سیستم چاپ
     // ================================================================================================
     const handlePrintBOM = () => {
-        const printWindow = window.open('', '_blank');
         const htmlContent = window.buildBOMPrintHtml({ bomItems, productionCount, activeProject, liveUsdRate, totals });
-        printWindow.document.write(htmlContent);
-        printWindow.document.close();
+        window.printHtmlDocument(htmlContent);
     };
 
     // ================================================================================================
