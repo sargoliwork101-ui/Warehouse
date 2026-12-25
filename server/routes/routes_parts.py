@@ -688,7 +688,7 @@ def register_parts_routes(app, server_state):
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
-                cursor.execute("SELECT id, val, quantity, toman_price, usd_rate, min_quantity, type, package, storage_location, watt, tolerance, tech, vendor_name, purchase_links, invoice_number, part_code FROM parts")
+                cursor.execute("SELECT id, val, quantity, toman_price, usd_rate, min_quantity, type, package, storage_location, watt, tolerance, tech, vendor_name, purchase_links, invoice_number, part_code, part_description, reason, buy_date FROM parts")
                 rows = cursor.fetchall()
                 total_items = len(rows); total_quantity = 0; total_value_toman_calculated = 0.0; total_value_usd_live = 0.0; shortages = []; categories = {}
                 for row in rows:
@@ -705,7 +705,7 @@ def register_parts_routes(app, server_state):
                             if row['purchase_links']: links = json.loads(row['purchase_links'])
                         except (ValueError, TypeError):
                             return jsonify({'error': 'لینک خرید قطعه در فهرست کسری نامعتبر است؛ مشخصات قطعه را بررسی کنید.', 'code': 'INVALID_PURCHASE_LINKS'}), 422
-                        shortages.append({"id": row['id'], "val": row['val'], "pkg": row['package'], "qty": q, "min": row['min_quantity'] if row['min_quantity'] is None else min_q, "loc": row['storage_location'], "type": row['type'], "watt": row['watt'], "tolerance": row['tolerance'], "tech": row['tech'], "vendor": row['vendor_name'], "links": links, "invoice_number": row['invoice_number'], "part_code": row['part_code']})
+                        shortages.append({"id": row['id'], "val": row['val'], "pkg": row['package'], "qty": q, "min": row['min_quantity'] if row['min_quantity'] is None else min_q, "loc": row['storage_location'], "type": row['type'], "watt": row['watt'], "tolerance": row['tolerance'], "tech": row['tech'], "vendor": row['vendor_name'], "links": links, "invoice_number": row['invoice_number'], "part_code": row['part_code'], "toman_price": row['toman_price'], "usd_rate": row['usd_rate'], "part_description": row['part_description'], "reason": row['reason'], "buy_date": row['buy_date']})
                     if cat not in categories: categories[cat] = {"count": 0, "value": 0}
                     categories[cat]["count"] += q; categories[cat]["value"] += current_part_value_toman
                 total_value_usd_live = total_value_toman_calculated / calculation_usd_price

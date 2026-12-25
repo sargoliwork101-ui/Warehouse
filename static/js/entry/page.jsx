@@ -24,6 +24,10 @@ const EntryPage = (props) => {
     const newPartRowRef = useRef(null);
     const dialog = useDialog();
 
+    // حالت مقایسهٔ قطعه‌ها (هوک و اجزای مشترک در core/parts-compare.jsx)
+    const compare = window.usePartsCompare();
+    const { compareMode, compareParts, showCompare, toggleComparePart, isCompareSelected, removeComparePart, toggleCompareMode } = compare;
+
     // ردیف «ثبت قطعه جدید» ثابت می‌ماند — ارتفاع واقعی‌اش به متغیر CSS داده می‌شود
     // تا هدر لیست دقیقاً زیر آن (و زیر پنل جستجو) بچسبد بدون تداخل.
     useEffect(() => {
@@ -93,7 +97,7 @@ const EntryPage = (props) => {
     }, [hasMoreParts, loadMoreParts]);
 
     // بازآفرینی آیکون‌های داخل صفحهٔ بازشونده و ردیف‌های تازه‌بارگذاری‌شدهٔ SQL.
-    useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length, visibleParts.length]);
+    useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length, visibleParts.length, compareMode, compareParts.length, showCompare]);
 
     const openNewPartOverlay = useCallback(() => {
         resetForm(true);
@@ -108,10 +112,12 @@ const EntryPage = (props) => {
     }, [handleEdit]);
 
     // دابل‌کلیک روی خود ردیف فرم ویرایش را باز می‌کند؛ روی کنترل‌های داخل ردیف اثر ندارد.
+    // در حالت مقایسه، کلیک روی ردیف انتخابش می‌کند و ویرایش با دابل‌کلیک غیرفعال است.
     const handlePartRowDoubleClick = useCallback((event, part) => {
+        if (compareMode) return;
         if (event.target.closest('button, a, input, select, textarea')) return;
         openEditOverlay(part);
-    }, [openEditOverlay]);
+    }, [openEditOverlay, compareMode]);
 
     const mergeDuplicate = useCallback((part) => {
         handleEdit(part);
@@ -340,6 +346,8 @@ const EntryPage = (props) => {
                 ) : null}
                 {formOverlay}
 
+                <window.PartsCompareUi compare={compare} globalConfig={globalConfig} />
+
                 <div className="flex-1 p-4 sm:p-6">
                     <div className="grid grid-cols-12 gap-6">
                         <div className="col-span-12 flex flex-col entry-list-container">
@@ -347,11 +355,12 @@ const EntryPage = (props) => {
                                 <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} partCount={totalPartsCount} categoryOptions={categoryOptions} />
 
                                 <div ref={newPartRowRef} className="entry-newpart-row flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
-                                    <div className="px-3 py-2">
+                                    <div className="px-3 py-2 flex items-center gap-2">
                                         <button type="button" onClick={openNewPartOverlay} disabled={!serverStatus} aria-label="ثبت قطعه جدید" className="bg-gradient-to-r from-nexus-primary to-purple-600 hover:brightness-110 text-white font-bold rounded-lg px-4 py-2 text-xs shadow-lg flex items-center gap-2 transition disabled:opacity-40 disabled:cursor-not-allowed">
                                             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
                                             <span>ثبت قطعه جدید</span>
                                         </button>
+                                        <window.PartsCompareToggleButton testId="entry-compare-toggle" pressed={compareMode} count={compareParts.length} onToggle={toggleCompareMode} />
                                     </div>
                                     <div className="entry-receipts-inline">
                                         <window.EntryReceipts selected={entrySelection} setSelected={setEntrySelection} serverStatus={serverStatus} user={props.user} onRecorded={loadData} vendorOptions={vendorOptions} />
@@ -409,8 +418,13 @@ const EntryPage = (props) => {
                                             const purchaseUsdRate = Number(p.usd_rate);
                                             const purchaseUsdPrice = purchasePrice > 0 && purchaseUsdRate > 0 ? (purchasePrice / purchaseUsdRate) : null;
                                             return (
-                                                <div key={p.id} data-testid="entry-part-row" onDoubleClick={(event) => handlePartRowDoubleClick(event, p)} className={`grid grid-cols-12 gap-2 items-center py-1.5 px-2 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all cursor-pointer ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
-                                                    <div dir="ltr" className="col-span-2 text-right text-nexus-accent font-mono text-[14px] font-bold tracking-tighter">{pCode}</div>
+                                                <div key={p.id} data-testid="entry-part-row" onClick={compareMode ? () => toggleComparePart(p) : undefined} onDoubleClick={(event) => handlePartRowDoubleClick(event, p)} className={`grid grid-cols-12 gap-2 items-center py-1.5 px-2 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all cursor-pointer ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''} ${compareMode && isCompareSelected(p.id) ? '!border-nexus-accent/60 bg-nexus-accent/10' : ''}`}>
+                                                    <div dir="ltr" className="col-span-2 text-right text-nexus-accent font-mono text-[14px] font-bold tracking-tighter">
+                                                        {compareMode && (
+                                                            <window.PartsCompareCheckbox testId="entry-compare-checkbox" selected={isCompareSelected(p.id)} onToggle={(e) => { e.stopPropagation(); toggleComparePart(p); }} />
+                                                        )}
+                                                        {pCode}
+                                                    </div>
                                                     <div className="col-span-3 text-right flex flex-col justify-center gap-1">
                                                         <div className="flex items-center gap-2">
                                                             <span className="text-white text-lg font-black ltr font-sans tracking-wide">{p.val}</span>

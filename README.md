@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.161-blue)
+![Version](https://img.shields.io/badge/Version-0.162-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)
@@ -150,7 +150,7 @@ H&Y-Warehouse/
 │
 ├── installer/            # نصب و ساخت اینستالر: همهٔ buildها، Inno Setup، ابزارهای تنظیم و پیش‌کامپایل فرانت (راهنمای کامل: installer/INSTALL_GUIDE.md)
 ├── requirements/         # فهرست بسته‌های آفلاین و offline-assets.txt
-├── Tester/               # مجموعه تست خودکار (۹۰ فایل test_*.py، ۴۰ فایل ui_*.js)
+├── Tester/               # مجموعه تست خودکار (۹۱ فایل test_*.py، ۴۱ فایل ui_*.js)
 ├── docs/                 # مستندات، قواعد کار (قوانین ۱ تا ۱۵)، HISTORY.md و IDEAS.md (ایده‌های آینده)
 ├── validation/           # چک‌لیست و قالب گزارش تست دستی (۷۸ سناریو در ۱۵ بخش)
 │

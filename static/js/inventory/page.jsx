@@ -10,6 +10,7 @@
 
 // اطمینان از دسترسی به React
 const React = window.React;
+const { useEffect } = React;
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت کارت KPI]
@@ -79,6 +80,13 @@ const InventoryPage = () => {
 
     const { formatDecimal, formatInteger, getPartCodeInv, toShamsi } = helpers;
     const UsdRateLine = window.UsdRateLine;
+
+    // حالت مقایسهٔ قطعه‌ها در لیست کسری (هوک و اجزای مشترک در core/parts-compare.jsx)
+    const compare = window.usePartsCompare();
+    const { compareMode, compareParts, showCompare, toggleComparePart, isCompareSelected, toggleCompareMode } = compare;
+    useEffect(() => {
+        if (window.lucide) window.lucide.createIcons();
+    }, [compareMode, compareParts.length, showCompare]);
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: حالت بارگذاری اولیه]
@@ -242,6 +250,7 @@ const InventoryPage = () => {
                                 <h3 className="font-bold text-white flex items-center gap-2"><i data-lucide="alert-triangle" className="w-5 h-5 text-rose-500"></i>لیست سفارش خرید (اولویت بالا)</h3>
                                 <div className="flex items-center gap-3">
                                     <span className="px-3 py-1 bg-rose-500 text-white text-xs font-bold rounded-full">{stats.shortages.length} مورد</span>
+                                    <window.PartsCompareToggleButton testId="inventory-compare-toggle" pressed={compareMode} count={compareParts.length} onToggle={toggleCompareMode} />
                                     <button onClick={handlePrintShortages} className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg transition flex items-center gap-2 shadow-lg"><i data-lucide="printer" className="w-4 h-4"></i>پرینت لیست خرید</button>
                                 </div>
                             </div>
@@ -265,8 +274,13 @@ const InventoryPage = () => {
                                             // حالا item.id در دسترس است و کد به درستی تولید می‌شود
                                             const pCode = getPartCodeInv(item, config);
                                             return (
-                                                <tr key={idx} className="hover:bg-white/5 transition group">
-                                                    <td className="px-4 py-3 text-nexus-accent font-mono font-bold text-[10px] tracking-tighter">{pCode}</td>
+                                                <tr key={idx} onClick={compareMode ? () => toggleComparePart(item) : undefined} className={`hover:bg-white/5 transition group ${compareMode && isCompareSelected(item.id) ? 'bg-nexus-accent/10' : ''}`}>
+                                                    <td className="px-4 py-3 text-nexus-accent font-mono font-bold text-[10px] tracking-tighter">
+                                                        {compareMode && (
+                                                            <window.PartsCompareCheckbox testId="inventory-compare-checkbox" selected={isCompareSelected(item.id)} onToggle={(e) => { e.stopPropagation(); toggleComparePart(item); }} />
+                                                        )}
+                                                        {pCode}
+                                                    </td>
                                                     <td className="px-4 py-3"><div className="flex flex-col"><span className="font-bold text-white ltr font-mono text-right">{item.val}</span><span className="text-[10px] text-gray-500">{item.pkg || '-'} | {item.type}</span></div></td>
                                                     <td className="px-4 py-3 text-xs text-gray-400"><div className="flex flex-wrap gap-1">{item.watt && <span className="bg-white/5 px-1 rounded">{item.watt}</span>}{item.tolerance && <span className="text-purple-400 font-bold bg-purple-500/5 px-1.5 rounded">{item.tolerance}</span>}{item.tech && <span className="text-gray-500 block w-full truncate max-w-[100px]">{item.tech}</span>}</div></td>
                                                     <td className="px-4 py-3 text-center font-bold text-rose-400 font-mono">{formatInteger(item.qty)}</td>
@@ -286,6 +300,8 @@ const InventoryPage = () => {
                     )}
                 </div>
             )}
+
+            <window.PartsCompareUi compare={compare} globalConfig={config} />
         </div>
     );
 };
