@@ -12,8 +12,9 @@ server_config.secure.json
 server_config.json
 local_mysql.json
 
-# باینری بزرگ MySQL قابل حمل در بیلد محلی (نباید در گیت باشد)
-vendor/mysql/
+# باینری بزرگ MySQL قابل حمل در بیلد محلی (نباید در گیت باشد)؛ فقط README راهنما در گیت می‌ماند تا پوشه در کلون تازه باشد
+vendor/mysql/*
+!vendor/mysql/README.md
 
 # نصب‌کنندهٔ کامل WebView2 (دانلود دستی از مایکروسافت، بزرگ و خارج از گیت)؛ README راهنما در گیت می‌ماند
 vendor/webview2/*.exe

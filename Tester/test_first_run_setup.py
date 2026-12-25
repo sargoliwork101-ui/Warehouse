@@ -447,6 +447,10 @@ class SetupFrontendContractTest(unittest.TestCase):
         self.assertIn('vendor/mysql/', gitignore)
         self.assertIn('local_mysql.json', gitignore)
         self.assertIn('vendor/webview2/*.exe', gitignore)
+        # پوشه‌های دستی از قبل ساخته شده‌اند تا کاربر فقط فایل را بگذارد (۰.۱۵۲): README هر دو در گیت است.
+        self.assertTrue((ROOT / 'vendor' / 'mysql' / 'README.md').is_file())
+        self.assertTrue((ROOT / 'vendor' / 'webview2' / 'README.md').is_file())
+        self.assertIn('!vendor/mysql/README.md', gitignore)
 
 
 if __name__ == '__main__':
