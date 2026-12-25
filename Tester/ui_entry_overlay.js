@@ -175,6 +175,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(savedCodeLabel, 'summary code label missing');
   assert.strictEqual(savedCodeLabel.nextElementSibling.textContent.trim(), 'RES000000001', 'saved part code must remain visible in summary');
   assert.strictEqual(savedCodeLabel.nextElementSibling.getAttribute('dir'), 'ltr', 'saved code must remain LTR');
+  const summaryValueLabel = [...summaryPanel.querySelectorAll('span')].find(x => x.textContent.trim() === 'مقدار:');
+  assert(summaryValueLabel, 'summary value label missing');
+  assert.strictEqual(summaryValueLabel.nextElementSibling.getAttribute('dir'), 'ltr', 'summary value (number + unit) must remain LTR so it is not shown reversed (1 uF) inside RTL text');
   clickBtn('تایید و ثبت نهایی');
   await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'overlay closes after successful save', 10000);
 

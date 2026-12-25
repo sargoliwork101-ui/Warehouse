@@ -81,7 +81,7 @@ const SummaryModal = ({ isOpen, onClose, onConfirm, data, globalConfig }) => {
                         <span dir={isCodePending ? 'rtl' : 'ltr'} className={isCodePending ? 'text-white font-sans text-xs text-right' : 'text-white font-black font-mono tracking-widest'}>{fullCode}</span>
                     </div>
                     <div className="flex justify-between items-center border-b border-white/5 pb-2"><span>نوع:</span> <span className="text-white font-bold">{data.type}</span></div>
-                    <div className="flex justify-between items-center border-b border-white/5 pb-2"><span>مقدار:</span> <span className="text-white font-bold ltr font-mono">{data.val} {data.unit}</span></div>
+                    <div className="flex justify-between items-center border-b border-white/5 pb-2"><span>مقدار:</span> <span dir="ltr" className="text-white font-bold ltr font-mono inline-block">{data.val} {data.unit}</span></div>
                     {data.pkg && <div className="flex justify-between items-center border-b border-white/5 pb-2"><span>پکیج:</span> <span className="text-white font-bold">{data.pkg}</span></div>}
                     <div className="flex justify-between items-center border-b border-white/5 pb-2"><span>تعداد:</span> <span className="text-emerald-400 font-bold ltr font-mono">{data.qty}</span></div>
                     <div className="flex justify-between items-center border-b border-white/5 pb-2"><span>قیمت کل:</span> <span className="text-amber-400 font-bold ltr font-mono">{data.price_toman} تومان</span></div>

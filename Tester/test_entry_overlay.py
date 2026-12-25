@@ -290,6 +290,13 @@ class EntryOverlayStructureTest(unittest.TestCase):
         portal_end = page.index('{formOverlay}', summary_start)
         self.assertIn('document.body', page[portal_start:portal_end])
 
+    def test_summary_modal_value_is_ltr_number_before_unit(self):
+        parts = _read(ROOT / 'static' / 'js' / 'entry' / 'parts.js')
+        match = re.search(r'مقدار:</span> <span([^>]*)>\{data\.val\} \{data\.unit\}</span>', parts)
+        self.assertIsNotNone(match, 'ردیف مقدار پیش‌نمایش باید مقدار و واحد را کنار هم نشان دهد')
+        self.assertIn('dir="ltr"', match.group(1),
+                      'مقدار فنی (عدد + واحد، مثل 1 uF) باید چپ‌به‌راست باشد تا در متن راست‌به‌چپ برعکس (uF 1) دیده نشود')
+
     def test_overlay_css_stacks_below_modal_overlay_and_keeps_sticky_search(self):
         css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)
         for selector in (
