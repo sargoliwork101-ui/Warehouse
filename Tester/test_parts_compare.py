@@ -89,6 +89,26 @@ class PartsCompareStructureTest(unittest.TestCase):
         ):
             self.assertIn(token, inventory, f'صفحهٔ انبار باید مقایسه را وصل کند ({token})')
 
+    def test_withdraw_page_wires_compare_and_filtered_count(self):
+        withdraw = _read(ROOT / 'static' / 'js' / 'withdraw' / 'page.js')
+        for token in (
+            'usePartsCompare',
+            'withdraw-compare-toggle',
+            'withdraw-compare-checkbox',
+            'PartsCompareToggleButton',
+            'PartsCompareCheckbox',
+            'PartsCompareUi',
+            'toggleComparePart',
+        ):
+            self.assertIn(token, withdraw, f'صفحه برداشت باید مقایسه را وصل کند ({token})')
+        # عدد داخل پرانتز پنل جستجوی برداشت: تعداد نتایج فیلتر جاری، نه کل انبارِ بریده‌شده با slice(0,50)
+        self.assertIn('const matchedParts = useMemo(() => partsList.filter(p => withdrawSearch.matches(p))', withdraw)
+        self.assertIn('partCount={matchedParts.length}', withdraw,
+                      'عنوان جستجوی برداشت باید تعداد نتایج فیلتر جاری را نشان دهد')
+        self.assertNotIn('partCount={partsList.length}', withdraw)
+        self.assertIn('{partsList.length} قطعه در انبار', withdraw,
+                      'نشان بالای صفحه برداشت همچنان کل انبار را نشان می‌دهد')
+
     def test_shortages_payload_carries_price_and_description(self):
         routes = _read(ROUTES_PARTS)
         start = routes.index('shortages.append({"id": row[')

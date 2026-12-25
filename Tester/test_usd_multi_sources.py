@@ -13,10 +13,51 @@ class MultiUsdSourceTest(unittest.TestCase):
         self.assertEqual(parse_alanchand(html), 294100)
         self.assertIsNone(parse_alanchand(html.replace('Cash IRR', 'other unit')))
         self.assertIsNone(parse_alanchand(html.replace('/usd"', '/usd-hav"')))
+        # لینک‌ها ممکن است با دامنهٔ کامل بیایند (نه نسبی)؛ پارسر نباید به خاطرشان کور شود
+        self.assertEqual(parse_alanchand(html.replace('href="/en/currencies-price/usd"', 'href="https://alanchand.com/en/currencies-price/usd"')), 294100)
 
     def test_tgju_rejects_unrelated_numbers(self):
         from server.core.usd_sources import parse_tgju
         self.assertIsNone(parse_tgju('<div>price_dollar_rl</div><div>1,234,567</div>'))
+
+    def test_tgju_fallback_reads_current_rate_label(self):
+        # اگر نشانگر data-col عوض شود، نرخ فعلیِ برچسب‌خوردهٔ خود صفحه هنوز خوانده می‌شود
+        from server.core.usd_sources import parse_tgju
+        html = '<div><span>نرخ فعلی:</span><span>2,900,000-</span></div><div>قیمت طلا 123,456,789</div>'
+        self.assertEqual(parse_tgju(html), 290000)
+
+    def test_fetch_follows_same_host_redirects_with_browser_headers(self):
+        import server.core.usd_sources as usd_sources
+        from unittest.mock import Mock
+        redirect = Mock(status_code=301, headers={'Location': '/profile/price_dollar_rl?x=1'})
+        ok = Mock(status_code=200, text='<span data-col="info.last_trade.prc">2,900,000</span>')
+        with patch.object(usd_sources.requests, 'get', side_effect=[redirect, ok]) as get:
+            self.assertEqual(usd_sources.fetch_public_quote('tgju')[0], 290000)
+        self.assertEqual(get.call_count, 2)
+        self.assertTrue(get.call_args_list[1].args[0].endswith('/profile/price_dollar_rl?x=1'))
+        headers = get.call_args_list[0].kwargs['headers']
+        self.assertIn('Chrome/', headers['User-Agent'])
+        self.assertNotEqual(headers['User-Agent'], 'Mozilla/5.0')
+        self.assertEqual(get.call_args_list[0].kwargs['timeout'], (5, 10))
+        self.assertGreaterEqual(usd_sources.PUBLIC_USD_QUOTES.deadline_seconds, 15)
+
+    def test_fetch_rejects_cross_host_redirect(self):
+        import server.core.usd_sources as usd_sources
+        from unittest.mock import Mock
+        redirect = Mock(status_code=302, headers={'Location': 'https://evil.example/phish'})
+        with patch.object(usd_sources.requests, 'get', return_value=redirect):
+            with self.assertRaises(ValueError):
+                usd_sources.fetch_public_quote('tgju')
+
+    def test_rahavard365_reads_api_last_trade_close(self):
+        import server.core.usd_sources as usd_sources
+        from unittest.mock import Mock
+        payload = {'data': {'trades': [{'close_price': 2895000, 'date_time': '2026-12-22T20:00:00+03:30'}]}}
+        self.assertEqual(usd_sources.parse_rahavard365_payload(payload), 289500)
+        response = Mock(status_code=200, **{'json.return_value': payload})
+        with patch.object(usd_sources.requests, 'get', return_value=response) as get:
+            self.assertEqual(usd_sources.fetch_public_quote('rahavard365'), (289500, ''))
+        self.assertIn('/api/v2/asset/2', get.call_args.args[0])
 
     def test_nerkhsanj_uses_toman_and_retains_source_date(self):
         from server.core.usd_sources import parse_nerkhsanj

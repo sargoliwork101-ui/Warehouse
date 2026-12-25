@@ -127,6 +127,40 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(invWattCell && invWattCell.className.includes('bg-blue-500/10'), 'inventory differing watt cell must be highlighted');
   clickBtn('بستن مقایسه', invModal);
 
+  // ۶. برداشت قطعه: همان مقایسه + شمارندهٔ عنوان جستجو = تعداد نتایج فیلتر جاری
+  clickBtn('برداشت قطعه');
+  await waitFor(() => d.querySelector('[data-testid="withdraw-compare-toggle"]'), 'withdraw compare toggle visible', 12000);
+  const wHeading = () => d.querySelector('.entry-search-heading');
+  await waitFor(() => wHeading() && wHeading().textContent.includes('(3)'), 'withdraw heading shows all 3 without filter');
+  assert(d.body.textContent.includes('3 قطعه در انبار'), 'withdraw warehouse badge must show total 3');
+  d.querySelector('[data-testid="withdraw-compare-toggle"]').click();
+  await waitFor(() => d.querySelectorAll('[data-testid="withdraw-compare-checkbox"]').length >= 2, 'withdraw compare checkboxes visible');
+  const pickWithdrawCard = (marker) => {
+    const card = [...d.querySelectorAll('.glass-panel')].find(el => el.textContent.includes(marker) && el.querySelector('[data-testid="withdraw-compare-checkbox"]'));
+    assert(card, 'withdraw card not found: ' + marker);
+    card.querySelector('[data-testid="withdraw-compare-checkbox"]').click();
+  };
+  pickWithdrawCard('RES-A 10k');
+  pickWithdrawCard('RES-B 20k');
+  await waitFor(() => !d.querySelector('[data-testid="compare-open"]').disabled, 'withdraw compare open enabled');
+  d.querySelector('[data-testid="compare-open"]').click();
+  const wModalTitle = await waitFor(() => [...d.querySelectorAll('h3')].find(h => h.textContent.trim() === 'مقایسهٔ قطعه‌ها'), 'withdraw compare modal visible');
+  const wModal = wModalTitle.closest('.glass-panel');
+  assert(wModal.textContent.includes('توضیح قطعه الف'), 'withdraw compare must show first description: ' + wModal.textContent);
+  const wWattCell = [...wModal.querySelectorAll('td')].find(td => td.textContent.trim() === '0.1W');
+  assert(wWattCell && wWattCell.className.includes('bg-blue-500/10'), 'withdraw differing watt cell must be highlighted');
+  clickBtn('بستن مقایسه', wModal);
+  await waitFor(() => ![...d.querySelectorAll('h3')].some(h => h.textContent.trim() === 'مقایسهٔ قطعه‌ها'), 'withdraw compare modal closed');
+  d.querySelector('[data-testid="withdraw-compare-toggle"]').click();
+  await waitFor(() => d.querySelectorAll('[data-testid="withdraw-compare-checkbox"]').length === 0, 'withdraw compare checkboxes hidden after exit');
+  // فیلتر نام روی RES-A: عنوان باید (1) شود ولی نشان کل انبار ۳ بماند
+  const wPanel = d.querySelector('[aria-label="جستجوی قطعات"]');
+  assert(wPanel, 'withdraw search panel missing');
+  setInput(wPanel.querySelector('[aria-label="عبارت جستجو"]'), 'RES-A');
+  clickBtn('افزودن شرط', wPanel);
+  await waitFor(() => wHeading().textContent.includes('(1)'), 'withdraw heading shows filtered count 1');
+  assert(d.body.textContent.includes('3 قطعه در انبار'), 'withdraw warehouse badge must stay total while filtered');
+
   assert(!errors.some(x => /Uncaught|Error:/.test(x)), errors.join('\n'));
   console.log(JSON.stringify({ ok: true }));
   process.exit(0);

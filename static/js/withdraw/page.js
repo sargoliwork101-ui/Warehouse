@@ -59,6 +59,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
     const notify = useNotify();
     const dialog = useDialog();
 
+    // حالت مقایسهٔ قطعه‌ها (هوک و اجزای مشترک در core/parts-compare.jsx، مثل ورود قطعه و انبار)
+    const compare = window.usePartsCompare();
+
     // ------------------------------------------------------------------------------------------------
     // [تگ: بارگذاری اطلاعات]
     // دریافت لیست قطعات و تنظیمات سیستم در لحظه ورود به صفحه.
@@ -85,10 +88,11 @@ const WithdrawPage = ({ user, serverStatus }) => {
     const withdrawSearch = useMemo(() => window.EntrySearchEngine.compile(searchTokens, p => getPartCodeLocal(p, globalConfig)), [searchTokens, globalConfig]);
     // فهرست دسته‌های موجود انبار برای selects «دسته» در همان پنل جستجو.
     const categoryOptions = useMemo(() => [...new Set(partsList.map(p => p.type).filter(Boolean))].sort(), [partsList]);
-    const filteredParts = useMemo(() => partsList.filter(p => withdrawSearch.matches(p)).slice(0, 50), [partsList, withdrawSearch]);
+    const matchedParts = useMemo(() => partsList.filter(p => withdrawSearch.matches(p)), [partsList, withdrawSearch]);
+    const filteredParts = useMemo(() => matchedParts.slice(0, 50), [matchedParts]);
 
     // بروزرسانی آیکون‌ها هنگام تغییر نتایج
-    useLucide([cart, filteredParts, searchTokens]);
+    useLucide([cart, filteredParts, searchTokens, compare.compareMode, compare.compareParts.length, compare.showCompare]);
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: تعیین وضعیت موجودی]
@@ -270,11 +274,14 @@ const WithdrawPage = ({ user, serverStatus }) => {
                         میز کار و برداشت قطعه
                         <window.GuideHelp section="withdraw" label="برداشت قطعه" />
                     </h2>
-                    <div className="text-xs text-gray-400 font-mono bg-white/5 px-3 py-1 rounded-full">
-                        {partsList.length} قطعه در انبار
+                    <div className="flex items-center gap-2">
+                        <window.PartsCompareToggleButton testId="withdraw-compare-toggle" pressed={compare.compareMode} count={compare.compareParts.length} onToggle={compare.toggleCompareMode} />
+                        <div className="text-xs text-gray-400 font-mono bg-white/5 px-3 py-1 rounded-full">
+                            {partsList.length} قطعه در انبار
+                        </div>
                     </div>
                 </div>
-                <window.EntrySearchPanel tokens={searchTokens} setTokens={setSearchTokens} error={withdrawSearch.error} oldFiltersActive={false} partCount={partsList.length} categoryOptions={categoryOptions} />
+                <window.EntrySearchPanel tokens={searchTokens} setTokens={setSearchTokens} error={withdrawSearch.error} oldFiltersActive={false} partCount={matchedParts.length} categoryOptions={categoryOptions} />
             </header>
             
             <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-6 min-h-0">
@@ -373,11 +380,16 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                     const inCart = cart.find(c => c.id === part.id);
                                     const pCode = getPartCodeLocal(part, globalConfig);
                                     return (
-                                        <div key={part.id} className={`glass-panel p-4 rounded-2xl border transition-all duration-200 group relative flex flex-col justify-between hover:-translate-y-1 hover:shadow-xl hover:z-10 ${inCart ? 'border-nexus-primary/50 bg-nexus-primary/5' : 'border-white/5 hover:border-white/20'}`}>
+                                        <div key={part.id} onClick={compare.compareMode ? () => compare.toggleComparePart(part) : undefined} className={`glass-panel p-4 rounded-2xl border transition-all duration-200 group relative flex flex-col justify-between hover:-translate-y-1 hover:shadow-xl hover:z-10 ${inCart ? 'border-nexus-primary/50 bg-nexus-primary/5' : 'border-white/5 hover:border-white/20'} ${compare.compareMode && compare.isCompareSelected(part.id) ? '!border-nexus-accent/60 bg-nexus-accent/10' : ''}`}>
                                             <div className={`absolute top-0 inset-x-4 h-0.5 rounded-b-full ${status.color} opacity-50`}></div>
                                             <div>
                                                 <div className="flex justify-between items-start mb-2">
-                                                    <span className="text-[10px] font-bold text-nexus-accent font-mono tracking-tighter">{pCode}</span>
+                                                    <div className="flex items-center">
+                                                        {compare.compareMode && (
+                                                            <window.PartsCompareCheckbox testId="withdraw-compare-checkbox" selected={compare.isCompareSelected(part.id)} onToggle={(e) => { e.stopPropagation(); compare.toggleComparePart(part); }} />
+                                                        )}
+                                                        <span className="text-[10px] font-bold text-nexus-accent font-mono tracking-tighter">{pCode}</span>
+                                                    </div>
                                                     <div className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${status.color.replace('bg-', 'bg-').replace('500', '500/10')} ${status.text}`}>{status.label === 'ناموجود' ? <i data-lucide="alert-octagon" className="w-3 h-3"></i> : <i data-lucide="box" className="w-3 h-3"></i>}<span>{part.quantity}</span></div>
                                                 </div>
                                                 <h4 className="text-xl font-black text-white ltr font-mono mb-1 truncate" title={part.val}>{part.val} <span className="text-sm font-normal text-gray-400">{part.unit}</span></h4>
@@ -399,7 +411,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                                 </div>
                                             </div>
                                             <div className="mt-auto pt-3 border-t border-white/5 flex gap-2">
-                                                <button onClick={() => addToCart(part, 1)} disabled={part.quantity <= 0} className="flex-1 bg-white/5 hover:bg-nexus-primary hover:text-white text-gray-300 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 disabled:opacity-30 disabled:cursor-not-allowed group-hover:bg-white/10"><i data-lucide="plus" className="w-4 h-4"></i>افزودن به سبد</button>
+                                                <button onClick={(e) => { e.stopPropagation(); addToCart(part, 1); }} disabled={part.quantity <= 0} className="flex-1 bg-white/5 hover:bg-nexus-primary hover:text-white text-gray-300 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 disabled:opacity-30 disabled:cursor-not-allowed group-hover:bg-white/10"><i data-lucide="plus" className="w-4 h-4"></i>افزودن به سبد</button>
                                                 {inCart && (<div className="flex items-center justify-center w-10 h-10 rounded-xl bg-nexus-primary/20 text-nexus-primary font-mono font-bold border border-nexus-primary/30 animate-in zoom-in">{inCart.qty}</div>)}
                                             </div>
                                         </div>
@@ -410,6 +422,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                     </div>
                 </div>
             </div>
+            <window.PartsCompareUi compare={compare} globalConfig={globalConfig} />
         </div>
     );
 };

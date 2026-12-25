@@ -3,6 +3,7 @@ import re
 import json
 import time
 from datetime import datetime
+from urllib.parse import urljoin, urlparse
 from server.core.database import get_db_connection
 
 
@@ -10,15 +11,20 @@ def parse_tgju(html):
     """Read only the explicitly identified TGJU live quote, converting rial to toman."""
     from bs4 import BeautifulSoup
 
-    element = BeautifulSoup(html, 'html.parser').find('span', {'data-col': 'info.last_trade.prc'})
-    if not element:
-        return None
-    raw = element.get_text(strip=True)
-    match = re.fullmatch(r'(?:price_dollar_rl:\s*)?([\d,٬]+(?:\.\d+)?)', raw, re.IGNORECASE)
-    if not match:
-        return None
-    value = _valid_quote(match.group(1))
-    return value / 10 if value is not None else None
+    soup = BeautifulSoup(html, 'html.parser')
+    element = soup.find('span', {'data-col': 'info.last_trade.prc'})
+    if element:
+        raw = element.get_text(strip=True)
+        match = re.fullmatch(r'(?:price_dollar_rl:\s*)?([\d,٬]+(?:\.\d+)?)', raw, re.IGNORECASE)
+        if match:
+            value = _valid_quote(match.group(1))
+            return value / 10 if value is not None else None
+    # پشتیبان: اگر نشانگر data-col عوض شد، عددِ کنار برچسب «نرخ فعلی» در خود صفحه خوانده می‌شود
+    label_match = re.search(r'نرخ فعلی\s*:?\s*([\d,٬]+(?:\.\d+)?)', soup.get_text(' ', strip=True))
+    if label_match:
+        value = _valid_quote(label_match.group(1))
+        return value / 10 if value is not None else None
+    return None
 
 
 # ------------------------------------------------------------------------------
@@ -44,6 +50,13 @@ USD_CACHE = {
 # بعد از هر شکست در دریافت آنلاین، این تعداد ثانیه سراغ شبکه نمی‌رویم.
 # قبلاً هر درخواست دوباره تلاش می‌کرد و هر بار تا ۳ ثانیه (timeout) برنامه را معطل می‌کرد.
 USD_RETRY_SECONDS = 600
+
+# هدرهای مرورگر واقعی؛ سایت‌های نرخ با User-Agent حداقلی مثل «Mozilla/5.0» درخواست را رد/خالی برمی‌گردانند
+USD_HTTP_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+}
 
 # بررسی وجود کتابخانه‌های مورد نیاز برای اسکرپینگ قیمت از وب
 try:
@@ -167,9 +180,8 @@ def fetch_daily_usd_price():
     if SCRAPING_AVAILABLE:
         try:
             # تنظیم هدرهای مرورگر برای جلوگیری از مسدود شدن توسط وب‌سایت مقصد
-            headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/91.0.4472.124 Safari/537.36'}
             url = "https://www.tgju.org/profile/price_dollar_rl"
-            response = requests.get(url, headers=headers, timeout=3)
+            response = requests.get(url, headers=USD_HTTP_HEADERS, timeout=(5, 10))
 
             if response.status_code == 200:
 
@@ -237,7 +249,7 @@ def parse_alanchand(html):
             cells = row.find_all('td', recursive=False)
             if len(cells) < 3:
                 continue
-            link = cells[0].find('a', href=re.compile(r'^/en/currencies-price/usd/?$'))
+            link = cells[0].find('a', href=re.compile(r'^(?:https://alanchand\.com)?/en/currencies-price/usd/?$'))
             if not link:
                 continue
             rial = _valid_quote(cells[1].get_text(' ', strip=True))
@@ -275,6 +287,50 @@ def parse_rahavard365(html):
     return value / 10 if value is not None else None
 
 
+def parse_rahavard365_payload(payload):
+    """آخرین معاملهٔ API رهاورد (`data.trades[0].close_price`, ریال) را به تومان برمی‌گرداند."""
+    if not isinstance(payload, dict):
+        return None
+    data = payload.get('data') if isinstance(payload.get('data'), dict) else payload
+    if not isinstance(data, dict):
+        return None
+    trades = data.get('trades')
+    if isinstance(trades, list):
+        for trade in trades:
+            if isinstance(trade, dict):
+                value = _valid_quote(trade.get('close_price'))
+                if value is not None:
+                    return value / 10
+    header = data.get('header_last_trade')
+    if isinstance(header, dict):
+        value = _valid_quote(header.get('real_close_price'))
+        if value is not None:
+            return value / 10
+    return None
+
+
+def _get_public_url(url):
+    """دریافت منبع عمومی با دنبال‌کردن ریدایرکت فقط روی همان دامنه (با یا بی www) و فقط https.
+
+    ریشهٔ خطای قبلی: `allow_redirects=False` بود و سایت‌هایی که آدرس را به نسخهٔ
+    www/اسلش‌دار/متعارف ریدایرکت می‌کنند با همان 301 رد می‌شدند، هرچند در مرورگر عادی باز می‌شدند."""
+    current = url
+    original_host = (urlparse(url).hostname or '').lower().removeprefix('www.')
+    for _ in range(6):
+        response = requests.get(current, headers=USD_HTTP_HEADERS, timeout=(5, 10), allow_redirects=False)
+        if response.status_code not in (301, 302, 303, 307, 308):
+            return response
+        location = response.headers.get('Location') if getattr(response, 'headers', None) else None
+        if not location:
+            raise ValueError('http')
+        nxt = urljoin(current, location)
+        parsed = urlparse(nxt)
+        if parsed.scheme != 'https' or (parsed.hostname or '').lower().removeprefix('www.') != original_host:
+            raise ValueError('redirect')
+        current = nxt
+    raise ValueError('redirect')
+
+
 def fetch_public_quote(source):
     """Get one public source without credentials; never return an unparsed quote."""
     if not SCRAPING_AVAILABLE:
@@ -283,10 +339,10 @@ def fetch_public_quote(source):
         'tgju': 'https://www.tgju.org/profile/price_dollar_rl',
         'alanchand': 'https://alanchand.com/en/currencies-price',
         'nerkhsanj': 'https://nerkh.jahankhahan.shop/data/live.json',
-        'rahavard365': 'https://rahavard365.com/asset/2/%D8%AF%D9%84%D8%A7%D8%B1-%D8%A2%D9%85%D8%B1%DB%8C%DA%A9%D8%A7',
+        'rahavard365': 'https://rahavard365.com/api/v2/asset/2',
     }
     url = endpoints[source]
-    response = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=(3, 5), allow_redirects=False)
+    response = _get_public_url(url)
     if response.status_code != 200:
         raise ValueError('http')
     if source == 'nerkhsanj':
@@ -294,7 +350,14 @@ def fetch_public_quote(source):
     elif source == 'alanchand':
         quote = (parse_alanchand(response.text), '')
     elif source == 'rahavard365':
-        quote = (parse_rahavard365(response.text), '')
+        try:
+            price = parse_rahavard365_payload(response.json())
+        except Exception:
+            price = None
+        if price is None:
+            page = _get_public_url('https://rahavard365.com/asset/2/%D8%AF%D9%84%D8%A7%D8%B1-%D8%A2%D9%85%D8%B1%DB%8C%DA%A9%D8%A7')
+            price = parse_rahavard365(page.text) if page.status_code == 200 else None
+        quote = (price, '')
     else:
         quote = (parse_tgju(response.text), '')
     if not quote or _valid_quote(quote[0]) is None:
@@ -385,4 +448,4 @@ class SourceQuoteManager:
                     for name, item in self.items.items()}
 
 
-PUBLIC_USD_QUOTES = SourceQuoteManager(('tgju', 'alanchand', 'nerkhsanj', 'rahavard365'), fetch_public_quote)
+PUBLIC_USD_QUOTES = SourceQuoteManager(('tgju', 'alanchand', 'nerkhsanj', 'rahavard365'), fetch_public_quote, deadline_seconds=20)

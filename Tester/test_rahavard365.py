@@ -15,7 +15,9 @@ class Rahavard365SourceTest(unittest.TestCase):
             src = fh.read()
         self.assertIn("def parse_rahavard365(html):", src)
         self.assertIn("NumberHandler__price", src)
-        self.assertIn("'rahavard365': 'https://rahavard365.com/asset/2/", src)
+        # صفحهٔ رهاورد قیمت را با جاوااسکریپت از API می‌گیرد؛ منبع باید مستقیم API را بخواند، نه HTML خام را
+        self.assertIn("def parse_rahavard365_payload(payload):", src)
+        self.assertIn("'rahavard365': 'https://rahavard365.com/api/v2/asset/2'", src)
         self.assertIn("('tgju', 'alanchand', 'nerkhsanj', 'rahavard365')", src)
 
     def test_frontend_dialog_lists_rahavard365(self):
