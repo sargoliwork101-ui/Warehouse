@@ -66,13 +66,18 @@ class EntryOverlayStructureTest(unittest.TestCase):
         self.assertNotIn('.entry-list-scroll > .glass-panel', css,
                          'اسکرول نباید دوباره اطراف کارت شیشه‌ای تعریف شود')
 
-    def test_exact_six_column_display_and_row_actions_preserved(self):
+    def test_exact_seven_column_display_and_row_actions_preserved(self):
         page = _read(PAGE)
-        for header in ('کد اختصاصی', 'مشخصات فنی', 'تعداد', 'قیمت واحد', 'قیمت دلاری', 'عملیات'):
+        headers = ('کد اختصاصی', 'مشخصات فنی', 'توضیحات', 'تعداد', 'قیمت واحد', 'قیمت دلاری', 'عملیات')
+        for header in headers:
             self.assertIn(header, page, f'ستون فعلی «{header}» نباید حذف یا تغییر نام داده شود')
+        header_block = page[page.index('entry-list-header'):page.index('entry-list-scroll')]
+        positions = [header_block.index(header) for header in headers]
+        self.assertEqual(positions, sorted(positions), 'ترتیب ستون‌ها باید کد ← مشخصات ← توضیحات ← تعداد ← قیمت‌ها ← عملیات باشد')
         for token in (
             'p.val', 'p.package', 'p.type', 'p.watt', 'p.tolerance',
             'p.tech', 'p.storage_location', 'p.quantity', 'p.toman_price', 'p.usd_rate',
+            'p.part_description', 'data-label="توضیحات"',
             'purchasePrice / purchaseUsdRate', 'purchaseUsdPrice',
             'title="افزودن موجودی"', 'title="ویرایش"', 'title="حذف"',
             'نتیجه‌ای یافت نشد', 'شرط‌های جستجو را تغییر دهید',

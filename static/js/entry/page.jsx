@@ -345,7 +345,7 @@ const EntryPage = (props) => {
 
                                 <ActiveFiltersBar codeFilter={codeFilter} specConditions={specConditions} onClearCode={() => clearFilterGroup('code')} onRemoveSpec={removeSpecCondition} />
 
-                                {/* هدر لیست ۶ستونه — بک‌گراند مات و کاملاً solid تا هنگام اسکرول با متن قطعات قاطی نشود */}
+                                {/* هدر لیست ۷ستونه — بک‌گراند مات و کاملاً solid تا هنگام اسکرول با متن قطعات قاطی نشود */}
                                 <div className="grid grid-cols-12 gap-2 bg-[#0d1320] p-3 border-b border-white/5 text-[11px] text-gray-400 font-bold items-center sticky z-20 entry-list-header">
                                     <div className="col-span-2 text-right pr-2 flex items-center gap-2 relative">
                                         <span>کد اختصاصی</span>
@@ -357,7 +357,7 @@ const EntryPage = (props) => {
                                         )}
                                     </div>
 
-                                    <div className="col-span-4 text-right flex items-center gap-2 relative">
+                                    <div className="col-span-3 text-right flex items-center gap-2 relative">
                                         <span>مشخصات فنی</span>
                                         <div className={`filter-icon-btn ${activeFilterPopup === 'specs' ? 'active' : ''} ${specConditions.some(c => c.value && c.value.trim() !== '') ? 'has-value' : ''}`} onClick={(e) => { e.stopPropagation(); toggleFilterPopup('specs'); }}><i data-lucide="filter" className="w-3.5 h-3.5"></i></div>
                                         {activeFilterPopup === 'specs' && (
@@ -376,9 +376,10 @@ const EntryPage = (props) => {
                                         )}
                                     </div>
 
+                                    <div className="col-span-2 text-right">توضیحات</div>
                                     <div className="col-span-1 text-center">تعداد</div>
                                     <div className="col-span-2 text-center">قیمت واحد</div>
-                                    <div className="col-span-2 text-center">قیمت دلاری</div>
+                                    <div className="col-span-1 text-center">قیمت دلاری</div>
                                     <div className="col-span-1 text-center">عملیات</div>
                                 </div>
 
@@ -395,7 +396,7 @@ const EntryPage = (props) => {
                                             return (
                                                 <div key={p.id} data-testid="entry-part-row" onDoubleClick={(event) => handlePartRowDoubleClick(event, p)} className={`grid grid-cols-12 gap-2 items-center py-1.5 px-2 rounded-lg border border-transparent hover:border-white/10 hover:bg-white/5 transition-all cursor-pointer ${formData.id === p.id ? 'bg-nexus-primary/10 !border-nexus-primary/50' : ''}`}>
                                                     <div dir="ltr" className="col-span-2 text-right text-nexus-accent font-mono text-[14px] font-bold tracking-tighter">{pCode}</div>
-                                                    <div className="col-span-4 text-right flex flex-col justify-center gap-1">
+                                                    <div className="col-span-3 text-right flex flex-col justify-center gap-1">
                                                         <div className="flex items-center gap-2">
                                                             <span className="text-white text-lg font-black ltr font-sans tracking-wide">{p.val}</span>
                                                             <span className="text-xs text-nexus-accent font-bold px-1.5 py-0.5 bg-nexus-accent/10 rounded">{p.package}</span>
@@ -408,9 +409,12 @@ const EntryPage = (props) => {
                                                             {p.storage_location && <span className="flex items-center gap-1 text-orange-300 bg-orange-500/10 px-1 rounded border border-orange-500/20"><i data-lucide="map-pin" className="w-3 h-3"></i>{p.storage_location}</span>}
                                                         </div>
                                                     </div>
+                                                    <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">
+                                                        {p.part_description ? <span title={p.part_description} className="block truncate">{p.part_description}</span> : <span className="text-gray-600">—</span>}
+                                                    </div>
                                                     <div data-label="تعداد" className="col-span-1 text-center"><span className={`px-2 py-0.5 rounded text-xs font-bold ${p.quantity < p.min_quantity ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}>{p.quantity}</span></div>
                                                     <div data-label="قیمت واحد" className="col-span-2 text-center text-xs text-amber-400 ltr font-mono">{(p.toman_price || 0).toLocaleString()} <span className="text-[10px]">تومان</span></div>
-                                                    <div data-label="قیمت دلاری" className="col-span-2 text-center text-xs text-sky-400 font-mono">
+                                                    <div data-label="قیمت دلاری" className="col-span-1 text-center text-xs text-sky-400 font-mono">
                                                         <span dir="ltr" className="inline-flex items-center justify-center gap-1">
                                                             {purchaseUsdPrice != null && <i data-lucide="dollar-sign" aria-hidden="true" className="w-3 h-3 shrink-0"></i>}
                                                             <span>{formatEntryUsdPrice(purchaseUsdPrice, globalConfig)}</span>
