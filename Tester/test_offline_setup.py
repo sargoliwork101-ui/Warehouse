@@ -34,8 +34,11 @@ class OfflineSafetyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); built = root / 'built'; built.mkdir()
             with patch.object(self.mod, 'ROOT', root):
-                with self.assertRaisesRegex(RuntimeError, 'vendor.mysql'):
+                with self.assertRaises(RuntimeError) as caught:
                     self.mod.bundle_offline_extras(built)
+                # هر دو مسیر جاافتاده در یک پیام: کاربر با یک بار بیلد هر دو را می‌فهمد.
+                self.assertIn('vendor/mysql', str(caught.exception))
+                self.assertIn('vendor/webview2', str(caught.exception))
                 mysql_bin = root / 'vendor' / 'mysql' / 'bin'; mysql_bin.mkdir(parents=True)
                 (mysql_bin / 'mysqld.exe').write_bytes(b'fake-mysql')
                 with self.assertRaisesRegex(RuntimeError, 'webview2'):

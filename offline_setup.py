@@ -212,17 +212,21 @@ def require_offline_bundles():
     """
     bundled_mysql = ROOT / 'vendor' / 'mysql'
     webview2_runtime = ROOT / 'vendor' / 'webview2' / WEBVIEW2_STANDALONE
+    problems = []
     if not (bundled_mysql / 'bin' / 'mysqld.exe').is_file():
-        raise RuntimeError(
+        problems.append(
             'Bundled MySQL not found: extract mysql-8.0.x-winx64.zip into vendor/mysql '
             'so vendor/mysql/bin/mysqld.exe exists (see installer/INSTALL_GUIDE.md). '
             'The offline installer build requires it.')
     if not webview2_runtime.is_file():
-        raise RuntimeError(
+        problems.append(
             'WebView2 standalone runtime not found: download the Evergreen Standalone Installer '
             f'({WEBVIEW2_STANDALONE}) and place it in vendor/webview2/ '
             '(see installer/INSTALL_GUIDE.md). The offline installer build requires it; '
             'the small bootstrapper needs internet and is not accepted.')
+    if problems:
+        # هر دو مسیر جاافتاده در یک پیام می‌آیند تا با یک بار بیلد هر دو اصلاح شوند.
+        raise RuntimeError('Offline bundles missing: ' + ' | '.join(problems))
     if bundled_mysql.is_symlink():
         raise RuntimeError('Unsafe symbolic link: vendor/mysql')
     if webview2_runtime.is_symlink():
