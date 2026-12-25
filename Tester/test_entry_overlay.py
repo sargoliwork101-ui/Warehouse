@@ -262,18 +262,20 @@ class EntryOverlayStructureTest(unittest.TestCase):
         logic = _read(LOGIC)
         for token in (
             'window.useEntryPageLogic',
-            'window.DYNAMIC_FIELDS_MAP',
             'window.getPartCode',
             'duplicates',
             'entrySearch',
             'codeFilter',
             'specConditions',
             'onSaved',
-            'createEmptyEntryForm',
             'invoice_number',
             'list10',
         ):
             self.assertIn(token, logic, f'قرارداد منطق صفحهٔ ورود ({token}) باید حفظ شود')
+        # ثابت‌های فرم از ۰.۱۶۴ در entry/parts.js هستند (سقف اندازهٔ logic.js) و قراردادشان حفظ شده است
+        parts = _read(ROOT / 'static' / 'js' / 'entry' / 'parts.js')
+        self.assertIn('window.DYNAMIC_FIELDS_MAP', parts)
+        self.assertIn('createEmptyEntryForm', parts)
         # جستجو و چاپ رسید نباید در این بازنویسی دستکاری شوند
         self.assertIn('EntrySearchEngine', _read(SEARCH))
         self.assertIn('buildEntryReceiptHtml', _read(RECEIPTS_PRINT))
@@ -337,6 +339,20 @@ class EntryOverlayStructureTest(unittest.TestCase):
         self.assertIn("asCopy ? { id: null, part_code: '', qty: '', date: getJalaliDate() }", logic,
                       'کپی باید قطعهٔ جدید بسازد: کد خالی (ساخته‌شدن هنگام ذخیره)، تعداد خالی و تاریخ امروز')
         self.assertIn('handleCopy', logic)
+
+    def test_submit_asks_before_registering_duplicate_with_new_code(self):
+        logic = _read(LOGIC)
+        start = logic.index('const handleSubmit')
+        end = logic.index('const resetForm', start)
+        submit = logic[start:end]
+        self.assertIn('dialog.ask', submit, 'ثبت قطعهٔ مشابه باید با پرسش از کاربر انجام شود')
+        self.assertIn('قطعهٔ مشابه یافت شد', submit)
+        self.assertIn('کد اختصاصی جدید', submit)
+        self.assertIn('duplicates.length > 0', submit)
+        self.assertIn('!formData.id', submit, 'پرسش تکراری فقط برای ثبت قطعهٔ جدید است، نه ویرایش')
+        self.assertLess(submit.index('dialog.ask'), submit.index('setShowSummary(true)'),
+                        'پرسش باید قبل از پیش‌نمایش و صدور کد انجام شود')
+        self.assertIn('force_new_part', logic, 'تأیید کاربر باید به سرور برسد تا قطعه جدا با کد تازه ثبت شود (نه ادغام)')
 
     def test_overlay_css_stacks_below_modal_overlay_and_keeps_sticky_search(self):
         css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)

@@ -9,22 +9,6 @@
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
 const ENTRY_PAGE_BATCH_SIZE = 100;
 
-// ----------------------------------------------------------------------------------------------------
-// [تگ: نگاشت فیلدهای پویا]
-// ----------------------------------------------------------------------------------------------------
-const DYNAMIC_FIELDS_MAP = [
-    { key: 'units', stateKey: 'unit', label: 'واحد' },
-    { key: 'tolerances', stateKey: 'tol', label: 'تولرانس' },
-    { key: 'paramOptions', stateKey: 'watt', label: 'پارامتر فنی' },
-    { key: 'packages', stateKey: 'pkg', label: 'پکیج' },
-    { key: 'techs', stateKey: 'tech', label: 'تکنولوژی' },
-    { key: 'list5', stateKey: 'list5', label: 'فیلد ۵' },
-    { key: 'list6', stateKey: 'list6', label: 'فیلد ۶' },
-    { key: 'list7', stateKey: 'list7', label: 'فیلد ۷' },
-    { key: 'list8', stateKey: 'list8', label: 'فیلد ۸' },
-    { key: 'list9', stateKey: 'list9', label: 'فیلد ۹' },
-    { key: 'list10', stateKey: 'list10', label: 'فیلد ۱۰' },
-];
 
 const DEFAULT_ENTRY_USD_DECIMAL_PLACES = 3;
 const MAX_ENTRY_USD_DECIMAL_PLACES = 6;
@@ -54,13 +38,6 @@ const getPartCode = (p, globalConfig) => {
     return `${prefix}${numeric}`;
 };
 
-const createEmptyEntryForm = (type = "Resistor", defaultUnit = "") => ({
-    id: null, part_code: "", val: "", unit: defaultUnit, watt: "", tol: "", pkg: "", type,
-    date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "",
-    min_qty: 1, vendor_name: "", location: "", tech: "", part_description: "", purchase_links: [],
-    invoice_number: "",
-    list5: "", list6: "", list7: "", list8: "", list9: "", list10: ""
-});
 
 const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [], onSaved }) => {
     const [formData, setFormData] = useState(() => createEmptyEntryForm());
@@ -77,6 +54,8 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     const [activeFilterPopup, setActiveFilterPopup] = useState(null);
     const [errors, setErrors] = useState({});
     const [showSummary, setShowSummary] = useState(false);
+    // تأیید صریح کاربر برای ثبت قطعهٔ مشابه به‌عنوان قطعهٔ جدا (با کد تازه)؛ هنگام تغییر مشخصات کلیدی پاک می‌شود.
+    const [allowDuplicateNewPart, setAllowDuplicateNewPart] = useState(false);
     const [linkInput, setLinkInput] = useState("");
     const requestSeqRef = useRef(0);
     const loadingMoreRef = useRef(false);
@@ -256,6 +235,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
     // --- مدیریت تغییرات فرم ---
     const handleChange = useCallback((key, val) => {
+        if (['val', 'unit', 'pkg', 'type'].includes(key)) setAllowDuplicateNewPart(false);
         let v = val;
         if (key === 'qty' || key === 'min_qty') {
             v = val.replace(/[^0-9]/g, '');
@@ -313,7 +293,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     };
 
     // --- عملیات CRUD ---
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
         const newErrors = {};
         const typeConfig = globalConfig?.[formData.type] || {}; 
 
@@ -346,6 +326,18 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             notify.show('خطای اعتبارسنجی', 'لطفاً فیلدهای ستاره‌دار (الزامی) را پر کنید.', 'error');
             return;
         }
+
+        // قطعهٔ مشابه در انبار هست: فقط با تأیید صریح کاربر کد اختصاصی جدید می‌گیرد و جدا ثبت می‌شود،
+        // چون ممکن است فقط در توضیحات با قطعهٔ قبلی متفاوت باشد. لغو یعنی بازگشت به فرم برای بررسی/ادغام.
+        if (!formData.id && duplicates.length > 0) {
+            const confirmed = await dialog.ask(
+                'قطعهٔ مشابه یافت شد',
+                `قطعه‌ای با مشخصات مشابه در انبار وجود دارد (${duplicates.length} مورد) و ممکن است فقط در توضیحات متفاوت باشد.\nبا کد اختصاصی جدید به‌عنوان قطعهٔ جدا ثبت شود؟`,
+                'warning'
+            );
+            if (!confirmed) return;
+            setAllowDuplicateNewPart(true);
+        }
         setShowSummary(true);
     };
 
@@ -355,6 +347,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         const defUnit = (typeConfig.units && typeConfig.units[0]) || "";
         setFormData(createEmptyEntryForm(nextType, defUnit));
         setLinkInput("");
+        setAllowDuplicateNewPart(false);
         setErrors({});
     }, [formData.type, globalConfig]);
 
@@ -362,7 +355,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         let fullVal = formData.val;
         if(formData.unit && formData.unit !== "-") fullVal += formData.unit;
 
-        const payload = { ...formData, val: fullVal, qty: Number(formData.qty) || 0, min_qty: Number(formData.min_qty), price: String(formData.price_toman).replace(/,/g, ''), usd_rate: String(formData.usd_rate).replace(/,/g, ''), username: user.username , invoice_number: formData.invoice_number};
+        const payload = { ...formData, force_new_part: allowDuplicateNewPart === true, val: fullVal, qty: Number(formData.qty) || 0, min_qty: Number(formData.min_qty), price: String(formData.price_toman).replace(/,/g, ''), usd_rate: String(formData.usd_rate).replace(/,/g, ''), username: user.username , invoice_number: formData.invoice_number};
         try { 
             const { ok, data } = await fetchAPI('/save', { method: 'POST', body: payload });
             if (ok) { 
@@ -427,6 +420,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             ...(asCopy ? { id: null, part_code: '', qty: '', date: getJalaliDate() } : {})
         });
         setErrors({});
+        setAllowDuplicateNewPart(false);
     };
 
     const handleEdit = (p) => fillFormFromPart(p, false);
@@ -491,10 +485,8 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 };
 
 window.ENTRY_PAGE_BATCH_SIZE = ENTRY_PAGE_BATCH_SIZE;
-window.DYNAMIC_FIELDS_MAP = DYNAMIC_FIELDS_MAP;
 window.formatEntryUsdPrice = formatEntryUsdPrice;
 window.getEntryUsdDecimalPlaces = getEntryUsdDecimalPlaces;
 window.isValidEntryUsdDecimalPlaces = isValidEntryUsdDecimalPlaces;
 window.getPartCode = getPartCode;
-window.createEmptyEntryForm = createEmptyEntryForm;
 window.useEntryPageLogic = useEntryPageLogic;

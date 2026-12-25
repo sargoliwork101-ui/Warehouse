@@ -305,17 +305,21 @@ def register_parts_routes(app, server_state):
                 # --- سناریوی ۲: قطعه جدید (یا ادغام) ---
                 if not rid:
                     # جستجوی نقطه‌ای ایندکس‌شده با dedup_hash + تطبیق دقیق ۷ فیلد برای ایمنی از collision
-                    cursor.execute(
-                        "SELECT id, quantity, part_code, val, watt, tolerance, package, type, tech, storage_location "
-                        "FROM parts WHERE dedup_hash = %s FOR UPDATE",
-                        (dedup_hash,),
-                    )
-                    candidates = cursor.fetchall()
-                    match_keys = ('val', 'watt', 'tolerance', 'package', 'type', 'tech', 'storage_location')
-                    existing = next(
-                        (row for row in candidates if all((row.get(k) or '') == (payload[k] or '') for k in match_keys)),
-                        None,
-                    )
+                    # استثنا: اگر کاربر در فرم ثبت قطعهٔ جدید، متفاوت‌بودن (حتی فقط در توضیحات) را صریحاً تأیید کرده باشد
+                    # (force_new_part)، قطعه جدا با کد تازه ثبت می‌شود و روی قطعهٔ قبلی ادغام نمی‌شود.
+                    existing = None
+                    if not d.get("force_new_part"):
+                        cursor.execute(
+                            "SELECT id, quantity, part_code, val, watt, tolerance, package, type, tech, storage_location "
+                            "FROM parts WHERE dedup_hash = %s FOR UPDATE",
+                            (dedup_hash,),
+                        )
+                        candidates = cursor.fetchall()
+                        match_keys = ('val', 'watt', 'tolerance', 'package', 'type', 'tech', 'storage_location')
+                        existing = next(
+                            (row for row in candidates if all((row.get(k) or '') == (payload[k] or '') for k in match_keys)),
+                            None,
+                        )
 
                     if existing:
                         # ادغام با موجودی قبلی

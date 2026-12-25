@@ -253,8 +253,27 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const copyDesc = copyOv.querySelector('[aria-label="توضیحات قطعه"]');
   assert(copyDesc, 'copy description field missing');
   assert.strictEqual(copyDesc.value, 'دقیق و کم‌مصرف', 'copy form must carry the source description');
-  clickBtn('بستن فرم ورود', copyOv);
-  await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'copy overlay closed cleanly');
+  // ادامهٔ کپی با توضیح متفاوت: ذخیره باید اول دربارهٔ قطعهٔ مشابه بپرسد
+  Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(copyDesc, 'توضیح متفاوت برای ثبت جدید');
+  copyDesc.dispatchEvent(new w.Event('input', { bubbles: true }));
+  copyDesc.dispatchEvent(new w.Event('change', { bubbles: true }));
+  setInput(copyQtyInp, '5');
+  clickBtn('ذخیره در انبار', copyOv);
+  const dupAskTitle = await waitFor(() => [...d.querySelectorAll('h3')].find(h => h.textContent.trim() === 'قطعهٔ مشابه یافت شد'), 'duplicate ask dialog visible');
+  const dupAskPanel = dupAskTitle.closest('.glass-panel');
+  assert(dupAskPanel, 'duplicate ask panel missing');
+  assert(dupAskPanel.textContent.includes('کد اختصاصی جدید'), 'ask must explain registration with a new code: ' + dupAskPanel.textContent);
+  clickBtn('انصراف', dupAskPanel);
+  await waitFor(() => ![...d.querySelectorAll('h3')].some(h => h.textContent.trim() === 'قطعهٔ مشابه یافت شد'), 'duplicate ask cancelled');
+  assert(!d.body.textContent.includes('پیش‌نمایش ثبت قطعه'), 'summary must not open after cancelling duplicate ask');
+  assert(d.querySelector('[data-testid="entry-form-overlay"]'), 'form must stay open after cancelling duplicate ask');
+  clickBtn('ذخیره در انبار', copyOv);
+  await waitFor(() => [...d.querySelectorAll('h3')].some(h => h.textContent.trim() === 'قطعهٔ مشابه یافت شد'), 'duplicate ask dialog visible again');
+  clickBtn('تایید');
+  await waitFor(() => d.body.textContent.includes('پیش‌نمایش ثبت قطعه'), 'summary modal after duplicate confirmation');
+  clickBtn('تایید و ثبت نهایی');
+  await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'copy overlay closed after registering duplicate as new part');
+  await waitFor(() => [...d.querySelectorAll('[data-testid="entry-part-row"]')].filter(r => r.textContent.includes(copySeedVal)).length >= 2, 'copied part registered as separate row with new code', 12000);
 
   // ۸. سبد ورود و برگه‌های ورود همچنان در دسترس‌اند
   assert(d.body.textContent.includes('سبد ورود (0)'), 'basket button missing');

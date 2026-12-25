@@ -14,6 +14,22 @@ class PartDescriptionTest(FlowBase):
         self.assertEqual(self.add_part().status_code,200)
         self.assertEqual(self.part_row(part['id'])['part_description'],'توضیح ویرایش')
 
+    def test_force_new_part_with_only_description_difference_registers_separately(self):
+        self.assertEqual(self.add_part(part_description='توضیح نخست').status_code,200)
+        self.assertEqual(len(self.get('/api/parts').get_json()),1)
+        # بدون تأیید صریح کاربر: رفتار ادغام قبلی حفظ می‌شود
+        self.assertEqual(self.add_part(qty=10).status_code,200)
+        parts=self.get('/api/parts').get_json()
+        self.assertEqual(len(parts),1)
+        self.assertEqual(parts[0]['quantity'],110)
+        # با تأیید کاربر (force_new_part): ردیف جدا با کد تازه، حتی اگر فقط توضیحات متفاوت باشد
+        self.assertEqual(self.add_part(qty=7,part_description='توضیح متفاوت',force_new_part=True).status_code,200)
+        parts=self.get('/api/parts').get_json()
+        self.assertEqual(len(parts),2)
+        self.assertEqual(len({p['part_code'] for p in parts}),2)
+        self.assertIn('توضیح متفاوت',{p['part_description'] for p in parts})
+        self.assertIn('توضیح نخست',{p['part_description'] for p in parts})
+
 class ReceiptDescriptionTest(EntryReceiptsTest):
     def test_receipt_description_only_changes_at_commit_and_stale_is_rejected(self):
         p=self.parts[0]

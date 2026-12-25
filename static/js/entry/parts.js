@@ -14,6 +14,33 @@
 const { useState, useEffect, useRef } = React;
 
 // ----------------------------------------------------------------------------------------------------
+// [تگ: ثابت‌های فرم ورود قطعه] (از entry/logic.js به این فایل آمدند تا آن فایل زیر سقف اندازه بماند؛
+//  قبل از entry/page.jsx بارگذاری می‌شوند و روی window هم در دسترس‌اند)
+// ----------------------------------------------------------------------------------------------------
+const DYNAMIC_FIELDS_MAP = [
+    { key: 'units', stateKey: 'unit', label: 'واحد' },
+    { key: 'tolerances', stateKey: 'tol', label: 'تولرانس' },
+    { key: 'paramOptions', stateKey: 'watt', label: 'پارامتر فنی' },
+    { key: 'packages', stateKey: 'pkg', label: 'پکیج' },
+    { key: 'techs', stateKey: 'tech', label: 'تکنولوژی' },
+    { key: 'list5', stateKey: 'list5', label: 'فیلد ۵' },
+    { key: 'list6', stateKey: 'list6', label: 'فیلد ۶' },
+    { key: 'list7', stateKey: 'list7', label: 'فیلد ۷' },
+    { key: 'list8', stateKey: 'list8', label: 'فیلد ۸' },
+    { key: 'list9', stateKey: 'list9', label: 'فیلد ۹' },
+    { key: 'list10', stateKey: 'list10', label: 'فیلد ۱۰' },
+];
+
+const createEmptyEntryForm = (type = "Resistor", defaultUnit = "") => ({
+    id: null, part_code: "", val: "", unit: defaultUnit, watt: "", tol: "", pkg: "", type,
+    date: getJalaliDate(), qty: "", price_toman: "", usd_rate: "", reason: "",
+    min_qty: 1, vendor_name: "", location: "", tech: "", part_description: "", purchase_links: [],
+    invoice_number: "",
+    list5: "", list6: "", list7: "", list8: "", list9: "", list10: ""
+});
+
+
+// ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت پاپ‌آپ فیلتر]
 // ----------------------------------------------------------------------------------------------------
 const FilterPopup = ({ title, children, onClear, width }) => {
@@ -207,3 +234,5 @@ window.FilterPopup = FilterPopup;
 window.ActiveFiltersBar = ActiveFiltersBar;
 window.SummaryModal = SummaryModal;
 window.SearchableDropdown = SearchableDropdown;
+window.DYNAMIC_FIELDS_MAP = DYNAMIC_FIELDS_MAP;
+window.createEmptyEntryForm = createEmptyEntryForm;
