@@ -59,7 +59,7 @@ class LauncherCompatibilityTest(unittest.TestCase):
         for name in self.JS_BUILD_BATS:
             with self.subTest(bat=name):
                 text = bat_path(name).read_text(encoding='utf-8', errors='replace')
-                self.assertIn(r'node tools\build_jsx.js', text,
+                self.assertIn(r'node installer\build_jsx.js', text,
                               f'{name} پیش‌کامپایل static/js را خودش انجام نمی‌دهد')
                 self.assertIn('where node', text,
                               f'{name} بدون بررسی وجود node است؛ روی سیستم بدون node باید رد شود')

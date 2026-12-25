@@ -70,6 +70,9 @@ class ProjectStructureTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "run_warehouse.bat")),
                         "run_warehouse.bat باید در ریشهٔ پروژه باشد تا راحت پیدا شود")
         self.assertFalse(os.path.isfile(os.path.join(ROOT, "tools", "run_warehouse.bat")))
+        # خلوت‌سازی ۰.۱۵۰: پوشه‌های اضافی ideas/ و tools/ حذف شدند (ایده‌ها در docs/ و build_jsx در installer/).
+        self.assertFalse(os.path.isdir(os.path.join(ROOT, "ideas")), "پوشهٔ ideas/ باید حذف شده باشد")
+        self.assertFalse(os.path.isdir(os.path.join(ROOT, "tools")), "پوشهٔ tools/ باید حذف شده باشد")
         self.assertFalse(os.path.isdir(os.path.join(ROOT, "installer_config")),
                          "installer_config باید در installer/ ادغام شده باشد")
 

@@ -23,7 +23,7 @@
 `theme-boot (head) ← core-utils ← ui-components ← dashboard ← … ← user-guide ← setup-wizard ← main-shell ← main-application ← admin/server`
 
 ## نکتهٔ پیش‌کامپایل (۰.۱۱۵+)
-از نسخه ۰.۱۱۵، سرور با `server/core/precompiled.py` فایل‌های `/static/js/...` را از خروجی فشردهٔ `static/compiled/` تحویل می‌دهد تا مرورگر بدون Babel اجرا شود؛ پس از هر تغییر در این پوشه `node tools/build_jsx.js` را اجرا کنید.
+از نسخه ۰.۱۱۵، سرور با `server/core/precompiled.py` فایل‌های `/static/js/...` را از خروجی فشردهٔ `static/compiled/` تحویل می‌دهد تا مرورگر بدون Babel اجرا شود؛ پس از هر تغییر در این پوشه `node installer/build_jsx.js` را اجرا کنید.
 
 ## وابستگی‌ها
 به هیچ ماژول دیگری وابسته نیست؛ همه از اینجا شروع می‌شوند.

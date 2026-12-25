@@ -6,8 +6,8 @@
 
 - **منبع تغییر:** فایل‌های زیر `static/js/` هستند؛ به این‌ها دست نزنید.
 - **تازه‌سازی:** بعد از هر تغییر منبع اجرا کنید:
-  `node tools/build_jsx.js`
-  (بررسی تازگی بدون نوشتن: `node tools/build_jsx.js --check`)
+  `node installer/build_jsx.js`
+  (بررسی تازگی بدون نوشتن: `node installer/build_jsx.js --check`)
 - **سرو:** سرور با `server/core/precompiled.py` درخواست‌های `/static/js/...`
   را به همین فایل‌ها هدایت می‌کند؛ در نسخهٔ قابل‌حمل هم از طریق
   `requirements/offline-assets.txt` کپی می‌شوند.

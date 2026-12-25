@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.149-blue)
+![Version](https://img.shields.io/badge/Version-0.150-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)
@@ -83,6 +83,7 @@
 4. فقط فایل‌های رابط فهرست‌شده در `requirements/offline-assets.txt` کپی می‌شوند؛ هنگام افزودن فایل رابط جدید باید فهرست هم به‌روزرسانی شود. تنظیمات اتصال `config.py` هنگام ساخت با مقادیر خالی/عمومی جایگزین می‌شود، اما اگر خودتان رمز یا اطلاعات خصوصی را در قسمت دیگری از کد منبع گذاشته‌اید، پیش از انتشار خروجی باید آن را بررسی کنید.
 
 ### ساخت اینستالر (Setup.exe)
+- **راهنمای کامل گام‌به‌گام** (هر فایل کجا باشد، جای‌گذاری‌های دستیِ `vendor\mysql\` و فایل‌های تنظیمات، اجرا، بیلد، نصب روی مقصد و عیب‌یابی) در [`installer/INSTALL_GUIDE.md`](installer/INSTALL_GUIDE.md) است.
 - برای ساخت همه‌چیز با یک فایل (پوشه، ZIP، EXE و اینستالر)، `installer\build_all.bat` را اجرا کنید؛ یا بعد از `build_offline.bat` فقط اینستالر را با `installer\build_installer.bat` بسازید. خروجی: `release\HY-Warehouse-Setup-<نسخه>.exe`.
 - از نسخه `0.131`، `installer\build_log.ps1` خطای قرمز کاذب PowerShell 5.1 (`NativeCommandError`) برای پیام‌های عادی `INFO:` در PyInstaller را حذف می‌کند، رنگ‌بندی معنایی زنده (فیروزه‌ای/سبز/زرد/قرمز) نشان می‌دهد و لاگ تمیز و بدون کد ANSI در `installer\build_all.log` ذخیره می‌کند.
 - **نکتهٔ فضای دیسک:** هنگام بسته‌بندی `vendor/mysql/`، پیش از بیلد جدید پوشه‌های قدیمی `release\HY-Warehouse-*` و `%TEMP%\warehouse-build-*` را پاک کنید تا خطای `WinError 112` رخ ندهد.
@@ -147,13 +148,11 @@ H&Y-Warehouse/
 │   ├── fonts/            # فونت وزیرمتن (Vazirmatn)
 │   └── logo.png
 │
-├── installer/            # نصب و ساخت اینستالر: همهٔ buildها، Inno Setup و ابزارهای تنظیم رمز/کاربر (توضیح در installer/README.md)
-├── tools/                # فقط build_jsx.js (پیش‌کامپایل فرانت)
+├── installer/            # نصب و ساخت اینستالر: همهٔ buildها، Inno Setup، ابزارهای تنظیم و پیش‌کامپایل فرانت (راهنمای کامل: installer/INSTALL_GUIDE.md)
 ├── requirements/         # فهرست بسته‌های آفلاین و offline-assets.txt
 ├── Tester/               # مجموعه تست خودکار (۹۰ فایل test_*.py، ۴۰ فایل ui_*.js)
-├── docs/                 # مستندات، قواعد کار (قوانین ۱ تا ۱۵) و HISTORY.md
+├── docs/                 # مستندات، قواعد کار (قوانین ۱ تا ۱۵)، HISTORY.md و IDEAS.md (ایده‌های آینده)
 ├── validation/           # چک‌لیست و قالب گزارش تست دستی (۷۸ سناریو در ۱۵ بخش)
-├── ideas/                # پوشهٔ ایده‌های آیندهٔ برنامه (شروع با لایسنس ماژولار و زمان‌دار)
 │
 │   (هر پوشهٔ کدی README.md = توضیح ماژول و CHANGELOG.md = تاریخچهٔ تغییرات آن ماژول)
 │

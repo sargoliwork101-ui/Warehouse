@@ -15,7 +15,7 @@ ROOT = Path(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 INDEX = ROOT / 'index.html'
 JS_DIR = ROOT / 'static' / 'js'
 COMPILED = ROOT / 'static' / 'compiled'
-BUILDER = ROOT / 'tools' / 'build_jsx.js'
+BUILDER = ROOT / 'installer' / 'build_jsx.js'
 ASSETS = ROOT / 'requirements' / 'offline-assets.txt'
 
 
@@ -50,7 +50,7 @@ class NoBabelInBrowserTest(unittest.TestCase):
 
 class CompiledOutputExistsTest(unittest.TestCase):
     def test_builder_exists(self):
-        self.assertTrue(BUILDER.is_file(), 'tools/build_jsx.js ساخته نشده است')
+        self.assertTrue(BUILDER.is_file(), 'installer/build_jsx.js ساخته نشده است')
 
     def test_compiled_dir_documented(self):
         """هر پوشه باید توضیح و تاریخچه داشته باشد (قانون کاربر)"""
@@ -82,7 +82,7 @@ class CompiledFreshnessTest(unittest.TestCase):
         result = subprocess.run(['node', str(BUILDER), '--check'],
                                 capture_output=True, text=True, cwd=str(ROOT), timeout=300)
         self.assertEqual(result.returncode, 0,
-                         'خروجی پیش‌کامپایل از منابع عقب است — node tools/build_jsx.js اجرا کن:\n'
+                         'خروجی پیش‌کامپایل از منابع عقب است — node installer/build_jsx.js اجرا کن:\n'
                          + (result.stdout + result.stderr))
 
 

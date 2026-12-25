@@ -11,6 +11,8 @@
 | `warehouse-installer.iss` | اسکریپت Inno Setup: نصب برنامه، کپی فایل‌ها، میانبرها و اجرای اولیه |
 | `warehouse.ico` | آیکون برنامه (EXE، پنجره و اینستالر) |
 | `configure_database.bat` | تنظیم یک‌بارهٔ رمز اتصال MySQL (ذخیرهٔ امن DPAPI) |
+| `build_jsx.js` | پیش‌کامپایل JSX از `static/js` به `static/compiled` با node (خودکار هنگام اجرا و بیلد؛ دستی: `node installer/build_jsx.js`) |
+| `INSTALL_GUIDE.md` | **راهنمای کامل نصب و ساخت اینستالر: هر فایل کجا باشد و کاربر چه کار کند** |
 | `reset_users.bat` | بازگردانی حساب اصلی به admin/admin (فقط با تأیید صریح و روی بانک موجود) |
 | `safe_config_update.bat` | به‌روزرسانی امن فایل تنظیمات؛ پیش از به‌روزرسانیِ نسخه‌های قدیمی آن را جداگانه در ریشهٔ پوشهٔ پروژهٔ فعلی کپی کنید (دستور کامل در README اصلی) |
 

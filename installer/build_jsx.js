@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
- * @file  tools/build_jsx.js
+ * @file  installer/build_jsx.js
  * @brief پیش‌کامپایل همهٔ فایل‌های static/js با babel خود پروژه → static/compiled (۰.۱۱۵)
- * @usage node tools/build_jsx.js           ساخت/تازه‌سازی خروجی‌ها + حذف خروجی‌های یتیم
- *        node tools/build_jsx.js --check   فقط بررسی تازگی؛ کهنه باشد exit 1 (برای تست‌ها)
+ * @usage node installer/build_jsx.js           ساخت/تازه‌سازی خروجی‌ها + حذف خروجی‌های یتیم
+ *        node installer/build_jsx.js --check   فقط بررسی تازگی؛ کهنه باشد exit 1 (برای تست‌ها)
  * @note  بدون هیچ وابستگی npm؛ از static/libs/babel.min.js استفاده می‌کند — با همان
  *        presets که babel مرورگر به‌صورت پیش‌فرض می‌زد: ['react', 'env']
  *        (env لازم است: const سطح بالا را به var می‌برد تا بین فایل‌های متعدد

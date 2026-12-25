@@ -4,7 +4,7 @@
 @brief سرو خروجی پیش‌کامپایل JSX (۰.۱۱۵): درخواست‌های /static/js/... اگر نسخهٔ
        تولیدشده در static/compiled داشته باشند، همان را با MIME جاوااسکریپت
        برمی‌گردانند تا مرورگر اصلاً babel را لود نکند (≈۱.۱ ثانیه کمتر هر باز شدن صفحه).
-@rule  منبع تغییر، فایل‌های static/js هستند؛ بعد از تغییر: node tools/build_jsx.js
+@rule  منبع تغییر، فایل‌های static/js هستند؛ بعد از تغییر: node installer/build_jsx.js
 """
 import os
 
@@ -19,7 +19,7 @@ def register_precompiled_static(app):
     - مسیر .jsx ← خروجی معادل (همان نام با پسوند .js) از static/compiled.
     - مسیر .js ← خروجی همان نام از static/compiled (اگر هست).
     - css و هر چه خروجی نداشت ← مسیر عادی static خود Flask.
-    خروجی پیش‌کامپایل توسط tools/build_jsx.js ساخته می‌شود و تست
+    خروجی پیش‌کامپایل توسط installer/build_jsx.js ساخته می‌شود و تست
     test_jsx_precompile تازگی آن را قفل کرده است.
     """
     compiled_root = os.path.join(app.static_folder, 'compiled')

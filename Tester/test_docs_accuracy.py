@@ -120,6 +120,18 @@ class DocsAccuracyTest(unittest.TestCase):
             with self.subTest(present=present):
                 self.assertIn(present, manual)
 
+    def test_install_guide_and_decluttered_folders(self):
+        # راهنمای نصب/ساخت اینستالر (۰.۱۵۰): چی کجا باشد و کاربر چه کند، یکجا در installer/INSTALL_GUIDE.md
+        guide = read("installer/INSTALL_GUIDE.md")
+        for present in ("vendor\\mysql\\bin\\mysqld.exe", "mysql-8.0.x-winx64.zip",
+                        "server_config.json", "server_config.secure.json",
+                        "run_warehouse.bat", "build_all.bat", "build_offline.bat",
+                        "build_installer.bat", "Inno Setup"):
+            with self.subTest(present=present):
+                self.assertIn(present, guide)
+        self.assertFalse(os.path.isdir(os.path.join(ROOT, "ideas")))
+        self.assertFalse(os.path.isdir(os.path.join(ROOT, "tools")))
+
     def test_user_guide_matches_setup_wizard_buttons(self):
         guide = read("static/js/core/user-guide.jsx")
         self.assertNotIn("برای من بساز", guide)

@@ -6,7 +6,7 @@ where node >nul 2>nul
 if errorlevel 1 (
   echo Node.js not found - using the committed static/compiled output.
 ) else (
-  node tools\build_jsx.js
+  node installer\build_jsx.js
   if errorlevel 1 (
     echo Frontend build failed. Fix the files in static/js and build again.
     if not defined WAREHOUSE_BUILD_ALL pause
