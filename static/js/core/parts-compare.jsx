@@ -120,9 +120,9 @@ const PartsCompareTray = ({ count, max = PARTS_COMPARE_MAX, onCompare, onClear, 
         <div className="pointer-events-auto glass-panel border border-nexus-accent/30 bg-[#0d1320]/95 backdrop-blur rounded-2xl shadow-2xl px-4 py-3 flex items-center gap-3 max-w-full">
             <span className="text-nexus-accent shrink-0"><i data-lucide="arrow-left-right" className="w-5 h-5"></i></span>
             <span className="text-sm text-gray-200 font-bold whitespace-nowrap">{count} قطعه انتخاب شده</span>
-            {count >= max && <span className="text-[11px] text-amber-400 whitespace-nowrap hidden sm:inline">حداکثر {max} قطعه</span>}
+            {count >= max && <span className="text-[11px] text-blue-300 whitespace-nowrap hidden sm:inline">حداکثر {max} قطعه</span>}
             <button type="button" data-testid="compare-open" disabled={count < 2} onClick={onCompare}
-                className="bg-gradient-to-r from-nexus-primary to-purple-600 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-lg px-4 py-2 text-xs shadow-lg flex items-center gap-2 transition whitespace-nowrap">
+                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-lg px-4 py-2 text-xs shadow-lg flex items-center gap-2 transition whitespace-nowrap">
                 <i data-lucide="layout-grid" className="w-4 h-4"></i>
                 <span>مقایسه</span>
             </button>
@@ -136,8 +136,8 @@ const PartsCompareTray = ({ count, max = PARTS_COMPARE_MAX, onCompare, onClear, 
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: پنجرهٔ جدول مقایسه]
-// هر قطعه یک ستون است؛ ردیف‌ها مشخصات‌اند و خانه‌هایی که بین قطعه‌ها فرق دارند با رنگ کهربایی
-// هایلایت می‌شوند تا تفاوت در یک نگاه دیده شود.
+// هر قطعه یک ستون است؛ ردیف‌ها مشخصات‌اند و خانه‌هایی که بین قطعه‌ها فرق دارند با رنگ پایهٔ تم
+// (پالت آبیِ بازنویسی‌شده در themes.css برای هر تم) هایلایت می‌شوند تا تفاوت در یک نگاه دیده شود.
 // ----------------------------------------------------------------------------------------------------
 const PartsCompareModal = ({ isOpen, parts, globalConfig, onClose, onRemovePart }) => {
     if (!isOpen || !parts || parts.length < 2) return null;
@@ -153,7 +153,7 @@ const PartsCompareModal = ({ isOpen, parts, globalConfig, onClose, onRemovePart 
                     </h3>
                     <span className="text-[11px] bg-nexus-accent/15 text-nexus-accent font-bold px-2 py-0.5 rounded-full">{parts.length} قطعه</span>
                     <span className="flex items-center gap-1.5 text-[11px] text-gray-400 mr-auto">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-amber-500/40 border border-amber-400/60 inline-block"></span>
+                        <span className="w-2.5 h-2.5 rounded-sm bg-blue-500/20 border border-blue-500/50 inline-block"></span>
                         خانهٔ متفاوت بین قطعه‌ها
                     </span>
                     <button type="button" onClick={onClose} aria-label="بستن مقایسه" className="text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg p-2 transition">
@@ -190,12 +190,12 @@ const PartsCompareModal = ({ isOpen, parts, globalConfig, onClose, onRemovePart 
                                         <th className="sticky right-0 z-10 bg-[#0d1320] text-right text-xs font-bold px-3 py-2.5 border-b border-white/5 text-gray-300 whitespace-nowrap">
                                             <span className="flex items-center gap-1.5">
                                                 {row.label}
-                                                {differs && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block shrink-0" title="متفاوت"></span>}
+                                                {differs && <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block shrink-0" title="متفاوت"></span>}
                                             </span>
                                         </th>
                                         {values.map((value, idx) => (
                                             <td key={parts[idx].id} title={value}
-                                                className={`px-3 py-2.5 border-b border-white/5 align-top ${differs ? 'bg-amber-500/15 text-amber-200 font-bold' : 'text-gray-400'} ${value === '—' ? 'text-gray-600' : ''}`}>
+                                                className={`px-3 py-2.5 border-b border-white/5 align-top ${differs ? 'bg-blue-500/10 text-blue-200 font-bold' : 'text-gray-400'} ${value === '—' && !differs ? 'text-gray-600' : ''}`}>
                                                 {row.long ? (
                                                     <span className="block truncate max-w-[220px]">{value}</span>
                                                 ) : (

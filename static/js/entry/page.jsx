@@ -359,7 +359,7 @@ const EntryPage = (props) => {
                     <div className="grid grid-cols-12 gap-6">
                         <div className="col-span-12 flex flex-col entry-list-container">
                             <div className="glass-panel entry-list-card rounded-2xl flex flex-col relative">
-                                <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} partCount={totalPartsCount} categoryOptions={categoryOptions} />
+                                <window.EntrySearchPanel tokens={entrySearchTokens} setTokens={setEntrySearchTokens} error={entrySearch.error} oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))} partCount={filteredTotal} categoryOptions={categoryOptions} />
 
                                 <div ref={newPartRowRef} className="entry-newpart-row flex flex-wrap items-center justify-between gap-2 border-b border-white/10">
                                     <div className="px-3 py-2 flex items-center gap-2">

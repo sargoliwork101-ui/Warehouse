@@ -59,6 +59,8 @@ html[data-theme]:not([data-theme="default"]) .bg-\[\#020617\]\/40 { background-c
 html[data-theme]:not([data-theme="default"]) .bg-\[\#020617\]\/20 { background-color: color-mix(in srgb, var(--t-s1) 20%, transparent) !important; }
 html[data-theme]:not([data-theme="default"]) .bg-\[\#0f172a\]\/95 { background-color: color-mix(in srgb, var(--t-s2) 95%, transparent) !important; }
 html[data-theme]:not([data-theme="default"]) .bg-\[\#0f172a\]\/90 { background-color: color-mix(in srgb, var(--t-s2) 90%, transparent) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#0d1320\] { background-color: var(--t-s1) !important; }
+html[data-theme]:not([data-theme="default"]) .bg-\[\#0d1320\]\/95 { background-color: color-mix(in srgb, var(--t-s1) 95%, transparent) !important; }
 html[data-theme]:not([data-theme="default"]) .to-\[\#020617\] { --tw-gradient-to: var(--t-s1) var(--tw-gradient-to-position) !important; }
 
 /* رنگ‌های nexus (پیکربندی tailwind) */

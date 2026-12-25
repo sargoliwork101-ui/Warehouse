@@ -65,6 +65,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // ۱. بدون هیچ فیلتری باید هم مقاومت، هم خازن و هم آی‌سی در همان ۱۰۰ ردیف اول باشند
   const totalCountText = d.querySelector('.entry-list-card').textContent;
   assert(totalCountText.includes('تعداد قطعات موجود') && totalCountText.includes(String(totalExpected)), `footer count must show total ${totalExpected}: ${totalCountText}`);
+  const headingEl = () => d.querySelector('.entry-search-heading');
+  assert(headingEl() && headingEl().textContent.includes(`جستجوی قطعه (${totalExpected})`), `search heading without filter must show all ${totalExpected}: ${headingEl() && headingEl().textContent}`);
   const scrollport = d.querySelector('.entry-list-scroll');
   assert(scrollport.closest('.entry-list-card'), 'parts scrollport must be inside the card');
   assert(!scrollport.contains(d.querySelector('.entry-list-footer')), 'footer must remain outside the parts scrollport');
@@ -106,6 +108,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(partsRequests.some(q => q.includes('tokens=') && q.includes('Capacitor')),
     `search filter must be sent to SQL: ${JSON.stringify(partsRequests)}`);
   assert(getRows().every(r => r.textContent.includes('Capacitor')), 'filtered rows must all be Capacitor');
+  await waitFor(() => headingEl().textContent.includes('(50)'), 'heading shows filtered count 50');
+  assert(headingEl().textContent.includes('جستجوی قطعه (50)'), `heading with filter must show found count 50, not total: ${headingEl().textContent}`);
+  assert(d.querySelector('.entry-list-card').textContent.includes('تعداد قطعات موجود'), 'footer total label must stay while filtering');
 
   panel.querySelector('button[aria-label="پاک کردن جستجو"]').click();
   await waitFor(() => getRows().length === 100, 'clearing search should reset back to initial batch of 100');

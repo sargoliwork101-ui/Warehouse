@@ -151,8 +151,13 @@ class EntryOverlayStructureTest(unittest.TestCase):
                       'دابل‌کلیک باید همان فرم ویرایش را باز کند')
         self.assertIn("event.target.closest('button, a, input, select, textarea')", page,
                       'دابل‌کلیک روی کنترل‌های ردیف نباید فرم ویرایش را باز کند')
-        self.assertIn('partCount={totalPartsCount}', page,
-                      'شمارندهٔ کل قطعات باید به پنل جستجو داده شود')
+        self.assertIn('partCount={filteredTotal}', page,
+                      'عدد داخل پرانتز عنوان جستجو باید تعداد نتایج فیلتر جاری باشد (بدون فیلتر = کل انبار)')
+        self.assertNotIn('partCount={totalPartsCount}', page,
+                         'عدد عنوان جستجو نباید کل انبار باشد؛ کل انبار فقط در فوتر پایین می‌آید')
+        self.assertIn('تعداد قطعات موجود:', page)
+        self.assertIn('{totalPartsCount}</span>', page,
+                      'فوتر پایین باید همچنان تعداد کل قطعات انبار را نشان دهد')
         self.assertIn('partCount !== null', panel)
         self.assertIn('(${partCount})', panel,
                       'تعداد قطعات باید داخل پرانتز کنار عنوان جستجو باشد')

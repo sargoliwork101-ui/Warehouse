@@ -91,10 +91,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(entryModalText.includes('توضیح قطعه الف'), 'compare modal must show first description: ' + entryModalText);
   const wattCellA = [...entryModal.querySelectorAll('td')].find(td => td.textContent.trim() === '0.1W');
   assert(wattCellA, 'watt cell A missing in compare modal');
-  assert(wattCellA.className.includes('amber'), 'differing watt cell must be highlighted amber: ' + wattCellA.className);
+  assert(wattCellA.className.includes('bg-blue-500/10'), 'differing watt cell must be highlighted with theme-base blue: ' + wattCellA.className);
   const sameTypeCells = [...entryModal.querySelectorAll('td')].filter(td => td.textContent.trim() === 'Resistor');
   assert(sameTypeCells.length >= 2, 'shared category cells missing in compare modal');
-  assert(sameTypeCells.every(td => !td.className.includes('amber')), 'identical category cells must not be highlighted');
+  assert(sameTypeCells.every(td => !td.className.includes('bg-blue-500/10')), 'identical category cells must not be highlighted');
   clickBtn('بستن مقایسه', entryModal);
   await waitFor(() => ![...d.querySelectorAll('h3')].some(h => h.textContent.trim() === 'مقایسهٔ قطعه‌ها'), 'compare modal closed');
 
@@ -124,7 +124,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const invModal = invModalTitle.closest('.glass-panel');
   assert(invModal.textContent.includes('توضیح قطعه ب'), 'inventory compare must show description from stats payload: ' + invModal.textContent);
   const invWattCell = [...invModal.querySelectorAll('td')].find(td => td.textContent.trim() === '0.25W');
-  assert(invWattCell && invWattCell.className.includes('amber'), 'inventory differing watt cell must be highlighted');
+  assert(invWattCell && invWattCell.className.includes('bg-blue-500/10'), 'inventory differing watt cell must be highlighted');
   clickBtn('بستن مقایسه', invModal);
 
   assert(!errors.some(x => /Uncaught|Error:/.test(x)), errors.join('\n'));

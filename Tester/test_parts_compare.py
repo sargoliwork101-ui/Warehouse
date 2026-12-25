@@ -5,7 +5,8 @@
 
 حالت انتخاب با دکمهٔ مقایسه در فهرست ورود قطعه و تب کسریِ انبار روشن می‌شود؛
 پنجره و نوار شناور مشترک در static/js/core/parts-compare.jsx هستند و
-خانه‌های متفاوت با bg-amber-500/15 هایلایت می‌شوند.
+خانه‌های متفاوت با رنگ‌های پایهٔ تم (پالت آبی که در themes.css برای هر تم
+بازنویسی می‌شود: bg-blue-500/10 و text-blue-200) هایلایت می‌شوند، نه کهربایی ثابت.
 """
 import subprocess
 import sys
@@ -33,7 +34,10 @@ class PartsCompareStructureTest(unittest.TestCase):
             'PartsCompareTray',
             'window.PartsCompareModal',
             'window.PartsCompareTray',
-            'bg-amber-500/15',
+            'bg-blue-500/10',
+            'text-blue-200',
+            'bg-blue-500/20',
+            'from-blue-600 to-indigo-600',
             'مقایسهٔ قطعه‌ها',
             'بستن مقایسه',
             'کد اختصاصی',
@@ -53,6 +57,13 @@ class PartsCompareStructureTest(unittest.TestCase):
             self.assertIn(token, compare, f'نرمال‌سازی فیلد مقایسه باید {token} را پوشش دهد')
         self.assertIn('/static/js/core/parts-compare.jsx', _read(INDEX),
                       'اسکریپت کامپوننت مقایسه باید در index.html لود شود')
+        # ظاهر مقایسه باید مثل بقیهٔ برنامه و هماهنگ با تم باشد: نه رنگ کهربایی ثابت، نه بنفش ثابت
+        self.assertNotIn('amber', compare, 'هایلایت تفاوت نباید رنگ ثابت کهربایی باشد')
+        self.assertNotIn('to-purple-600', compare, 'دکمهٔ مقایسه نباید انتهای بنفش ثابت داشته باشد')
+        # سطح‌های تیرهٔ مقایسه/نوار شناور (bg-[#0d1320]) باید در تم‌های غیرپیش‌فرض بازنویسی شوند
+        themes = _read(ROOT / 'static' / 'themes.css')
+        self.assertIn('.bg-\\[\\#0d1320\\]', themes, 'سطح #0d1320 مقایسه باید برای هر تم بازنویسی شود')
+        self.assertIn('var(--t-s1)', themes)
 
     def test_entry_and_inventory_pages_wire_compare_mode(self):
         entry = _read(ENTRY_PAGE)
