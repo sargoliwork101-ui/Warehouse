@@ -435,14 +435,18 @@ class SetupFrontendContractTest(unittest.TestCase):
         assets = (ROOT / 'requirements' / 'offline-assets.txt').read_text(encoding='utf-8')
         self.assertIn('static/compiled/core/setup-wizard.js', assets)
 
-    def test_offline_setup_bundles_vendor_mysql_optionally_and_ignores_it_in_git(self):
+    def test_offline_setup_bundles_vendor_mysql_and_webview2_required_and_ignores_them_in_git(self):
         src = (ROOT / 'offline_setup.py').read_text(encoding='utf-8')
         self.assertIn("'server/core/local_mysql.py'", src)
         self.assertIn("'server/routes/routes_setup.py'", src)
         self.assertIn("vendor' / 'mysql'", src)
+        self.assertIn('def bundle_offline_extras', src)
+        self.assertIn("vendor' / 'webview2'", src)
+        self.assertIn('MicrosoftEdgeWebView2RuntimeInstallerX64.exe', src)
         gitignore = (ROOT / '.gitignore').read_text(encoding='utf-8')
         self.assertIn('vendor/mysql/', gitignore)
         self.assertIn('local_mysql.json', gitignore)
+        self.assertIn('vendor/webview2/*.exe', gitignore)
 
 
 if __name__ == '__main__':

@@ -27,6 +27,25 @@ class OfflineSafetyTest(unittest.TestCase):
         spec=importlib.util.spec_from_file_location('offline_safety_setup',ROOT/'offline_setup.py')
         self.mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(self.mod)
 
+    def test_bundle_offline_extras_errors_when_mysql_or_webview2_missing(self):
+        # روی هر سیستم بدون اینترنت: MySQL همراه و WebView2 همراه جزو الزامات بیلدند؛ نبودن هر کدام باید خطا بدهد (نه بیلد ناقص).
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); built = root / 'built'; built.mkdir()
+            with patch.object(self.mod, 'ROOT', root):
+                with self.assertRaisesRegex(RuntimeError, 'vendor.mysql'):
+                    self.mod.bundle_offline_extras(built)
+                mysql_bin = root / 'vendor' / 'mysql' / 'bin'; mysql_bin.mkdir(parents=True)
+                (mysql_bin / 'mysqld.exe').write_bytes(b'fake-mysql')
+                with self.assertRaisesRegex(RuntimeError, 'webview2'):
+                    self.mod.bundle_offline_extras(built)
+                wv2 = root / 'vendor' / 'webview2'; wv2.mkdir()
+                (wv2 / 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe').write_bytes(b'fake-webview2')
+                self.mod.bundle_offline_extras(built)
+            self.assertTrue((built / 'mysql' / 'bin' / 'mysqld.exe').is_file())
+            self.assertTrue((built / 'webview2' / 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe').is_file())
+
     def test_wheel_tampering_is_rejected(self):
         import tempfile
         from unittest.mock import patch
@@ -94,6 +113,8 @@ class OfflineSafetyTest(unittest.TestCase):
             (root/'static'/'app.js').write_text('ok'); (root/'static'/'private.txt').write_text('secret')
             (root/'requirements').mkdir(); (root/'requirements'/'offline-assets.txt').write_text('index.html\nstatic/app.js\n')
             (root/'config.py').write_text("DB_CONFIG = {'password': 'PRIVATE'}\n")
+            _mysql_bin=root/'vendor'/'mysql'/'bin'; _mysql_bin.mkdir(parents=True); (_mysql_bin/'mysqld.exe').write_bytes(b'fake-mysql')
+            _wv2=root/'vendor'/'webview2'; _wv2.mkdir(parents=True); (_wv2/'MicrosoftEdgeWebView2RuntimeInstallerX64.exe').write_bytes(b'fake-webview2')
             (root/'warehouse_app.py').write_text('pass\n')
             def fake_build(command, cwd, check):
                 self.assertIn('--noconsole', command)
@@ -108,6 +129,8 @@ class OfflineSafetyTest(unittest.TestCase):
             self.assertTrue(archive.is_file() and archive2.is_file())
             self.assertTrue((folder/'HY-Warehouse.exe').is_file())
             self.assertTrue((folder/'configure_database.bat').is_file())
+            self.assertTrue((folder/'mysql'/'bin'/'mysqld.exe').is_file(), 'MySQL همراه باید در خروجی باشد')
+            self.assertTrue((folder/'webview2'/'MicrosoftEdgeWebView2RuntimeInstallerX64.exe').is_file(), 'WebView2 همراه باید در خروجی باشد')
             self.assertTrue((folder/'reset_users.bat').is_file())
             cfg_bat = (folder/'configure_database.bat').read_bytes()
             rst_bat = (folder/'reset_users.bat').read_bytes()

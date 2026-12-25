@@ -41,6 +41,11 @@ class InstallerBuildChainTest(unittest.TestCase):
         self.assertIn('ArchitecturesAllowed=x64', text)
         self.assertIn('PrivilegesRequired=lowest', text, 'بدون نیاز به ادمین نصب شود')
         self.assertNotIn('password', text.lower(), 'نباید رمز در iss باشد')
+        # نصب کاملاً آفلاین روی سیستم خام: Runtime همراه باید بی‌صدا و فقط در صورت نبودن نصب شود (الگوی رسمی مایکروسافت)
+        self.assertIn('MicrosoftEdgeWebView2RuntimeInstallerX64.exe', text)
+        self.assertIn('/silent /install', text)
+        self.assertIn('IsWebView2Installed', text)
+        self.assertIn('{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', text)
         m = re.search(r'AppId=\{\{([0-9a-f-]{36})\}', text)
         self.assertIsNotNone(m, 'AppId باید GUID ثابت باشد تا ارتقا جایگزین نصب قبلی شود')
 

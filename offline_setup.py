@@ -36,6 +36,7 @@ CLEAN_DB_CONFIG = "DB_CONFIG = {'host': '127.0.0.1', 'user': 'root', " \
                   "'collation': 'utf8mb4_unicode_ci'}\n"
 RUNTIME_MODULES = ('flask', 'mysql.connector', 'requests', 'bs4', 'argon2', '_argon2_cffi_bindings',
                    'webview')
+WEBVIEW2_STANDALONE = 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe'
 
 
 def verify_wheels():
@@ -199,6 +200,43 @@ def is_windows():
     return os.name == 'nt'
 
 
+def bundle_offline_extras(built):
+    """بسته‌های همراهِ آفلاین را داخل خروجی می‌گذارد؛ نبودن هر کدام خطای صریح است.
+
+    نصب روی سیستم خام بدون اینترنت باید با همان Setup کامل شود: MySQL داخلی
+    از vendor/mysql و نصب‌کنندهٔ کامل WebView2 (Evergreen Standalone) از
+    vendor/webview2. فایل کوچک Bootstrapper به کار نمی‌آید چون هنگام نصب
+    از اینترنت دانلود می‌کند. جای‌گذاری دستی هر دو در INSTALL_GUIDE آمده است.
+    """
+    bundled_mysql = ROOT / 'vendor' / 'mysql'
+    webview2_runtime = ROOT / 'vendor' / 'webview2' / WEBVIEW2_STANDALONE
+    if not (bundled_mysql / 'bin' / 'mysqld.exe').is_file():
+        raise RuntimeError(
+            'Bundled MySQL not found: extract mysql-8.0.x-winx64.zip into vendor/mysql '
+            'so vendor/mysql/bin/mysqld.exe exists (see installer/INSTALL_GUIDE.md). '
+            'The offline installer build requires it.')
+    if not webview2_runtime.is_file():
+        raise RuntimeError(
+            'WebView2 standalone runtime not found: download the Evergreen Standalone Installer '
+            f'({WEBVIEW2_STANDALONE}) and place it in vendor/webview2/ '
+            '(see installer/INSTALL_GUIDE.md). The offline installer build requires it; '
+            'the small bootstrapper needs internet and is not accepted.')
+    if bundled_mysql.is_symlink():
+        raise RuntimeError('Unsafe symbolic link: vendor/mysql')
+    if webview2_runtime.is_symlink():
+        raise RuntimeError('Unsafe symbolic link: vendor/webview2 runtime installer')
+    shutil.copytree(
+        bundled_mysql,
+        built / 'mysql',
+        ignore=shutil.ignore_patterns('data', '*.log', '*.pid'),
+        dirs_exist_ok=True,
+    )
+    print('Bundled portable MySQL from vendor/mysql into build.')
+    (built / 'webview2').mkdir(parents=True, exist_ok=True)
+    shutil.copy2(webview2_runtime, built / 'webview2' / WEBVIEW2_STANDALONE)
+    print('Bundled WebView2 standalone runtime from vendor/webview2 into build.')
+
+
 def build_portable():
     """Build in a temporary directory and publish to a new folder and zip, never overwrite user data."""
     if not is_windows():
@@ -232,18 +270,7 @@ def build_portable():
         if not built.is_dir() or not any((built / x).is_file() for x in ('HY-Warehouse.exe', 'HY-Warehouse')):
             raise RuntimeError('Portable executable was not produced')
         copy_portable_assets(built)
-        bundled_mysql = ROOT / 'vendor' / 'mysql'
-        if (bundled_mysql / 'bin' / 'mysqld.exe').is_file():
-            if bundled_mysql.is_symlink():
-                raise RuntimeError('Unsafe symbolic link: vendor/mysql')
-            shutil.copytree(
-                bundled_mysql,
-                built / 'mysql',
-                ignore=shutil.ignore_patterns('data', '*.log', '*.pid'),
-            )
-            print('Bundled portable MySQL from vendor/mysql into build.')
-        else:
-            print('[INFO] vendor/mysql not found; building without bundled MySQL.')
+        bundle_offline_extras(built)
         (built / 'server_config.example.json').write_text(
             '{\n  "host": "127.0.0.1",\n  "user": "root",\n'
             '  "database": "HY",\n  "port": 3306\n}\n', encoding='utf-8')
@@ -257,7 +284,7 @@ def build_portable():
     archive = shutil.make_archive(str(destination), 'zip', root_dir=str(output_root), base_dir=name)
     print('Portable folder:', destination)
     print('Offline zip:', archive)
-    print('MySQL must be installed and configured separately. Existing server settings and database were not copied.')
+    print('Bundled MySQL and WebView2 runtime are included, so the installer works fully offline on a clean machine. Existing server settings and database were not copied.')
     return destination, Path(archive)
 
 

@@ -1,5 +1,5 @@
 ; =============================================================================
-; نسخه: 0.150
+; نسخه: 0.151
 ; فایل: installer/warehouse-installer.iss
 ; تهیه کننده: ------
 ; توضیح: اسکریپت ساخت اینستالر ویندوز با Inno Setup 6 — کاملاً آفلاین.
@@ -11,6 +11,7 @@
 ; - فایل‌های کاربر (server_config.secure.json، backups، uploads) داخل پوشه نصب
 ;   نیستند؛ ارتقا آن‌ها را بازنویسی یا حذف نمی‌کند.
 ; - AppId ثابت است تا نصب جدید، نصب قبلی را ارتقا دهد.
+; - اگر WebView2 Runtime روی مقصد نباشد، نصب‌کنندهٔ کامل همراه (webview2\) بی‌صدا و per-user نصبش می‌کند تا نصب کاملاً آفلاین بماند.
 ; =============================================================================
 #define MyAppName "H&Y Warehouse"
 #ifndef AppVersion
@@ -44,4 +45,16 @@ Name: "{autoprograms}\H&Y Warehouse"; Filename: "{app}\HY-Warehouse.exe"; Workin
 Name: "{autodesktop}\H&Y Warehouse"; Filename: "{app}\HY-Warehouse.exe"; WorkingDir: "{app}"
 
 [Run]
+Filename: "{app}\webview2\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "در حال نصب WebView2 (کاملاً آفلاین)..."; Flags: waituntilterminated skipifdoesntexist; Check: not IsWebView2Installed
 Filename: "{app}\HY-Warehouse.exe"; Description: "H&Y Warehouse"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function IsWebView2Installed(): Boolean;
+var
+  Version: String;
+begin
+  // روش رسمی مایکروسافت: مقدار pv در کلید EdgeUpdate؛ نصب سیستمی در WOW6432Node و نصب کاربری در HKCU.
+  Result := RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0');
+  if not Result then
+    Result := RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0');
+end;

@@ -18,12 +18,13 @@
 
 ساخت اینستالر با `build_all.bat` (همه‌چیز) یا بعد از `build_offline.bat` فقط با `build_installer.bat`. خروجی: `release\HY-Warehouse-Setup-<نسخه>.exe`. پیش از ساخت جدید با `vendor/mysql/`، بیلدهای قدیمی داخل `release\` و `%TEMP%\warehouse-build-*` را پاک کنید تا خطای کمبود فضای دیسک (`WinError 112`) رخ ندهد. فایل لاگ به‌دلیل قانون `*.log` وارد Git نمی‌شود.
 
-## دو جای‌گذاری دستی که باید خودتان انجام دهید (خارج از گیت)
+## جای‌گذاری‌های دستی که باید خودتان انجام دهید (خارج از گیت)
 
 این دو مورد در Git نیستند و با کلون تازه هم نمی‌آیند؛ اگر روی سیستم شما هست، همین مسیرها را چک کنید:
 
-1. **بایگانی MySQL قابل‌حمل (اختیاری، برای گنجاندن MySQL داخل اینستالر):** بستهٔ رسمی `mysql-8.0.x-winx64.zip` را دانلود و **استخراج‌شده** در پوشهٔ `vendor\mysql\` (در ریشهٔ پروژه) بگذارید، طوری که فایل `vendor\mysql\bin\mysqld.exe` وجود داشته باشد. چک: `vendor\mysql\bin\mysqld.exe` را باز کنید/وجودش را ببینید. اگر این پوشه نباشد، اینستالر بدون MySQL داخلی ساخته می‌شود و روی مقصد MySQL جداگانه لازم است.
-2. **فایل‌های تنظیم اتصال در ریشهٔ پروژه:** فایل `server_config.json` را در ریشهٔ پروژه داشته باشید (اگر نیست، از روی `server_config.example.json` بسازید؛ رمز را در آن ننویسید) و رمز MySQL را با `configure_database.bat` ثبت کنید تا فایل حفاظت‌شدهٔ `server_config.secure.json` کنارش ساخته شود. چک: هر دو فایل `server_config.json` و `server_config.secure.json` در ریشهٔ پروژه هستند و در Git نیستند (`.gitignore`).
+1. **بایگانی MySQL قابل‌حمل (الزامی برای بیلد کاملِ آفلاین):** بستهٔ رسمی `mysql-8.0.x-winx64.zip` را دانلود و **استخراج‌شده** در پوشهٔ `vendor\mysql\` (در ریشهٔ پروژه) بگذارید، طوری که فایل `vendor\mysql\bin\mysqld.exe` وجود داشته باشد. چک: `vendor\mysql\bin\mysqld.exe` را باز کنید/وجودش را ببینید. اگر این پوشه نباشد، اینستالر بدون MySQL داخلی ساخته می‌شود و روی مقصد MySQL جداگانه لازم است.
+2. **نصب‌کنندهٔ کامل WebView2 (الزامی برای بیلد کاملِ آفلاین):** از مایکروسافت گزینهٔ Evergreen Standalone Installer ‏(x64) را دانلود و `vendor\webview2\MicrosoftEdgeWebView2RuntimeInstallerX64.exe` را آنجا بگذار (فایل کوچک Bootstrapper آفلاین کار نمی‌کند). بدون آن، بیلد با خطای صریح متوقف می‌شود. راهنمای این پوشه: `vendor/webview2/README.md`.
+3. **فایل‌های تنظیم اتصال در ریشهٔ پروژه:** فایل `server_config.json` را در ریشهٔ پروژه داشته باشید (اگر نیست، از روی `server_config.example.json` بسازید؛ رمز را در آن ننویسید) و رمز MySQL را با `configure_database.bat` ثبت کنید تا فایل حفاظت‌شدهٔ `server_config.secure.json` کنارش ساخته شود. چک: هر دو فایل `server_config.json` و `server_config.secure.json` در ریشهٔ پروژه هستند و در Git نیستند (`.gitignore`).
 
 ## چرا `offline_setup.py` و `reset_users.py` در ریشه ماندند؟
 

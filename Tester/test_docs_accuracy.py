@@ -126,7 +126,10 @@ class DocsAccuracyTest(unittest.TestCase):
         for present in ("vendor\\mysql\\bin\\mysqld.exe", "mysql-8.0.x-winx64.zip",
                         "server_config.json", "server_config.secure.json",
                         "run_warehouse.bat", "build_all.bat", "build_offline.bat",
-                        "build_installer.bat", "Inno Setup"):
+                        "build_installer.bat", "Inno Setup",
+                        "MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+                        "vendor\\webview2\\MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+                        "MicrosoftEdgeWebview2Setup.exe"):
             with self.subTest(present=present):
                 self.assertIn(present, guide)
         self.assertFalse(os.path.isdir(os.path.join(ROOT, "ideas")))
