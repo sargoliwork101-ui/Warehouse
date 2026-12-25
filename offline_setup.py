@@ -200,13 +200,15 @@ def is_windows():
     return os.name == 'nt'
 
 
-def bundle_offline_extras(built):
-    """بسته‌های همراهِ آفلاین را داخل خروجی می‌گذارد؛ نبودن هر کدام خطای صریح است.
+def require_offline_bundles():
+    """بررسی اول بیلد: هر دو بستهٔ همراه باید باشند؛ نبودنشان خطای صریح است.
 
     نصب روی سیستم خام بدون اینترنت باید با همان Setup کامل شود: MySQL داخلی
     از vendor/mysql و نصب‌کنندهٔ کامل WebView2 (Evergreen Standalone) از
     vendor/webview2. فایل کوچک Bootstrapper به کار نمی‌آید چون هنگام نصب
     از اینترنت دانلود می‌کند. جای‌گذاری دستی هر دو در INSTALL_GUIDE آمده است.
+    این چک در ابتدای build_portable اجرا می‌شود تا بیلدِ چنددقیقه‌ای PyInstaller
+    پیش از خطای نبودن فایل‌ها وقت تلف نکند.
     """
     bundled_mysql = ROOT / 'vendor' / 'mysql'
     webview2_runtime = ROOT / 'vendor' / 'webview2' / WEBVIEW2_STANDALONE
@@ -225,6 +227,12 @@ def bundle_offline_extras(built):
         raise RuntimeError('Unsafe symbolic link: vendor/mysql')
     if webview2_runtime.is_symlink():
         raise RuntimeError('Unsafe symbolic link: vendor/webview2 runtime installer')
+    return bundled_mysql, webview2_runtime
+
+
+def bundle_offline_extras(built):
+    """بسته‌های همراهِ آفلاین را داخل خروجی می‌گذارد؛ نبودن هر کدام خطای صریح است."""
+    bundled_mysql, webview2_runtime = require_offline_bundles()
     shutil.copytree(
         bundled_mysql,
         built / 'mysql',
@@ -243,6 +251,7 @@ def build_portable():
         raise RuntimeError('Building a Windows executable requires Windows and 64-bit Python')
     if sys.version_info[:2] not in ((3, 12), (3, 13)):
         raise RuntimeError('Building a Windows executable requires 64-bit Python 3.12 or 3.13')
+    require_offline_bundles()
     py = prepare_venv(build=True)
     output_root = ROOT / 'release'
     output_root.mkdir(exist_ok=True)

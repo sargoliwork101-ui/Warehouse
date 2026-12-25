@@ -46,6 +46,17 @@ class OfflineSafetyTest(unittest.TestCase):
             self.assertTrue((built / 'mysql' / 'bin' / 'mysqld.exe').is_file())
             self.assertTrue((built / 'webview2' / 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe').is_file())
 
+    def test_build_fails_fast_when_offline_bundles_missing(self):
+        # نبودن MySQL/WebView2 باید در همان اول بیلد خطا بدهد؛ نه بعد از آماده‌سازی pip و اجرای چنددقیقه‌ای PyInstaller.
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.object(self.mod, 'ROOT', root), patch.object(self.mod, 'is_windows', return_value=True), patch.object(self.mod.sys, 'version_info', (3, 13, 0, 'final', 0)), patch.object(self.mod, 'prepare_venv', return_value=Path('python')) as prep:
+                with self.assertRaisesRegex(RuntimeError, 'vendor.mysql'):
+                    self.mod.build_portable()
+                prep.assert_not_called()
+
     def test_wheel_tampering_is_rejected(self):
         import tempfile
         from unittest.mock import patch

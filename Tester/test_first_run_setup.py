@@ -441,6 +441,7 @@ class SetupFrontendContractTest(unittest.TestCase):
         self.assertIn("'server/routes/routes_setup.py'", src)
         self.assertIn("vendor' / 'mysql'", src)
         self.assertIn('def bundle_offline_extras', src)
+        self.assertIn('def require_offline_bundles', src)
         self.assertIn("vendor' / 'webview2'", src)
         self.assertIn('MicrosoftEdgeWebView2RuntimeInstallerX64.exe', src)
         gitignore = (ROOT / '.gitignore').read_text(encoding='utf-8')
