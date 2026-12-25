@@ -30,6 +30,29 @@ class PartDescriptionTest(FlowBase):
         self.assertIn('توضیح متفاوت',{p['part_description'] for p in parts})
         self.assertIn('توضیح نخست',{p['part_description'] for p in parts})
 
+    def test_merged_refills_do_not_burn_part_code_numbers(self):
+        # ادغام (شارژ موجودی قطعهٔ قبلی) نباید شمارهٔ کد بسوزاند: کد تازه باید دقیقاً آخرین کد + ۱ باشد.
+        self.assertEqual(self.add_part(part_description='توضیح نخست').status_code,200)
+        first_code=self.get('/api/parts').get_json()[0]['part_code']
+        prefix=''.join(ch for ch in first_code if not ch.isdigit())
+        first_num=int(''.join(ch for ch in first_code if ch.isdigit()))
+        for _ in range(3):
+            self.assertEqual(self.add_part(qty=10).status_code,200)
+        self.assertEqual(len(self.get('/api/parts').get_json()),1)
+        self.assertEqual(self.add_part(qty=7,part_description='توضیح متفاوت',force_new_part=True).status_code,200)
+        codes=sorted(p['part_code'] for p in self.get('/api/parts').get_json())
+        self.assertEqual(codes,[first_code,f"{prefix}{str(first_num+1).zfill(9)}"])
+
+    def test_force_new_part_without_any_difference_merges_instead_of_new_row(self):
+        # اگر هیچ موردی متفاوت نیست، حتی با پرچم اجباری هم ردیف بی‌دلیل جدا ساخته نمی‌شود.
+        self.assertEqual(self.add_part(part_description='توضیح یکسان').status_code,200)
+        first_code=self.get('/api/parts').get_json()[0]['part_code']
+        self.assertEqual(self.add_part(qty=5,part_description='توضیح یکسان',force_new_part=True).status_code,200)
+        parts=self.get('/api/parts').get_json()
+        self.assertEqual(len(parts),1)
+        self.assertEqual(parts[0]['quantity'],105)
+        self.assertEqual(parts[0]['part_code'],first_code)
+
 class ReceiptDescriptionTest(EntryReceiptsTest):
     def test_receipt_description_only_changes_at_commit_and_stale_is_rejected(self):
         p=self.parts[0]

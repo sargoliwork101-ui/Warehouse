@@ -253,6 +253,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const copyDesc = copyOv.querySelector('[aria-label="توضیحات قطعه"]');
   assert(copyDesc, 'copy description field missing');
   assert.strictEqual(copyDesc.value, 'دقیق و کم‌مصرف', 'copy form must carry the source description');
+  // کپیِ بدون هیچ تفاوت: قطعهٔ اصلی نباید در هشدار «مشابه» بیاید (همان قطعه است و فقط شارژ می‌شود)
+  await wait(300);
+  assert(![...copyOv.querySelectorAll('span')].some(x => x.textContent.trim() === 'هشدار: قطعات مشابه یافت شد'), 'exact copy without any difference must not show duplicate warning');
   // ادامهٔ کپی با توضیح متفاوت: ذخیره باید اول دربارهٔ قطعهٔ مشابه بپرسد
   Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(copyDesc, 'توضیح متفاوت برای ثبت جدید');
   copyDesc.dispatchEvent(new w.Event('input', { bubbles: true }));

@@ -240,14 +240,9 @@ def register_parts_routes(app, server_state):
                     conn.rollback()
                     return jsonify({"success": False, "error": "تعداد یا موجودی قطعه نمی‌تواند منفی باشد."}), 400
 
-                # تولید کد قطعه خودکار (اگر جدید باشد)
+                # کد قطعهٔ تازه فقط هنگام درج واقعی ساخته می‌شود (پایین، شاخهٔ ثبت جدا)؛
+                # اگر همین‌جا ساخته شود، هر ادغام/شارژ موجودی یک شمارهٔ کد را بی‌دلیل می‌سوزاند.
                 part_code = d.get("part_code", "")
-                if not part_id and not part_code:
-                    cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
-                    row_cfg = cursor.fetchone()
-                    component_config = json.loads(row_cfg['value']) if row_cfg else {}
-                    prefix = component_config.get(d.get("type"), {}).get("prefix", "PRT")
-                    part_code = next_part_code(cursor, prefix, d.get("type"))
 
                 links = d.get("purchase_links", []); links_json = json.dumps(links[:5]) if isinstance(links, list) else "[]"
 
@@ -307,19 +302,26 @@ def register_parts_routes(app, server_state):
                     # جستجوی نقطه‌ای ایندکس‌شده با dedup_hash + تطبیق دقیق ۷ فیلد برای ایمنی از collision
                     # استثنا: اگر کاربر در فرم ثبت قطعهٔ جدید، متفاوت‌بودن (حتی فقط در توضیحات) را صریحاً تأیید کرده باشد
                     # (force_new_part)، قطعه جدا با کد تازه ثبت می‌شود و روی قطعهٔ قبلی ادغام نمی‌شود.
-                    existing = None
-                    if not d.get("force_new_part"):
-                        cursor.execute(
-                            "SELECT id, quantity, part_code, val, watt, tolerance, package, type, tech, storage_location "
-                            "FROM parts WHERE dedup_hash = %s FOR UPDATE",
-                            (dedup_hash,),
-                        )
-                        candidates = cursor.fetchall()
-                        match_keys = ('val', 'watt', 'tolerance', 'package', 'type', 'tech', 'storage_location')
-                        existing = next(
-                            (row for row in candidates if all((row.get(k) or '') == (payload[k] or '') for k in match_keys)),
-                            None,
-                        )
+                    cursor.execute(
+                        "SELECT id, quantity, part_code, val, watt, tolerance, package, type, tech, storage_location, "
+                        "part_description, list5, list6, list7, list8, list9, list10 "
+                        "FROM parts WHERE dedup_hash = %s FOR UPDATE",
+                        (dedup_hash,),
+                    )
+                    candidates = cursor.fetchall()
+                    match_keys = ('val', 'watt', 'tolerance', 'package', 'type', 'tech', 'storage_location')
+                    # «دوقلوی عیناً یکسان» یعنی هر ۷ فیلد هش + توضیحات و فیلدهای list5..list10 هم برابر باشند؛
+                    # چنین ردیفی حتی با force_new_part هم ادغام می‌شود، چون هیچ مورد متفاوتی وجود ندارد.
+                    identity_keys = match_keys + ('part_description', 'list5', 'list6', 'list7', 'list8', 'list9', 'list10')
+                    exact_match = next(
+                        (row for row in candidates if all((row.get(k) or '') == (payload[k] or '') for k in match_keys)),
+                        None,
+                    )
+                    exact_twin = next(
+                        (row for row in candidates if all((row.get(k) or '') == (payload[k] or '') for k in identity_keys)),
+                        None,
+                    )
+                    existing = exact_twin if d.get("force_new_part") else exact_match
 
                     if existing:
                         # ادغام با موجودی قبلی
@@ -335,6 +337,13 @@ def register_parts_routes(app, server_state):
                         if description:
                             cursor.execute("UPDATE parts SET part_description=%s WHERE id=%s", (description, rid))
                     else:
+                        # کاملاً جدید: حالا که درج واقعی قطعی است، کد تازه از روی آخرین کد همان دسته + ۱ ساخته می‌شود.
+                        if not payload.get('part_code'):
+                            cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+                            row_cfg = cursor.fetchone()
+                            component_config = json.loads(row_cfg['value']) if row_cfg else {}
+                            prefix = component_config.get(payload.get("type"), {}).get("prefix", "PRT")
+                            payload['part_code'] = next_part_code(cursor, prefix, payload.get("type"))
                         # کاملاً جدید با فهرست صریح ستون‌ها
                         final_edit_report = "ثبت اولیه قطعه"
                         cols_sql = ", ".join(_PART_WRITE_COLUMNS)

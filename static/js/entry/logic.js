@@ -183,9 +183,15 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             if (clean(p.type) !== clean(formData.type)) return false;
             if (clean(p.val) !== formFullVal) return false;
             if (formData.pkg && p.package && clean(p.package) !== clean(formData.pkg)) return false;
-            return true;
+            // دست‌کم یک مورد باید متفاوت باشد؛ قطعۀ عیناً یکسان «مشابهِ جدا» نیست و فقط شارژ/ادغام می‌شود.
+            const hasDifference = [
+                [formData.watt, p.watt], [formData.tol, p.tolerance], [formData.pkg, p.package], [formData.tech, p.tech],
+                [formData.location, p.storage_location], [formData.part_description, p.part_description],
+                ...['list5', 'list6', 'list7', 'list8', 'list9', 'list10'].map(k => [formData[k], p[k]])
+            ].some(([a, b]) => clean(a) !== clean(b));
+            return hasDifference;
         });
-    }, [formData.val, formData.unit, formData.pkg, formData.type, partsList, dupCandidates, formData.id]);
+    }, [formData.val, formData.unit, formData.watt, formData.tol, formData.pkg, formData.type, formData.tech, formData.location, formData.part_description, formData.list5, formData.list6, formData.list7, formData.list8, formData.list9, formData.list10, partsList, dupCandidates, formData.id]);
 
     // --- مدیریت شرط‌های جستجو ---
     const addSpecCondition = () => {
@@ -235,7 +241,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
     // --- مدیریت تغییرات فرم ---
     const handleChange = useCallback((key, val) => {
-        if (['val', 'unit', 'pkg', 'type'].includes(key)) setAllowDuplicateNewPart(false);
+        if (['val', 'unit', 'watt', 'tol', 'pkg', 'type', 'tech', 'location', 'part_description', 'list5', 'list6', 'list7', 'list8', 'list9', 'list10'].includes(key)) setAllowDuplicateNewPart(false);
         let v = val;
         if (key === 'qty' || key === 'min_qty') {
             v = val.replace(/[^0-9]/g, '');

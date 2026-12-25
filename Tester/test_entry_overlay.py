@@ -358,6 +358,20 @@ class EntryOverlayStructureTest(unittest.TestCase):
                         'پرسش باید قبل از پیش‌نمایش و صدور کد انجام شود')
         self.assertIn('force_new_part', logic, 'تأیید کاربر باید به سرور برسد تا قطعه جدا با کد تازه ثبت شود (نه ادغام)')
 
+    def test_duplicates_require_at_least_one_difference(self):
+        logic = _read(LOGIC)
+        start = logic.index('const duplicates = useMemo')
+        end = logic.index('// --- مدیریت شرط‌های جستجو ---', start)
+        block = logic[start:end]
+        self.assertIn('hasDifference', block,
+                      'قطعه فقط وقتی در هشدار «مشابه» می‌آید که دست‌کم در یک مورد با فرم متفاوت باشد')
+        for token in ('formData.watt', 'p.watt', 'formData.tol', 'p.tolerance',
+                      'formData.tech', 'p.tech', 'formData.location', 'p.storage_location',
+                      'formData.part_description', 'p.part_description', 'list5', 'list10'):
+            self.assertIn(token, block, f'مقایسهٔ تفاوت باید فیلد ({token}) را هم ببیند')
+        self.assertIn('formData.part_description', block.split('}, [', 1)[1],
+                      'با تغییر توضیحات باید هشدار تکراری دوباره محاسبه شود')
+
     def test_overlay_css_stacks_below_modal_overlay_and_keeps_sticky_search(self):
         css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)
         for selector in (
