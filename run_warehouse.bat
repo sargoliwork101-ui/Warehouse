@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0.."
+cd /d "%~dp0"
 rem Frontend precompile: rebuild static/compiled from static/js when Node.js is available (auto, every run).
 where node >nul 2>nul
 if errorlevel 1 (

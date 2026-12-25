@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / 'tools' / 'safe_config_update.bat'
+SCRIPT = ROOT / 'installer' / 'safe_config_update.bat'
 MARKER = '#__WAREHOUSE_GUARD_PYTHON__'
 
 

@@ -15,7 +15,7 @@ set "WAREHOUSE_LOGGER_REASON="
 
 where powershell.exe >nul 2>nul
 if errorlevel 1 set "WAREHOUSE_LOGGER_REASON=Windows PowerShell was not found"
-if not exist "%WAREHOUSE_BUILD_LOGGER%" set "WAREHOUSE_LOGGER_REASON=tools\build_log.ps1 was not found"
+if not exist "%WAREHOUSE_BUILD_LOGGER%" set "WAREHOUSE_LOGGER_REASON=installer\build_log.ps1 was not found"
 if defined WAREHOUSE_LOGGER_REASON goto :fallback_logging
 
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%WAREHOUSE_BUILD_LOGGER%" -Mode Start

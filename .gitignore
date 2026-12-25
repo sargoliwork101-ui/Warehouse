@@ -36,7 +36,7 @@ nexus_warehouse.db-wal
 # ساخت بانک نمونه با test_fast_inventory / fake_mysql انجام می‌شود، نه با فایل کامیت‌شده.
 nexus_warehouse.db
 # خروجی‌های ساخت EXE و کش پایتون هم در مخزن نیایند.
-installer_config/build/
+installer/build/
 
 # کارهای موقت ممیزی (لاگ‌ها، اسکریپت‌های بازرسی)
 .scratch/

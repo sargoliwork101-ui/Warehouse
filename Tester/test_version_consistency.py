@@ -17,7 +17,7 @@ VERSIONED_FILES = [
     "server/core/services.py",
     "server/core/auth_utils.py",
     "index.html",
-    "installer_config/warehouse-installer.iss",
+    "installer/warehouse-installer.iss",
 ]
 
 HEADER_RE = re.compile(r"نسخه:\s*([0-9]+\.[0-9]+)")

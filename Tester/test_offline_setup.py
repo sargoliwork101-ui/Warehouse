@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class OfflineSetupTest(unittest.TestCase):
     def test_launcher_and_build_scripts_exist(self):
-        for name in ('offline_setup.py','tools/run_warehouse.bat','tools/build_offline.bat','requirements/requirements-offline.txt'):
+        for name in ('offline_setup.py','run_warehouse.bat','installer/build_offline.bat','requirements/requirements-offline.txt'):
             self.assertTrue((ROOT/name).is_file(),name)
         source=(ROOT/'offline_setup.py').read_text(encoding='utf-8')
         self.assertIn('--no-index',source)

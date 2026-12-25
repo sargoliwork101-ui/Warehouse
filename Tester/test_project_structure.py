@@ -53,16 +53,25 @@ class ProjectStructureTest(unittest.TestCase):
                 self.assertFalse(os.path.isfile(os.path.join(ROOT, name)),
                                  f"{name} هنوز در ریشه پراکنده است")
 
-    def test_bat_scripts_live_in_tools_folder(self):
-        """اسکریپت‌های .bat نباید در ریشه پراکنده باشند؛ همه باید در tools/ باشند (۰.۹۴)."""
-        bats = ["build_offline.bat", "configure_database.bat",
-                "reset_users.bat", "run_warehouse.bat"]
+    def test_installer_scripts_live_in_installer_folder(self):
+        """از ۰.۱۴۹ اسکریپت‌های نصب/بیلد در installer/ هستند و فقط فایل اجرای
+        برنامه با درخواست صریح مالک در ریشه است (استثنای قانون ۰.۹۴)."""
+        bats = ["build_all.bat", "build_offline.bat", "build_installer.bat",
+                "configure_database.bat", "reset_users.bat", "safe_config_update.bat"]
         for name in bats:
             with self.subTest(name=name):
-                self.assertTrue(os.path.isfile(os.path.join(ROOT, "tools", name)),
-                                f"tools/{name} موجود نیست")
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, "installer", name)),
+                                f"installer/{name} موجود نیست")
+                self.assertFalse(os.path.isfile(os.path.join(ROOT, "tools", name)),
+                                 f"{name} هنوز در tools/ است")
                 self.assertFalse(os.path.isfile(os.path.join(ROOT, name)),
-                                 f"{name} هنوز در ریشه پراکنده است")
+                                 f"{name} نباید در ریشه باشد")
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "installer", "build_log.ps1")))
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "run_warehouse.bat")),
+                        "run_warehouse.bat باید در ریشهٔ پروژه باشد تا راحت پیدا شود")
+        self.assertFalse(os.path.isfile(os.path.join(ROOT, "tools", "run_warehouse.bat")))
+        self.assertFalse(os.path.isdir(os.path.join(ROOT, "installer_config")),
+                         "installer_config باید در installer/ ادغام شده باشد")
 
     def test_docs_are_grouped_in_docs_folder(self):
         """مستندات نباید در ریشه پراکنده باشند؛ همه باید در docs/ باشند (۰.۹۳)."""

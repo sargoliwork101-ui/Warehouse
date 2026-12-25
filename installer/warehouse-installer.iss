@@ -1,9 +1,9 @@
 ; =============================================================================
-; نسخه: 0.148
-; فایل: installer_config/warehouse-installer.iss
+; نسخه: 0.149
+; فایل: installer/warehouse-installer.iss
 ; تهیه کننده: ------
 ; توضیح: اسکریپت ساخت اینستالر ویندوز با Inno Setup 6 — کاملاً آفلاین.
-; فقط توسط tools/build_installer.bat اجرا می‌شود:
+; فقط توسط installer/build_installer.bat اجرا می‌شود:
 ;   ISCC /DAppVersion=<نسخه> /DSourceDir=<پوشه release\HY-Warehouse-xxx> warehouse-installer.iss
 ; خروجی: release\HY-Warehouse-Setup-<نسخه>.exe
 ; نکته‌ها:

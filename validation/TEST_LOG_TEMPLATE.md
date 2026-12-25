@@ -36,7 +36,7 @@
 
 ## بررسی لاگ‌ها (در صورت خطا)
 
-- [ ] `tools\build_all.log` بررسی/پیوست شد (برای خطای بیلد).
+- [ ] `installer\build_all.log` بررسی/پیوست شد (برای خطای بیلد).
 - [ ] `startup_error.log` کنار `HY-Warehouse.exe` بررسی/پیوست شد (برای خطای بازنشدن EXE).
 - [ ] کنسول مرورگر (`F12 → Console / Network`) بررسی شد.
 

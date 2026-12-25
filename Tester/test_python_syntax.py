@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP_DIRS = {"Tester", "installer_config", "__pycache__", ".git", "static", "backups", "uploads"}
+SKIP_DIRS = {"Tester", "installer", "__pycache__", ".git", "static", "backups", "uploads"}
 
 
 def python_files():

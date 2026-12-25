@@ -2,8 +2,8 @@
 """
 @file  Tester/test_installer_build.py
 @brief ۰.۹۶ — زنجیره ساخت EXE + اینستالر آفلاین (مثل Build-All پروژه ICT Printer):
-       tools/build_all.bat → build_offline.bat + build_installer.bat →
-       installer_config/warehouse-installer.iss (Inno Setup 6).
+       installer/build_all.bat → build_offline.bat + build_installer.bat →
+       installer/warehouse-installer.iss (Inno Setup 6) — از ۰.۱۴۹ همهٔ نصب/بیلد در installer/.
 @note  پیش از ساخت نوشته شد و باید قرمز باشد.
 """
 import re
@@ -15,16 +15,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class InstallerBuildChainTest(unittest.TestCase):
     def test_build_all_calls_both_builds(self):
-        p = ROOT / 'tools' / 'build_all.bat'
-        self.assertTrue(p.is_file(), 'tools/build_all.bat موجود نیست')
+        p = ROOT / 'installer' / 'build_all.bat'
+        self.assertTrue(p.is_file(), 'installer/build_all.bat موجود نیست')
         text = p.read_text(encoding='utf-8', errors='replace')
         self.assertIn('build_offline.bat', text, 'build_all باید ساخت پوشه/EXE را صدا بزند')
         self.assertIn('build_installer.bat', text, 'build_all باید ساخت اینستالر را صدا بزند')
         self.assertIn('cd /d "%~dp0.."', text, 'باید به ریشه پروژه برگردد')
 
     def test_build_installer_finds_iscc_and_iss(self):
-        p = ROOT / 'tools' / 'build_installer.bat'
-        self.assertTrue(p.is_file(), 'tools/build_installer.bat موجود نیست')
+        p = ROOT / 'installer' / 'build_installer.bat'
+        self.assertTrue(p.is_file(), 'installer/build_installer.bat موجود نیست')
         text = p.read_text(encoding='utf-8', errors='replace')
         self.assertIn('ISCC', text, 'مسیر ISCC (Inno Setup 6) جستجو نمی‌شود')
         self.assertIn('warehouse-installer.iss', text, 'اسکریپت iss صدا زده نمی‌شود')
@@ -32,8 +32,8 @@ class InstallerBuildChainTest(unittest.TestCase):
         self.assertNotIn('password', text.lower(), 'نباید رمز در اسکریپت باشد')
 
     def test_inno_script_exists_and_packages_exe(self):
-        p = ROOT / 'installer_config' / 'warehouse-installer.iss'
-        self.assertTrue(p.is_file(), 'installer_config/warehouse-installer.iss موجود نیست')
+        p = ROOT / 'installer' / 'warehouse-installer.iss'
+        self.assertTrue(p.is_file(), 'installer/warehouse-installer.iss موجود نیست')
         text = p.read_text(encoding='utf-8', errors='replace')
         self.assertIn('OutputBaseFilename=HY-Warehouse-Setup-', text)
         self.assertIn('HY-Warehouse.exe', text, 'باید exe ساخته‌شده را نصب کند')
@@ -48,11 +48,11 @@ class InstallerBuildChainTest(unittest.TestCase):
         offline = (ROOT / 'offline_setup.py').read_text(encoding='utf-8')
         self.assertIn("'--name', 'HY-Warehouse'", offline,
                       'نام exe در offline_setup باید HY-Warehouse باشد')
-        iss = (ROOT / 'installer_config' / 'warehouse-installer.iss').read_text(encoding='utf-8')
+        iss = (ROOT / 'installer' / 'warehouse-installer.iss').read_text(encoding='utf-8')
         self.assertIn('HY-Warehouse.exe', iss)
 
     def test_build_logger_records_stderr_and_always_writes_step_footer(self):
-        logger = (ROOT / 'tools' / 'build_log.ps1').read_text(encoding='utf-8')
+        logger = (ROOT / 'installer' / 'build_log.ps1').read_text(encoding='utf-8')
         self.assertIn("$ErrorActionPreference = 'Continue'", logger,
                       'stderr برنامهٔ فرزند نباید اجرای ثبت‌کننده را متوقف کند')
         self.assertIn('finally', logger, 'پایان مرحله باید حتی پس از خطای logger ثبت شود')
@@ -60,7 +60,7 @@ class InstallerBuildChainTest(unittest.TestCase):
         self.assertIn('END exit={1}', logger, 'هر مرحله باید کد خروج نهایی داشته باشد')
 
     def test_uninstall_display_icon_is_declared_once(self):
-        iss = (ROOT / 'installer_config' / 'warehouse-installer.iss').read_text(encoding='utf-8')
+        iss = (ROOT / 'installer' / 'warehouse-installer.iss').read_text(encoding='utf-8')
         directives = re.findall(r'(?im)^\s*UninstallDisplayIcon\s*=\s*(.+?)\s*$', iss)
         self.assertEqual(
             directives,
@@ -69,8 +69,8 @@ class InstallerBuildChainTest(unittest.TestCase):
         )
 
     def test_build_all_recreates_and_streams_full_log(self):
-        bat = (ROOT / 'tools' / 'build_all.bat').read_text(encoding='utf-8')
-        logger_path = ROOT / 'tools' / 'build_log.ps1'
+        bat = (ROOT / 'installer' / 'build_all.bat').read_text(encoding='utf-8')
+        logger_path = ROOT / 'installer' / 'build_log.ps1'
         self.assertTrue(logger_path.is_file(), 'ثبت‌کنندهٔ لاگ ساخت وجود ندارد')
         logger = logger_path.read_text(encoding='utf-8')
         self.assertIn('set "WAREHOUSE_BUILD_LOG=%~dp0build_all.log"', bat)
@@ -93,12 +93,12 @@ class InstallerBuildChainTest(unittest.TestCase):
         self.assertIsNotNone(start, 'حالت شروع لاگ پیدا نشد')
         self.assertRegex(start.group(1), r'Tee-Object\s+-FilePath\s+\$script:LogPath(?!\s+-Append)')
         for name in ('build_offline.bat', 'build_installer.bat'):
-            child = (ROOT / 'tools' / name).read_text(encoding='utf-8')
+            child = (ROOT / 'installer' / name).read_text(encoding='utf-8')
             self.assertIn('if not defined WAREHOUSE_BUILD_ALL pause', child)
         self.assertIn('*.log', (ROOT / '.gitignore').read_text(encoding='utf-8'))
 
     def test_build_logger_unwraps_native_stderr_and_colors_semantically(self):
-        logger = (ROOT / 'tools' / 'build_log.ps1').read_text(encoding='utf-8')
+        logger = (ROOT / 'installer' / 'build_log.ps1').read_text(encoding='utf-8')
         # خطاهای کاذب قرمز PowerShell 5.1 برای stderr عادی (مثل INFO های PyInstaller) نباید رخ دهند
         self.assertIn('System.Management.Automation.ErrorRecord', logger,
                       'باید ErrorRecord ناشی از 2>&1 در PowerShell 5.1 به متن خام تبدیل شود')
@@ -138,8 +138,8 @@ class InstallerBuildChainTest(unittest.TestCase):
         self.assertEqual(logger.count('('), logger.count(')'), 'تعداد پرانتزهای build_log.ps1 متوازن نیست')
 
     def test_build_all_avoids_duplicate_plain_banners_when_color_logger_active(self):
-        bat = (ROOT / 'tools' / 'build_all.bat').read_text(encoding='utf-8')
-        logger = (ROOT / 'tools' / 'build_log.ps1').read_text(encoding='utf-8')
+        bat = (ROOT / 'installer' / 'build_all.bat').read_text(encoding='utf-8')
+        logger = (ROOT / 'installer' / 'build_log.ps1').read_text(encoding='utf-8')
         self.assertIn('if defined WAREHOUSE_BUILD_NO_TEE echo Build EXE and offline installer', bat)
         self.assertIn('if defined WAREHOUSE_BUILD_NO_TEE echo Step 1 of 2:', bat)
         self.assertIn('if defined WAREHOUSE_BUILD_NO_TEE echo Step 2 of 2:', bat)

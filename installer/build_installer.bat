@@ -46,7 +46,7 @@ if not defined APPVER (
   exit /b 1
 )
 
-"%ISCC%" /DAppVersion=%APPVER% "/DSourceDir=%CD%\%SRCDIR%" "%~dp0..\installer_config\warehouse-installer.iss"
+"%ISCC%" /DAppVersion=%APPVER% "/DSourceDir=%CD%\%SRCDIR%" "%~dp0..\installer\warehouse-installer.iss"
 if errorlevel 1 (
   echo [ERROR] Installer build failed.
   if not defined WAREHOUSE_BUILD_ALL pause

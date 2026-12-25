@@ -38,7 +38,8 @@ class DocsAccuracyTest(unittest.TestCase):
                        "گزارش ICT", "`fix.py`", "در انتهای [HISTORY.md]"):
             with self.subTest(absent=absent):
                 self.assertNotIn(absent, rules)
-        for present in ("Lucide", "Tailwind", "static/libs/", "بالای بخش «تغییرات»"):
+        for present in ("Lucide", "Tailwind", "static/libs/", "بالای بخش «تغییرات»",
+                          "هیچ تغییری فقط روی دستگاه عامل نماند"):
             with self.subTest(present=present):
                 self.assertIn(present, rules)
 
@@ -99,6 +100,25 @@ class DocsAccuracyTest(unittest.TestCase):
         gemini_head = "\n".join(read("docs/Readme Gemini.txt").splitlines()[:4])
         self.assertIn("WORK_RULES.md", gemini_head)
         self.assertIn("مرجع جاری", gemini_head)
+
+    def test_installer_layout_and_manual_files(self):
+        # از ۰.۱۴۹: اجرای برنامه در ریشه، نصب/بیلد در installer/، و محل دو جای‌گذاری دستی در سند installer ثبت است.
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "run_warehouse.bat")))
+        self.assertFalse(os.path.isfile(os.path.join(ROOT, "tools", "run_warehouse.bat")))
+        self.assertFalse(os.path.isdir(os.path.join(ROOT, "installer_config")))
+        for rel in ("installer/build_all.bat", "installer/build_installer.bat",
+                    "installer/build_log.ps1", "installer/warehouse-installer.iss",
+                    "installer/safe_config_update.bat", "installer/configure_database.bat"):
+            with self.subTest(rel=rel):
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, rel)), f"{rel} نیست")
+        run_bat = read("run_warehouse.bat")
+        self.assertIn('cd /d "%~dp0"', run_bat)
+        self.assertNotIn('cd /d "%~dp0.."', run_bat)
+        manual = read("installer/README.md")
+        for present in ("vendor\\mysql\\bin\\mysqld.exe", "mysql-8.0.x-winx64.zip",
+                        "server_config.json", "server_config.secure.json"):
+            with self.subTest(present=present):
+                self.assertIn(present, manual)
 
     def test_user_guide_matches_setup_wizard_buttons(self):
         guide = read("static/js/core/user-guide.jsx")

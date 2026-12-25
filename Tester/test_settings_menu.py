@@ -88,11 +88,11 @@ class WindowRuntimeIconTest(unittest.TestCase):
 
 class AppIconTest(unittest.TestCase):
     def test_ico_exists_and_is_wired(self):
-        ico = ROOT / 'installer_config' / 'warehouse.ico'
+        ico = ROOT / 'installer' / 'warehouse.ico'
         self.assertTrue(ico.exists() and ico.stat().st_size > 1000, 'warehouse.ico ساخته نشده')
         setup = (ROOT / 'offline_setup.py').read_text(encoding='utf-8')
         self.assertIn("'--icon'", setup, 'دستور PyInstaller آیکون ندارد')
-        iss = (ROOT / 'installer_config' / 'warehouse-installer.iss').read_text(encoding='utf-8')
+        iss = (ROOT / 'installer' / 'warehouse-installer.iss').read_text(encoding='utf-8')
         self.assertIn('SetupIconFile', iss, 'نصب‌کننده آیکون ندارد')
 
     def test_browser_favicon_is_local_logo(self):
