@@ -377,7 +377,9 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         } catch(e) { notify.show('خطای سرور', 'خطا در برقراری ارتباط با سرور.', 'error'); }
     };
 
-    const handleEdit = (p) => {
+    // پرکردن فرم ورود از روی یک قطعهٔ موجود؛ با asCopy=true همان مشخصات در فرم قطعهٔ جدید می‌نشیند
+    // (بدون کد و شناسهٔ قطعهٔ اصلی، با تعداد خالی و تاریخ امروز) تا نسخهٔ تازه‌ای از روی آن ساخته و اصلاح شود.
+    const fillFormFromPart = (p, asCopy = false) => {
         let category = p.type || "Resistor"; 
         if (!globalConfig?.[category]) {
             if (p.val.includes("F")) category = "Capacitor";
@@ -421,10 +423,15 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             invoice_number: p.invoice_number, 
             part_code: p.part_code,
             list5: p.list5 || "", list6: p.list6 || "", list7: p.list7 || "", 
-            list8: p.list8 || "", list9: p.list9 || "", list10: p.list10 || ""
+            list8: p.list8 || "", list9: p.list9 || "", list10: p.list10 || "",
+            ...(asCopy ? { id: null, part_code: '', qty: '', date: getJalaliDate() } : {})
         });
         setErrors({});
     };
+
+    const handleEdit = (p) => fillFormFromPart(p, false);
+
+    const handleCopy = (p) => fillFormFromPart(p, true);
 
     const handleDelete = async (id) => { 
         const confirmed = await dialog.ask("حذف قطعه", "آیا از حذف این قطعه از انبار اطمینان دارید؟", "danger");
@@ -477,7 +484,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         handleChange, preventNonNumeric,
         handleAddLink, handleRemoveLink,
         handleSubmit, handleFinalSubmit,
-        handleEdit, handleDelete,
+        handleEdit, handleCopy, handleDelete,
         resetForm,
         getLabel, isVisible
     };

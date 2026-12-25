@@ -231,6 +231,31 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   clickBtn('بستن فرم ورود', freshOv);
   await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'fresh overlay closed cleanly');
 
+  // ۷ج. کپی قطعه: فرم قطعهٔ جدید با مشخصات کامل قطعهٔ اصلی، کد خالی و تعداد خالی
+  const copyRow = d.querySelector('[data-testid="entry-part-row"]');
+  assert(copyRow, 'seed row missing for copy scenario');
+  const copySeedVal = [...copyRow.querySelectorAll('span')].find(s => s.className.includes('text-lg')).textContent.trim();
+  const copyBtn = copyRow.querySelector('button[aria-label="کپی قطعه"]');
+  assert(copyBtn, 'copy button missing before delete in row actions');
+  copyBtn.click();
+  const copyOv = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'copy overlay open');
+  assert(copyOv.textContent.includes('ثبت قطعه جدید'), 'copy must open as a new-part form, not edit');
+  assertPendingCode(copyOv);
+  const copyValInp = [...copyOv.querySelectorAll('label')].find(l => l.textContent.includes('مقدار (Value)')).parentElement.querySelector('input');
+  assert.strictEqual(copyValInp.value, copySeedVal.slice(0, -1), 'copy form must carry the source value without unit suffix');
+  const copyQtyInp = [...copyOv.querySelectorAll('label')].find(l => l.textContent.trim() === 'تعداد *').parentElement.querySelector('input');
+  assert.strictEqual(copyQtyInp.value, '', 'copy form quantity must start empty so stock is not duplicated by accident');
+  const copyPriceInp = [...copyOv.querySelectorAll('label')].find(l => l.textContent.includes('قیمت قطعه')).parentElement.querySelector('input');
+  assert.strictEqual(copyPriceInp.value, '1,500', 'copy form must carry the source price');
+  const copyVendorSel = [...copyOv.querySelectorAll('label')].find(l => l.textContent.includes('نام فروشنده')).parentElement.querySelector('select');
+  assert(copyVendorSel, 'copy vendor select missing');
+  assert.strictEqual(copyVendorSel.value, 'فروشنده تست', 'copy form must carry the source vendor');
+  const copyDesc = copyOv.querySelector('[aria-label="توضیحات قطعه"]');
+  assert(copyDesc, 'copy description field missing');
+  assert.strictEqual(copyDesc.value, 'دقیق و کم‌مصرف', 'copy form must carry the source description');
+  clickBtn('بستن فرم ورود', copyOv);
+  await waitFor(() => !d.querySelector('[data-testid="entry-form-overlay"]'), 'copy overlay closed cleanly');
+
   // ۸. سبد ورود و برگه‌های ورود همچنان در دسترس‌اند
   assert(d.body.textContent.includes('سبد ورود (0)'), 'basket button missing');
   assert(d.body.textContent.includes('برگه‌های ورود و چاپ مجدد'), 'receipts button missing');

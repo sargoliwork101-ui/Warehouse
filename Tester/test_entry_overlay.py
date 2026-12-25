@@ -318,6 +318,26 @@ class EntryOverlayStructureTest(unittest.TestCase):
         ):
             self.assertIn(token, card, f'کارت قطعهٔ مشابه باید اطلاعات کامل قطعه را نشان دهد ({token})')
 
+    def test_copy_action_before_delete_and_copy_form_is_new_part(self):
+        page = _read(PAGE)
+        row_start = page.index('data-testid="entry-part-row"')
+        row_region = page[row_start:row_start + 12000]
+        positions = [row_region.index(marker) for marker in (
+            'aria-label="افزودن موجودی"',
+            'aria-label="ویرایش"',
+            'aria-label="کپی قطعه"',
+            'aria-label="حذف"',
+        )]
+        self.assertEqual(positions, sorted(positions),
+                         'ترتیب عملیات هر ردیف باید افزودن موجودی ← ویرایش ← کپی ← حذف باشد؛ کپی درست قبل از سطل زباله است')
+        self.assertIn('openCopyOverlay', page)
+        self.assertIn('handleCopy', page)
+
+        logic = _read(LOGIC)
+        self.assertIn("asCopy ? { id: null, part_code: '', qty: '', date: getJalaliDate() }", logic,
+                      'کپی باید قطعهٔ جدید بسازد: کد خالی (ساخته‌شدن هنگام ذخیره)، تعداد خالی و تاریخ امروز')
+        self.assertIn('handleCopy', logic)
+
     def test_overlay_css_stacks_below_modal_overlay_and_keeps_sticky_search(self):
         css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)
         for selector in (

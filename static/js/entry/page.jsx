@@ -63,7 +63,7 @@ const EntryPage = (props) => {
         linkInput, setLinkInput, duplicates, filteredParts, entrySearch, loadData, categoryOptions,
         vendorOptions, locationOptions, currentConfig,
         handleChange, preventNonNumeric, handleAddLink, handleRemoveLink,
-        handleSubmit, handleFinalSubmit, handleEdit, handleDelete,
+        handleSubmit, handleFinalSubmit, handleEdit, handleCopy, handleDelete,
         resetForm, getLabel, isVisible,
     } = logic;
 
@@ -110,6 +110,13 @@ const EntryPage = (props) => {
         captureBaselineRef.current = true;
         setIsFormOpen(true);
     }, [handleEdit]);
+
+    // کپی قطعه: همان مشخصات قطعهٔ اصلی در فرم قطعهٔ جدید (بدون کد و تعداد) تا اصلاح و با کد تازه ثبت شود.
+    const openCopyOverlay = useCallback((part) => {
+        handleCopy(part);
+        captureBaselineRef.current = true;
+        setIsFormOpen(true);
+    }, [handleCopy]);
 
     // دابل‌کلیک روی خود ردیف فرم ویرایش را باز می‌کند؛ روی کنترل‌های داخل ردیف اثر ندارد.
     // در حالت مقایسه، کلیک روی ردیف انتخابش می‌کند و ویرایش با دابل‌کلیک غیرفعال است.
@@ -451,8 +458,9 @@ const EntryPage = (props) => {
                                                     </div>
                                                     <div className="col-span-1 flex justify-center gap-1">
                                                         <button onClick={(e) => { e.stopPropagation(); setEntrySelection(p); }} disabled={!serverStatus} title="افزودن موجودی" aria-label="افزودن موجودی" className="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></button>
-                                                        <button onClick={(e) => { e.stopPropagation(); openEditOverlay(p); }} disabled={!serverStatus} title="ویرایش" className="w-7 h-7 rounded-full bg-nexus-primary/20 text-nexus-primary hover:bg-nexus-primary hover:text-white flex items-center justify-center transition-all shadow-lg hover:shadow-primary/50 disabled:opacity-30 disabled:cursor-not-allowed"><i data-lucide="pencil" className="w-5 h-5"></i></button>
-                                                        <button onClick={(e) => { e.stopPropagation(); handleDelete(p.id); }} disabled={!serverStatus} title="حذف" className="w-7 h-7 rounded-full bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"><i data-lucide="trash-2" className="w-5 h-5"></i></button>
+                                                        <button onClick={(e) => { e.stopPropagation(); openEditOverlay(p); }} disabled={!serverStatus} title="ویرایش" aria-label="ویرایش" className="w-7 h-7 rounded-full bg-nexus-primary/20 text-nexus-primary hover:bg-nexus-primary hover:text-white flex items-center justify-center transition-all shadow-lg hover:shadow-primary/50 disabled:opacity-30 disabled:cursor-not-allowed"><i data-lucide="pencil" className="w-5 h-5"></i></button>
+                                                        <button onClick={(e) => { e.stopPropagation(); openCopyOverlay(p); }} disabled={!serverStatus} title="کپی قطعه" aria-label="کپی قطعه" className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 hover:bg-amber-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed shrink-0"><svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg></button>
+                                                        <button onClick={(e) => { e.stopPropagation(); handleDelete(p.id); }} disabled={!serverStatus} title="حذف" aria-label="حذف" className="w-7 h-7 rounded-full bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"><i data-lucide="trash-2" className="w-5 h-5"></i></button>
                                                     </div>
                                                 </div>
                                             );
