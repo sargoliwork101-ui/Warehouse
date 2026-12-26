@@ -236,24 +236,53 @@ def _valid_quote(value):
 
 
 def parse_alanchand(html):
-    """Read the Tehran cash USD sell column from the site's English IRR table."""
+    """Read the Tehran cash USD sell price from alanchand.
+
+    The site serves an English IRR page (`/en/...`, sell/buy) and a Persian toman page
+    (`/...`, فروش/خرید, prices already in toman); with a Persian `Accept-Language` the
+    server may answer the fa variant even for the /en URL, so both shapes are accepted
+    and the page unit decides the conversion (۰.۱۷۳). Table first, hero card as fallback.
+    """
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(html, 'html.parser')
-    if not re.search(r'\bIRR\b', soup.get_text(' ', strip=True)):
+    text = soup.get_text(' ', strip=True)
+    if re.search(r'\bIRR\b', text):
+        divisor = 10
+    elif 'تومان' in text:
+        divisor = 1
+    elif 'ریال' in text:
+        divisor = 10
+    else:
         return None
+    usd_link = re.compile(r'^(?:https://(?:www\.)?alanchand\.com)?/(?:en/)?currencies-price/usd/?$')
+
+    def _cell_value(cell):
+        raw = cell.get_text('', strip=True).replace(' ', '').replace('\u200c', '')
+        return _valid_quote(raw)
+
     for table in soup.find_all('table'):
-        headers = [th.get_text(' ', strip=True).lower() for th in table.find_all('th')]
-        if len(headers) < 3 or headers[1:3] != ['sell', 'buy']:
+        headers = [' '.join(th.get_text(' ', strip=True).lower().replace('\u200c', ' ').split())
+                   for th in table.find_all('th')]
+        sell_idx = next((i for i, h in enumerate(headers) if h in ('sell', 'فروش')), None)
+        if sell_idx is None or len(headers) < 3:
             continue
         for row in table.find_all('tr'):
             cells = row.find_all('td', recursive=False)
-            if len(cells) < 3:
+            if len(cells) <= sell_idx:
                 continue
-            link = cells[0].find('a', href=re.compile(r'^(?:https://alanchand\.com)?/en/currencies-price/usd/?$'))
-            if not link:
+            if not cells[0].find('a', href=usd_link):
                 continue
-            rial = _valid_quote(cells[1].get_text(' ', strip=True))
-            return rial / 10 if rial is not None else None
+            value = _cell_value(cells[sell_idx])
+            if value is not None:
+                return value / divisor
+    for link in soup.find_all('a', href=usd_link):
+        card_text = link.get_text(' ', strip=True)
+        match = re.search(r'(?:sell price|قیمت فروش)[^0-9۰-۹]{0,40}([0-9۰-۹][0-9۰-۹,٬]*)',
+                          card_text, re.IGNORECASE)
+        if match:
+            value = _valid_quote(match.group(1))
+            if value is not None:
+                return value / divisor
     return None
 
 

@@ -15,6 +15,27 @@ class MultiUsdSourceTest(unittest.TestCase):
         self.assertIsNone(parse_alanchand(html.replace('/usd"', '/usd-hav"')))
         # لینک‌ها ممکن است با دامنهٔ کامل بیایند (نه نسبی)؛ پارسر نباید به خاطرشان کور شود
         self.assertEqual(parse_alanchand(html.replace('href="/en/currencies-price/usd"', 'href="https://alanchand.com/en/currencies-price/usd"')), 294100)
+        # لینک با دامنهٔ www هم باید خوانده شود (۰.۱۷۳)
+        self.assertEqual(parse_alanchand(html.replace('href="/en/currencies-price/usd"', 'href="https://www.alanchand.com/en/currencies-price/usd"')), 294100)
+
+    def test_alanchand_reads_persian_page_in_toman_without_dividing(self):
+        # صفحهٔ فارسی سایت (وقتی سرور با Accept-Language فارسی نسخهٔ fa می‌دهد):
+        # هدرهای فروش/خرید، واحد تومان (بدون تقسیم بر ۱۰) و لینک بدون پیشوند /en.
+        from server.core.usd_sources import parse_alanchand
+        html = '''<html><h2>اسکناس · تومان</h2><table><thead><tr><th>ارز</th><th>فروش</th><th>خرید</th><th>تغییر</th></tr></thead>
+        <tbody><tr><td><a href="/currencies-price/usd-hav">حواله دلار آمریکا USD-HAV</a></td><td>۲۸۸٬۷۰۰</td><td>۲۸۵٬۸۰۰</td><td>−۰٫۲۸٪</td></tr>
+        <tr><td><a href="/currencies-price/usd">دلار آمریکا USD</a></td><td>۲۸۹٬۴۰۰</td><td>۲۸۶٬۵۰۰</td><td>−۰٫۲۸٪</td></tr></tbody></table></html>'''
+        self.assertEqual(parse_alanchand(html), 289400)  # تومان است، تقسیم بر ۱۰ نمی‌شود
+
+    def test_alanchand_hero_card_fallback_when_table_missing(self):
+        # پشتیبان کارت قیمت بالای صفحه: اگر جدول عوض شود، قیمت فروش از متن کارت خوانده می‌شود
+        from server.core.usd_sources import parse_alanchand
+        en = '''<html><body><a href="/en/currencies-price/usd">Free-market US dollar Sell price · Tehran free market
+        <strong>2,894,000</strong> IRR Buy price <strong>2,865,000</strong></a></body></html>'''
+        self.assertEqual(parse_alanchand(en), 289400)
+        fa = '''<html><body><a href="/currencies-price/usd">قیمت دلار آزاد قیمت فروش · بازار آزاد تهران
+        <strong>۲۸۹٬۴۰۰</strong> تومان قیمت خرید <strong>۲۸۶٬۵۰۰</strong></a></body></html>'''
+        self.assertEqual(parse_alanchand(fa), 289400)
 
     def test_tgju_rejects_unrelated_numbers(self):
         from server.core.usd_sources import parse_tgju
