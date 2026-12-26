@@ -61,21 +61,32 @@ def _too_many_attempts_response():
     }), 429
 
 
-def _required_module_for(path: str, method: str) -> str | None:
-    """ماژول لازم برای یک مسیر API؛ None یعنی فقط «لایسنس فعال» کافی است."""
+def _required_modules_for(path: str, method: str) -> tuple[str, ...]:
+    """ماژول‌های لازم برای یک مسیر API؛ خالی یعنی فقط «لایسنس فعال» کافی است.
+
+    اگر چند ماژول برگردد، فعال‌بودن دست‌کم یکی از آن‌ها کافی است (۰.۱۷۵):
+    فهرست قطعات خوراک ورود/برداشت/موجودی/پروژه‌هاست، پس فقط بستهٔ تنهاییِ
+    «تنظیمات سرور» آن را نمی‌خواند. ویرایش/حذف گزارش تاریخچه موجودی را
+    دست‌کاری می‌کند، پس ماژول inventory می‌خواهد؛ مشاهدهٔ تاریخچه هرچند
+    با هر لایسنس فعال باز می‌ماند (تصمیم طراحی ۰.۱۶۹).
+    """
     if path.startswith('/api/admin/server-settings') or path.startswith('/api/admin/allowed-origins'):
-        return 'server'
+        return ('server',)
     if path.startswith('/api/projects'):
-        return 'projects'
+        return ('projects',)
     if path == '/api/save' or path.startswith('/api/entry-receipts'):
-        return 'entry'
+        return ('entry',)
     if path.startswith('/api/delete/'):
-        return 'entry'
+        return ('entry',)
     if path == '/api/withdraw':
-        return 'withdraw'
+        return ('withdraw',)
     if path == '/api/inventory/stats':
-        return 'inventory'
-    return None
+        return ('inventory',)
+    if path == '/api/parts':
+        return ('entry', 'withdraw', 'inventory', 'projects')
+    if path == '/api/log/update' or path.startswith('/api/log/delete/'):
+        return ('inventory',)
+    return ()
 
 
 def _license_error_response(exc: LicenseError):
@@ -111,12 +122,15 @@ def register_license_routes(app, server_state):
                 "supportPhone": phone,
             }), 402
 
-        required = _required_module_for(request.path, request.method)
-        if required is not None:
-            entry = (status.get('modules') or {}).get(required) or {}
-            if not entry.get('active'):
+        required_modules = _required_modules_for(request.path, request.method)
+        modules_status = status.get('modules') or {}
+        if required_modules and not any(
+                (modules_status.get(module_id) or {}).get('active')
+                for module_id in required_modules):
+            phone = status.get('supportPhone') or ''
+            if len(required_modules) == 1:
+                required = required_modules[0]
                 label = MODULE_LABELS_FA.get(required, required)
-                phone = status.get('supportPhone') or ''
                 return jsonify({
                     "success": False,
                     "message": (
@@ -128,6 +142,19 @@ def register_license_routes(app, server_state):
                     "module": required,
                     "supportPhone": phone,
                 }), 402
+            labels = "، ".join(MODULE_LABELS_FA.get(module_id, module_id) for module_id in required_modules)
+            return jsonify({
+                "success": False,
+                "message": (
+                    f"برای خواندن فهرست قطعات، دست‌کم یکی از بخش‌های «{labels}» باید لایسنس فعال داشته باشد. "
+                    f"برای تهیه یا تمدید لایسنس با شمارهٔ {phone} تماس بگیرید."
+                ),
+                "error": "MODULE_PARTS_REQUIRED",
+                "code": "MODULE_PARTS_REQUIRED",
+                "module": "parts",
+                "requiredModules": list(required_modules),
+                "supportPhone": phone,
+            }), 402
         return None
 
     @app.route('/api/license/status', methods=['GET'])

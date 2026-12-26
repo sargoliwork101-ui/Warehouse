@@ -9,9 +9,11 @@ SECURITY ARCHITECTURE (v4.17):
   customer directory (`seller_customers.json`), and issued history (`issued_licenses.json`)
   are stored OUTSIDE this Git repository in:
   `~/.hy-warehouse-seller/`
-- Only the 32-byte PUBLIC verification key is synced into `comic_studio/_public_key.py`
-  (and compiled into the HY-Warehouse executable), so even full reverse-engineering of a
-  customer `.exe` can NEVER forge a license key for any PC.
+- Only the 32-byte PUBLIC verification key is synced into `server/core/_public_key.py`
+  (and compiled into the HY-Warehouse executable), so a customer cannot forge a license
+  key for the *unmodified* app on any PC. A determined owner can still patch their local
+  `.exe` (its embedded public key / verifier lives on their machine), so offline licensing
+  stops key sharing and casual tampering — it cannot stop a skilled reverse engineer.
 """
 
 from __future__ import annotations

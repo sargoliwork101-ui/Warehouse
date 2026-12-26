@@ -229,6 +229,50 @@ class LicenseRoutesTest(unittest.TestCase):
         resp = self.client.get("/api/admin/allowed-origins", headers=self.headers)
         self.assertNotEqual(resp.status_code, 402)
 
+    def test_server_only_cannot_read_parts_or_rewrite_log(self):
+        # بهینه‌سازی ۰.۱۷۵: بستهٔ «تنظیمات سرور» به‌تنهایی نباید فهرست قطعات را
+        # بخواند یا با ویرایش/حذف گزارش‌ها موجودی را دست‌کاری کند؛ ولی مشاهدهٔ
+        # تاریخچه با هر لایسنس فعال (طراحی ۰.۱۶۹) همچنان از دروازه رد می‌شود.
+        server_token = self._issue(modules=guard.expand_license_packages(
+            {"server": {"plan": "lifetime"}}))
+        self.assertEqual(
+            self.client.post("/api/license/activate", json={"token": server_token}).status_code, 200)
+
+        resp = self.client.get("/api/parts", headers=self.headers)
+        self.assertEqual(resp.status_code, 402)
+        self.assertEqual(resp.get_json()["code"], "MODULE_PARTS_REQUIRED")
+
+        resp = self.client.post("/api/log/update", json={}, headers=self.headers)
+        self.assertEqual(resp.status_code, 402)
+        self.assertEqual(resp.get_json()["code"], "MODULE_INVENTORY_REQUIRED")
+
+        resp = self.client.delete("/api/log/delete/1", headers=self.headers)
+        self.assertEqual(resp.status_code, 402)
+        self.assertEqual(resp.get_json()["code"], "MODULE_INVENTORY_REQUIRED")
+
+        resp = self.client.get("/api/log", headers=self.headers)
+        self.assertNotEqual(resp.status_code, 402)
+
+        inventory_token = self._issue(modules=guard.expand_license_packages(
+            {"inventory": {"plan": "lifetime"}}))
+        self.assertEqual(
+            self.client.post("/api/license/activate", json={"token": inventory_token}).status_code, 200)
+        resp = self.client.get("/api/parts", headers=self.headers)
+        self.assertNotEqual(resp.status_code, 402)
+        resp = self.client.post("/api/log/update", json={}, headers=self.headers)
+        self.assertNotEqual(resp.status_code, 402)
+
+    def test_password_reset_code_swapped_prefix_cannot_activate(self):
+        # همان دورزدنی هسته از مسیر HTTP: کد بازنشانی با پیشوند CLIC1 نباید فعال شود.
+        guard._AUTO_TRIAL_ENABLED = False
+        reset_token = guard.issue_password_reset_token(
+            private_seed_hex=self._seed.hex(), hardware_id=self.hwid)
+        swapped = "CLIC1." + reset_token.split(".", 1)[1]
+        resp = self.client.post("/api/license/activate", json={"token": swapped})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.get_json()["code"], "WRONG_TOKEN_TYPE")
+        self.assertFalse(self.client.get("/api/license/status").get_json()["licensed"])
+
     # ------------------------------------------------------- reset admin password
     def test_reset_admin_password_requires_paid_license(self):
         # در دورهٔ آزمایشی کد بازنشانی صادر نمی‌شود (مثل ICT)

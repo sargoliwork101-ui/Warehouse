@@ -5,13 +5,18 @@ Security architecture (Model 1 Offline Asymmetric Modular Licensing — اقتب
    Only the 32-byte public verification key is shipped in `_public_key.py`; without the
    seller's 256-byte master root (kept only in the seller vault, see `license_tool/`),
    forging a license key (`CLIC1....`) for any System Code or module combination is
-   mathematically infeasible.
+   mathematically infeasible *for the unmodified client*. A determined owner of the
+   machine can always patch a purely local/offline client, so this layer stops key
+   sharing and casual tampering, not a skilled reverse engineer (0.175 note).
 2. Composite Hardware System Code (`CS4-XXXX-XXXX-XXXX-XXXX`) derived from stable OS and
    motherboard/CPU identifiers (Windows Registry MachineGuid + SMBIOS/CPU identifiers, or
    Linux/macOS machine-id + architecture), unaffected by USB drives or network changes.
 3. Automatic one-time 24-Hour Trial on first launch, anchored across multiple HMAC-signed
    locations (primary license store + roaming profile anchor + Windows HKCU Registry when on
-   Windows) so deleting files or rolling back the Windows clock cannot reset the 24h trial.
+   Windows + an opportunistic machine-wide ProgramData anchor since 0.175) so deleting a
+   single file or rolling back the Windows clock cannot reset the 24h trial. Deleting every
+   anchor (or an admin who owns the machine) can still reset it — offline local licensing
+   raises the bar, it does not make bypass impossible.
 4. Independent Per-Module Licensing (`entry`, `withdraw`, `inventory`, `projects` — ورود قطعه،
    برداشت قطعه، موجودی و آمار، پروژه‌ها): a single `CLIC1.` signed code can activate any
    subset of the modules, each with its own independent duration (`lifetime` or exact
@@ -406,6 +411,10 @@ _TOKEN_PREFIX = "CLIC1"
 # پیشوند جدا دارد تا با کلید لایسنس قاطی نشود و فقط «پاک‌کردن رمز» را مجاز کند.
 RESET_TOKEN_PREFIX = "HAYAR1"
 RESET_TOKEN_PURPOSE = "pwd_reset"
+# نوع توکن داخل بدنهٔ امضاشده می‌نشیند (۰.۱۷۵) تا پیشوند بیرونی قابل جعل نباشد:
+# کد بازنشانی HAYAR1 را نمی‌شود با عوض‌کردن پیشوند به CLIC1 تبدیل کرد.
+LICENSE_TOKEN_TYPE = "license"
+RESET_TOKEN_TYPE = "pwd_reset"
 RESET_TOKEN_DEFAULT_TTL_SEC = 24 * 3600
 _SIGNING_DOMAIN = b"Warehouse-License-v1:"
 CLOCK_DRIFT_TOLERANCE_SEC = 600  # 10 minutes tolerance for minor NTP clock adjustments
@@ -704,6 +713,7 @@ def issue_license_token(
     lid = str(license_id or secrets.token_hex(5)).strip()[:24]
     payload: dict[str, Any] = {
         "v": 1,
+        "typ": LICENSE_TOKEN_TYPE,
         "hid": norm_hwid,
         "holder": clean_holder,
         "plan": top_plan,
@@ -741,6 +751,7 @@ def issue_password_reset_token(
     iat = int(issued_at if issued_at is not None else time.time())
     payload: dict[str, Any] = {
         "v": 1,
+        "typ": RESET_TOKEN_TYPE,
         "hid": normalize_hardware_id(hardware_id),
         "iat": iat,
         "exp": iat + max(60, int(ttl_sec)),
@@ -789,6 +800,13 @@ def verify_password_reset_token(
         raise LicenseError("کد بازنشانی رمز معتبر نیست.", code="MALFORMED_RESET_TOKEN", status_code=400) from exc
     if not isinstance(payload, dict) or payload.get("v") != 1:
         raise LicenseError("نسخهٔ کد بازنشانی پشتیبانی نمی‌شود.", code="UNSUPPORTED_RESET_VERSION", status_code=400)
+    payload_type = str(payload.get("typ") or "").strip().lower()
+    if payload_type and payload_type != RESET_TOKEN_TYPE:
+        raise LicenseError(
+            "این توکن برای فعال‌سازی لایسنس صادر شده است، نه بازنشانی رمز.",
+            code="WRONG_TOKEN_TYPE",
+            status_code=400,
+        )
     if str(payload.get("purpose") or "") != RESET_TOKEN_PURPOSE:
         raise LicenseError("این کد برای بازنشانی رمز صادر نشده است.", code="WRONG_RESET_PURPOSE", status_code=400)
     token_hwid = normalize_hardware_id(str(payload.get("hid") or ""))
@@ -888,6 +906,22 @@ def verify_license_token(
         raise LicenseError("محتوای کلید لایسنس نامعتبر است.", code="MALFORMED_PAYLOAD", status_code=400) from exc
     if not isinstance(payload, dict) or payload.get("v") != 1:
         raise LicenseError("نسخهٔ کلید لایسنس پشتیبانی نمی‌شود.", code="UNSUPPORTED_VERSION", status_code=400)
+    # ۰.۱۷۵: توکن نوع دیگر (مثلاً کد بازنشانی رمز) هرگز لایسنس نمی‌شود؛ وجود
+    # از typ یا purpose داخل بدنهٔ امضاشده خوانده می‌شود، نه از پیشوند قابل‌تغییر.
+    # کلیدهای قدیمی پیش از ۰.۱۷۵ typ ندارند و purpose هم ندارند، پس سازگار می‌مانند.
+    payload_type = str(payload.get("typ") or "").strip().lower()
+    if payload_type and payload_type != LICENSE_TOKEN_TYPE:
+        raise LicenseError(
+            "این کد برای فعال‌سازی لایسنس صادر نشده است.",
+            code="WRONG_TOKEN_TYPE",
+            status_code=400,
+        )
+    if str(payload.get("purpose") or "").strip():
+        raise LicenseError(
+            "این کد برای فعال‌سازی لایسنس صادر نشده است.",
+            code="WRONG_TOKEN_TYPE",
+            status_code=400,
+        )
 
     token_hwid = normalize_hardware_id(str(payload.get("hid") or ""))
     local_hwid = normalize_hardware_id(expected_hardware_id or compute_hardware_id())
@@ -973,7 +1007,13 @@ def verify_license_token(
 # Persistent License State, 24h Auto-Trial, Anti-Rollback & Local Password
 # ---------------------------------------------------------------------------
 def _env_license_dir() -> Path | None:
-    """مسیر وضعیت لایسنسِ فقط-تست از متغیر محیطی؛ در نصب کاربر هرگز ست نمی‌شود."""
+    """مسیر وضعیت لایسنسِ فقط-تست از متغیر محیطی؛ در نصب کاربر هرگز ست نمی‌شود.
+
+    ۰.۱۷۵: در EXE فروزن‌شده (نصب مشتری) این متغیر کاملاً نادیده گرفته می‌شود تا
+    با ست‌کردن آن روی پوشهٔ خالی، دورهٔ آزمایشی یا قفل ساعت ریست نشود.
+    """
+    if getattr(sys, "frozen", False):
+        return None
     raw = os.environ.get("HY_WAREHOUSE_LICENSE_DIR", "").strip()
     return Path(raw) if raw else None
 
@@ -1008,6 +1048,23 @@ def _secondary_anchor_dir() -> Path:
         if roaming:
             return Path(roaming) / "HY-Warehouse"
     return Path(os.path.expanduser("~")) / ".config" / "hy-warehouse"
+
+
+def _machine_anchor_path() -> Path | None:
+    """لنگر سراسری ماشین برای دورهٔ آزمایشی و سقف ساعت دیده‌شده (۰.۱۷۵).
+
+    لنگرهای قبلی per-user بودند (LocalAppData/Roaming/HKCU)، پس ساخت یوزر تازهٔ
+    ویندوز روی همان کامپیوتر دورهٔ آزمایشی را از نو می‌ساخت. روی ویندوز یک کپی
+    فرصت‌طلبانه (opportunistic) در ProgramData هم نگه داشته می‌شود؛ اگر کاربر
+    جاری مجوز نوشتن آنجا را نداشته باشد بی‌صدا رد می‌شود و رفتار قبلی می‌ماند.
+    در تست‌ها زیر همان پوشهٔ موقت می‌نشیند تا دستگاه توسعه‌دهنده آلوده نشود.
+    """
+    if _LICENSE_DIR_OVERRIDE is not None:
+        return _LICENSE_DIR_OVERRIDE / ".machine-anchor" / ".wh-clock-anchor.json"
+    if os.name != "nt":
+        return None
+    program_data = os.environ.get("PROGRAMDATA", "").strip() or r"C:\ProgramData"
+    return Path(program_data) / "HY-Warehouse" / "Guard" / ".wh-clock-anchor.json"
 
 
 def _state_hmac_key() -> bytes:
@@ -1171,6 +1228,11 @@ class _RuntimeSecurityGate:
         file_anc = _read_verified_json(self._anchor_path())
         if file_anc is not None:
             out.append(file_anc)
+        machine_path = _machine_anchor_path()
+        if machine_path is not None:
+            machine_anc = _read_verified_json(machine_path)
+            if machine_anc is not None:
+                out.append(machine_anc)
         reg_anc = _read_win_registry_anchor()
         if reg_anc is not None:
             out.append(reg_anc)
@@ -1186,6 +1248,11 @@ class _RuntimeSecurityGate:
         anc["mac"] = _compute_record_mac(anc)
         with contextlib.suppress(OSError):
             _atomic_write_private_json(self._anchor_path(), anc)
+        machine_path = _machine_anchor_path()
+        if machine_path is not None:
+            # فرصت‌طلبانه: نبود مجوز ProgramData نباید اجرای برنامه را بشکند.
+            with contextlib.suppress(OSError):
+                _atomic_write_private_json(machine_path, anc)
         _write_win_registry_anchor(anc)
 
     def _ledger_summary(self, record: dict[str, Any] | None) -> tuple[int, int, bool]:

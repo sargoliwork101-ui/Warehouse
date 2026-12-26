@@ -7,11 +7,13 @@
 @note  آفلاین و بدون دیتابیس؛ پوشهٔ وضعیت لایسنس موقت است تا آزمایش واقعی کاربر
        (anchor دورهٔ آزمایشی روی دستگاه توسعه‌دهنده) دست نخورد.
 """
+import json
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -285,6 +287,84 @@ class LicenseGuardTest(unittest.TestCase):
         with self.assertRaises(guard.LicenseError) as ctx:
             guard.SECURITY_GATE.consume_password_reset_token(token)
         self.assertEqual(ctx.exception.code, "RESET_HARDWARE_MISMATCH")
+
+    # ------------------------------------------------- 0.175 hardening: type binding
+    def test_password_reset_token_cannot_be_used_as_license(self):
+        # ممیزی ۰.۱۷۵: پیشوند توکن داخل پیام امضاشده نبود؛ کد بازنشانی HAYAR1 با
+        # تبدیل پیشوند به CLIC1 به‌عنوان لایسنس همهٔ ماژول‌ها پذیرفته می‌شد.
+        reset_token = guard.issue_password_reset_token(
+            private_seed_hex=self._seed.hex(), hardware_id=self.hwid)
+        swapped = "CLIC1." + reset_token.split(".", 1)[1]
+        with self.assertRaises(guard.LicenseError) as ctx:
+            guard.verify_license_token(swapped, expected_hardware_id=self.hwid)
+        self.assertEqual(ctx.exception.code, "WRONG_TOKEN_TYPE")
+
+    def test_license_token_cannot_be_used_as_password_reset(self):
+        license_token = self._issue(plan="lifetime")
+        swapped = "HAYAR1." + license_token.split(".", 1)[1]
+        with self.assertRaises(guard.LicenseError) as ctx:
+            guard.verify_password_reset_token(swapped, expected_hardware_id=self.hwid)
+        self.assertEqual(ctx.exception.code, "WRONG_TOKEN_TYPE")
+
+    def test_signed_payloads_bind_their_token_type(self):
+        license_payload = json.loads(
+            guard._b64u_decode(self._issue(plan="lifetime").split(".")[1]).decode("utf-8"))
+        reset_token = guard.issue_password_reset_token(
+            private_seed_hex=self._seed.hex(), hardware_id=self.hwid)
+        reset_payload = json.loads(
+            guard._b64u_decode(reset_token.split(".")[1]).decode("utf-8"))
+        self.assertEqual(license_payload.get("typ"), "license")
+        self.assertEqual(reset_payload.get("typ"), "pwd_reset")
+        self.assertEqual(reset_payload.get("purpose"), guard.RESET_TOKEN_PURPOSE)
+
+    def test_legacy_license_token_without_type_still_verifies(self):
+        # سازگاری با کلیدهای صادرشده پیش از ۰.۱۷۵: بدنهٔ قدیمی typ ندارد ولی
+        # purpose هم ندارد و باید در مسیر درست خودش کار کند.
+        payload = {
+            "v": 1,
+            "hid": self.hwid,
+            "holder": "مشتری قدیمی",
+            "plan": "modular",
+            "iat": 1_700_000_000,
+            "exp": None,
+            "mods": {"entry": {"plan": "lifetime", "exp": None}},
+            "lid": "legacy01",
+        }
+        payload_bytes = json.dumps(
+            payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        signature = guard.ed25519_sign(self._seed, guard._SIGNING_DOMAIN + payload_bytes)
+        token = f"{guard._TOKEN_PREFIX}.{guard._b64u_encode(payload_bytes)}.{guard._b64u_encode(signature)}"
+        info = guard.verify_license_token(
+            token, expected_hardware_id=self.hwid, now_ts=1_700_000_000)
+        self.assertTrue(info["modules"]["entry"]["active"])
+
+    def test_env_license_dir_is_ignored_in_frozen_exe(self):
+        # در EXE مشتری، متغیر محیطی نباید بتواند وضعیت لایسنس را به پوشهٔ خالی ببرد
+        # و دورهٔ آزمایشی را از نو بسازد؛ فقط محیط توسعه/تست می‌تواند از آن رد شود.
+        with patch.dict(os.environ, {"HY_WAREHOUSE_LICENSE_DIR": self._tmp.name}):
+            self.assertEqual(guard._env_license_dir(), Path(self._tmp.name))
+            with patch.object(sys, "frozen", True, create=True):
+                self.assertIsNone(guard._env_license_dir())
+
+    def test_machine_anchor_blocks_trial_reset_when_user_anchors_deleted(self):
+        # anchor سراسری ماشین (در تست: پوشهٔ .machine-anchor جدا از state و roaming)
+        # جلوی ریست دوره با حذف فایل‌های per-user را می‌گیرد.
+        start = 1_800_000_000
+        guard.SECURITY_GATE.inspect_status(now_ts=start)
+        after = start + guard.AUTO_TRIAL_DURATION_SEC + 3600
+        self.assertEqual(guard.SECURITY_GATE.inspect_status(now_ts=after)["reason"], "trial_expired")
+
+        machine_anchor = Path(self._tmp.name) / ".machine-anchor" / ".wh-clock-anchor.json"
+        self.assertTrue(machine_anchor.is_file())
+        (Path(self._tmp.name) / "license-state.json").unlink()
+        (Path(self._tmp.name) / ".anchor" / ".wh-clock-anchor.json").unlink()
+        guard.SECURITY_GATE.reset_memory_state()
+
+        again = guard.SECURITY_GATE.inspect_status(now_ts=after)
+        self.assertFalse(again["licensed"])
+        self.assertEqual(again["reason"], "trial_expired")
+        rolled = guard.SECURITY_GATE.inspect_status(now_ts=start + 3600)
+        self.assertEqual(rolled["reason"], "clock_tampered")
 
 
 if __name__ == "__main__":
