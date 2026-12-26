@@ -84,6 +84,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   assert(text.includes('بخش «برداشت قطعه» فعال نیست'), 'عنوان قفل ماژول باید نام بخش را بگوید');
   assert(text.includes('CS4-AAAA-BBBB-CCCC-DDDD'), 'کد سیستم روی قفل ماژول هم باید باشد');
 
+  // ۲ب. قفل بستهٔ تنظیمات سرور (۰.۱۷۱): عنوان درست و کد سیستم حاضر است
+  root.render(w.React.createElement(w.ModuleLockedPage, {
+    moduleKey: 'server',
+    status: { ...lockedStatus, modules: { server: { module: 'server', label: 'تنظیمات سرور', active: false, planLabel: 'غیرفعال (تهیه‌نشده)' } } },
+    onActivated: () => {},
+  }));
+  await wait(150);
+  text = container.textContent;
+  assert(text.includes('بخش «تنظیمات سرور» فعال نیست'), 'عنوان قفل سرور باید نام بسته را بگوید');
+  assert(text.includes('CS4-AAAA-BBBB-CCCC-DDDD'), 'کد سیستم روی قفل سرور هم باید باشد');
+
   // ۳. جعبهٔ بازنشانی رمز زیر فرم ورود: دکمهٔ بازشونده حاضر است
   root.render(w.React.createElement(w.LicenseResetBox));
   await wait(150);

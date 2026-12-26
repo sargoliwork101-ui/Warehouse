@@ -337,19 +337,18 @@ _PANEL_HTML = """<!doctype html>
             <div class="quick-bar">
               <button type="button" class="bt sm" data-quick="all:lifetime">هر ۴ بخش دائمی</button>
               <button type="button" class="bt sm" data-quick="all:sub:30">هر ۴ بخش ۱ ماهه (۳۰ روز)</button>
-              <button type="button" class="bt sm" data-quick="all:sub:365">هر ۴ بخش ۱ ساله</button>
-              <button type="button" class="bt sm" data-quick="only:entry">فقط ورود قطعه (۳۰ روز)</button>
-              <button type="button" class="bt sm" data-quick="only:withdraw">فقط برداشت قطعه (۳۰ روز)</button>
-              <button type="button" class="bt sm" data-quick="only:inventory">فقط موجودی و آمار (۳۰ روز)</button>
+              <button type="button" class="bt sm" data-quick="all:sub:365">هر ۳ بسته ۱ ساله</button>
+              <button type="button" class="bt sm" data-quick="only:core">فقط هستهٔ انبار (۳۰ روز)</button>
               <button type="button" class="bt sm" data-quick="only:projects">فقط پروژه‌ها (۳۰ روز)</button>
+              <button type="button" class="bt sm" data-quick="only:server">فقط تنظیمات سرور (۳۰ روز)</button>
             </div>
           </div>
 
           <div class="mod-cards">
             <div class="mod-card">
-              <div class="mod-card-head"><span class="mod-card-title">۱. ورود قطعه</span></div>
-              <span class="mod-card-desc">ثبت، ویرایش و جستجوی قطعات و رسیدهای ورود</span>
-              <select id="plan_entry" class="mod-select" data-mod="entry">
+              <div class="mod-card-head"><span class="mod-card-title">۱. هستهٔ انبار</span></div>
+              <span class="mod-card-desc">ورود قطعه + برداشت قطعه + موجودی و آمار — هر سه بخش با همین پلن</span>
+              <select id="plan_core" class="mod-select" data-mod="core">
                 <option value="lifetime" selected>فعال — دائمی (مادام‌العمر)</option>
                 <option value="sub:30">فعال — ۱ ماهه (۳۰ روز)</option>
                 <option value="sub:90">فعال — ۳ ماهه (۹۰ روز)</option>
@@ -359,43 +358,11 @@ _PANEL_HTML = """<!doctype html>
                 <option value="custom">فعال — تعداد روز دلخواه…</option>
                 <option value="none">غیرفعال در این کلید</option>
               </select>
-              <input id="days_entry" type="number" min="1" max="3650" value="30" placeholder="تعداد روز دلخواه" style="display:none">
+              <input id="days_core" type="number" min="1" max="3650" value="30" placeholder="تعداد روز دلخواه" style="display:none">
             </div>
 
             <div class="mod-card">
-              <div class="mod-card-head"><span class="mod-card-title">۲. برداشت قطعه</span></div>
-              <span class="mod-card-desc">ثبت خروج قطعات از انبار و حواله‌های برداشت</span>
-              <select id="plan_withdraw" class="mod-select" data-mod="withdraw">
-                <option value="lifetime" selected>فعال — دائمی (مادام‌العمر)</option>
-                <option value="sub:30">فعال — ۱ ماهه (۳۰ روز)</option>
-                <option value="sub:90">فعال — ۳ ماهه (۹۰ روز)</option>
-                <option value="sub:180">فعال — ۶ ماهه (۱۸۰ روز)</option>
-                <option value="sub:365">فعال — ۱ ساله (۳۶۵ روز)</option>
-                <option value="trial:3">فعال — آزمایشی ۳ روزه</option>
-                <option value="custom">فعال — تعداد روز دلخواه…</option>
-                <option value="none">غیرفعال در این کلید</option>
-              </select>
-              <input id="days_withdraw" type="number" min="1" max="3650" value="30" placeholder="تعداد روز دلخواه" style="display:none">
-            </div>
-
-            <div class="mod-card">
-              <div class="mod-card-head"><span class="mod-card-title">۳. موجودی و آمار</span></div>
-              <span class="mod-card-desc">گزارش موجودی انبار، آمار، کسری و سفارش‌ها</span>
-              <select id="plan_inventory" class="mod-select" data-mod="inventory">
-                <option value="lifetime" selected>فعال — دائمی (مادام‌العمر)</option>
-                <option value="sub:30">فعال — ۱ ماهه (۳۰ روز)</option>
-                <option value="sub:90">فعال — ۳ ماهه (۹۰ روز)</option>
-                <option value="sub:180">فعال — ۶ ماهه (۱۸۰ روز)</option>
-                <option value="sub:365">فعال — ۱ ساله (۳۶۵ روز)</option>
-                <option value="trial:3">فعال — آزمایشی ۳ روزه</option>
-                <option value="custom">فعال — تعداد روز دلخواه…</option>
-                <option value="none">غیرفعال در این کلید</option>
-              </select>
-              <input id="days_inventory" type="number" min="1" max="3650" value="30" placeholder="تعداد روز دلخواه" style="display:none">
-            </div>
-
-            <div class="mod-card">
-              <div class="mod-card-head"><span class="mod-card-title">۴. پروژه‌ها</span></div>
+              <div class="mod-card-head"><span class="mod-card-title">۲. پروژه‌ها</span></div>
               <span class="mod-card-desc">تعریف پروژه، BOM و کسر گروهی قطعات پروژه</span>
               <select id="plan_projects" class="mod-select" data-mod="projects">
                 <option value="lifetime" selected>فعال — دائمی (مادام‌العمر)</option>
@@ -408,6 +375,22 @@ _PANEL_HTML = """<!doctype html>
                 <option value="none">غیرفعال در این کلید</option>
               </select>
               <input id="days_projects" type="number" min="1" max="3650" value="30" placeholder="تعداد روز دلخواه" style="display:none">
+            </div>
+
+            <div class="mod-card">
+              <div class="mod-card-head"><span class="mod-card-title">۳. تنظیمات سرور</span></div>
+              <span class="mod-card-desc">اتصال به دیتابیس و آدرس‌های مجاز کلاینت‌ها (تب «تنظیمات» سرور در برنامه)</span>
+              <select id="plan_server" class="mod-select" data-mod="server">
+                <option value="lifetime" selected>فعال — دائمی (مادام‌العمر)</option>
+                <option value="sub:30">فعال — ۱ ماهه (۳۰ روز)</option>
+                <option value="sub:90">فعال — ۳ ماهه (۹۰ روز)</option>
+                <option value="sub:180">فعال — ۶ ماهه (۱۸۰ روز)</option>
+                <option value="sub:365">فعال — ۱ ساله (۳۶۵ روز)</option>
+                <option value="trial:3">فعال — آزمایشی ۳ روزه</option>
+                <option value="custom">فعال — تعداد روز دلخواه…</option>
+                <option value="none">غیرفعال در این کلید</option>
+              </select>
+              <input id="days_server" type="number" min="1" max="3650" value="30" placeholder="تعداد روز دلخواه" style="display:none">
             </div>
           </div>
         </div>
@@ -658,8 +641,9 @@ _PANEL_HTML = """<!doctype html>
     const THEME_STORAGE_KEY = 'hy-warehouse-seller-theme';
     let SUPPORT_PHONE = '09126368924';
     let vendorContact = {};
-    const MODS = ['entry', 'withdraw', 'inventory', 'projects'];
-    const SHORT_MOD = { entry: 'ورود قطعه', withdraw: 'برداشت قطعه', inventory: 'موجودی و آمار', projects: 'پروژه‌ها' };
+    const MODS = ['entry', 'withdraw', 'inventory', 'projects', 'server'];
+    const PACKAGES = ['core', 'projects', 'server'];
+    const SHORT_MOD = { entry: 'ورود قطعه', withdraw: 'برداشت قطعه', inventory: 'موجودی و آمار', projects: 'پروژه‌ها', server: 'تنظیمات سرور' };
     let historyItems = [];
     let customerItems = [];
     let custFilter = 'all';
@@ -745,7 +729,7 @@ _PANEL_HTML = """<!doctype html>
     $('openSetupTabHeroBtn').onclick = () => switchTab('setup');
 
     function syncCustomDaysVisibility() {
-      for (const m of MODS) {
+      for (const m of PACKAGES) {
         $('days_' + m).style.display = $('plan_' + m).value === 'custom' ? 'block' : 'none';
       }
     }
@@ -755,10 +739,10 @@ _PANEL_HTML = """<!doctype html>
         const q = btn.getAttribute('data-quick') || '';
         if (q.startsWith('all:')) {
           const val = q.slice(4);
-          MODS.forEach((m) => { $('plan_' + m).value = val; });
+          PACKAGES.forEach((m) => { $('plan_' + m).value = val; });
         } else if (q.startsWith('only:')) {
           const target = q.slice(5);
-          MODS.forEach((m) => { $('plan_' + m).value = (m === target ? 'sub:30' : 'none'); });
+          PACKAGES.forEach((m) => { $('plan_' + m).value = (m === target ? 'sub:30' : 'none'); });
         }
         syncCustomDaysVisibility();
       });
@@ -766,7 +750,7 @@ _PANEL_HTML = """<!doctype html>
 
     function collectModulesSpec() {
       const out = {};
-      for (const m of MODS) {
+      for (const m of PACKAGES) {
         const preset = $('plan_' + m).value;
         if (preset === 'none') continue;
         if (preset === 'lifetime') out[m] = { plan: 'lifetime' };

@@ -63,6 +63,8 @@ def _too_many_attempts_response():
 
 def _required_module_for(path: str, method: str) -> str | None:
     """ماژول لازم برای یک مسیر API؛ None یعنی فقط «لایسنس فعال» کافی است."""
+    if path.startswith('/api/admin/server-settings') or path.startswith('/api/admin/allowed-origins'):
+        return 'server'
     if path.startswith('/api/projects'):
         return 'projects'
     if path == '/api/save' or path.startswith('/api/entry-receipts'):

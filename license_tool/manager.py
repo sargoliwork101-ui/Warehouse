@@ -73,7 +73,9 @@ from license_tool.manager_panel import (  # noqa: F401
 
 from server.core.license_guard import (  # noqa: E402,F401
     LICENSE_MODULES,
+    LICENSE_PACKAGES,
     MODULE_LABELS_FA,
+    expand_license_packages,
     VENDOR_CONTACT_KEYS,
     LicenseError,
     SECURITY_GATE,
@@ -89,7 +91,7 @@ from server.core.license_guard import (  # noqa: E402,F401
 
 
 def parse_modules_cli_spec(spec: str) -> dict[str, dict[str, Any]]:
-    """Parse CLI `--modules-spec` like `entry=lifetime,withdraw=30,projects=off`."""
+    """Parse CLI `--modules-spec` like `core=lifetime,projects=30,server=off` (package or single module)."""
     out: dict[str, dict[str, Any]] = {}
     for chunk in str(spec or "").split(","):
         part = chunk.strip()
@@ -100,8 +102,10 @@ def parse_modules_cli_spec(spec: str) -> dict[str, dict[str, Any]]:
         mod_raw, val_raw = part.split("=", 1)
         mod_id = mod_raw.strip().lower()
         val = val_raw.strip().lower()
-        if mod_id not in LICENSE_MODULES:
-            raise ValueError(f"نام ماژول نامعتبر است: {mod_id!r} (مجاز: entry, withdraw, inventory, projects)")
+        if mod_id not in LICENSE_MODULES and mod_id not in LICENSE_PACKAGES:
+            raise ValueError(
+                f"نام ماژول/بسته نامعتبر است: {mod_id!r} (مجاز: بسته‌های core, projects, server"
+                " یا ماژول‌های entry, withdraw, inventory, projects, server)")
         if val in {"off", "none", "0", "false", "disabled"}:
             continue
         if val in {"lifetime", "perm", "permanent", "forever"}:
@@ -113,6 +117,7 @@ def parse_modules_cli_spec(spec: str) -> dict[str, dict[str, Any]]:
             cleaned_days = val.removesuffix("d").strip()
             days = int(cleaned_days)
             out[mod_id] = {"plan": "subscription", "days": days}
+    out = expand_license_packages(out)
     if not out:
         raise ValueError("حداقل یکی از ماژول‌ها باید در کلید لایسنس فعال باشد.")
     return out
@@ -306,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--modules-spec",
         default="",
-        help="Per-module spec, e.g. entry=lifetime,withdraw=30,projects=off",
+        help="Per-package/module spec, e.g. core=lifetime,projects=30,server=off",
     )
     parser.add_argument("--json", action="store_true", help="Print CLI output as JSON")
     parser.add_argument("--no-browser", action="store_true", help="Start panel without auto-opening browser")

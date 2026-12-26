@@ -21,6 +21,7 @@ const LICENSE_MODULE_LABELS_FA = {
     withdraw: 'برداشت قطعه',
     inventory: 'موجودی و آمار',
     projects: 'پروژه‌ها',
+    server: 'تنظیمات سرور',
 };
 
 const LICENSE_CONTACT_ROWS = [

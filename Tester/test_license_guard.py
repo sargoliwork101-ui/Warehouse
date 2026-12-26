@@ -56,9 +56,45 @@ class LicenseGuardTest(unittest.TestCase):
 
     # ------------------------------------------------------------------ modules
     def test_module_catalog_matches_warehouse_pages(self):
-        self.assertEqual(guard.LICENSE_MODULES, ("entry", "withdraw", "inventory", "projects"))
+        self.assertEqual(guard.LICENSE_MODULES, ("entry", "withdraw", "inventory", "projects", "server"))
         for mod in guard.LICENSE_MODULES:
             self.assertTrue(guard.MODULE_LABELS_FA[mod].strip(), mod)
+        self.assertEqual(guard.MODULE_LABELS_FA["server"], "تنظیمات سرور")
+
+    def test_license_packages_match_seller_bundles(self):
+        # بسته‌های قابل فروش (درخواست صاحب برنامه، ۰.۱۷۱): هستهٔ انبار یک‌جا، پروژه‌ها جدا، تنظیمات سرور جدا
+        self.assertEqual(guard.LICENSE_PACKAGES, {
+            "core": ("entry", "withdraw", "inventory"),
+            "projects": ("projects",),
+            "server": ("server",),
+        })
+        self.assertEqual(guard.PACKAGE_LABELS_FA["core"], "هستهٔ انبار")
+        self.assertEqual(guard.PACKAGE_LABELS_FA["projects"], "پروژه‌ها")
+        self.assertEqual(guard.PACKAGE_LABELS_FA["server"], "تنظیمات سرور")
+        covered = tuple(m for mods in guard.LICENSE_PACKAGES.values() for m in mods)
+        self.assertEqual(sorted(covered), sorted(guard.LICENSE_MODULES))
+
+    def test_expand_license_packages_maps_core_to_three_modules(self):
+        expanded = guard.expand_license_packages({
+            "core": {"plan": "subscription", "days": 30},
+            "server": {"plan": "lifetime"},
+            "projects": {"plan": "lifetime"},
+        })
+        self.assertEqual(set(expanded), {"entry", "withdraw", "inventory", "projects", "server"})
+        for mod in ("entry", "withdraw", "inventory"):
+            self.assertEqual(expanded[mod], {"plan": "subscription", "days": 30}, mod)
+        # ماژول تکی هم بدون تغییر رد می‌شود و نام ناشناخته خطاست
+        self.assertEqual(guard.expand_license_packages({"entry": {"plan": "lifetime"}}),
+                         {"entry": {"plan": "lifetime"}})
+        with self.assertRaises(ValueError):
+            guard.expand_license_packages({"bogus": {"plan": "lifetime"}})
+
+    def test_core_package_token_grants_three_modules_together(self):
+        token = self._issue(modules=guard.expand_license_packages(
+            {"core": {"plan": "subscription", "days": 90}}))
+        info = guard.verify_license_token(token, expected_hardware_id=self.hwid)
+        self.assertEqual(set(info["modules"]), {"entry", "withdraw", "inventory"})
+        self.assertTrue(all(m["active"] for m in info["modules"].values()))
 
     def test_embedded_public_key_is_valid_point(self):
         pub = guard.active_public_key_bytes()

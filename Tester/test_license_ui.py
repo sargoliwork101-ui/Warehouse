@@ -55,10 +55,12 @@ class LicenseUiStructureTest(unittest.TestCase):
             'licenseStatus', 'refreshLicenseStatus', 'hasLicenseModule',
             '__onLicenseRequired', 'window.LicenseGate', 'window.ModuleLockedPage',
             'moduleKey="entry"', 'moduleKey="withdraw"', 'moduleKey="inventory"', 'moduleKey="projects"',
+            'moduleKey="server"',
             'licenseModules',
         ):
             self.assertIn(token, source, f'main-application باید «{token}» را سیم‌کشی کند')
-
+        # برچسب فارسی بستهٔ تنظیمات سرور باید در کامپوننت‌های لایسنس باشد (۰.۱۷۱)
+        self.assertIn('تنظیمات سرور', _read(LICENSE_JSX))
     def test_login_page_has_reset_box_and_dashboard_hides_locked_cards(self):
         self.assertIn('window.LicenseResetBox', _read(MAIN_SHELL),
                       'جعبهٔ بازنشانی رمز باید زیر فرم ورود باشد')

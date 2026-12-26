@@ -433,7 +433,9 @@ const App = () => {
                   ? <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} />
                   : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="projects" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {/* بخش جدید: روت صفحه تنظیمات سرور */}
-                {activeTab === 'server' && hasPerm('management') && <ServerSettingsPage serverStatus={serverStatus} globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} />}
+                {activeTab === 'server' && hasPerm('management') && (hasLicenseModule('server')
+                  ? <ServerSettingsPage serverStatus={serverStatus} globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} />
+                  : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="server" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 
                 {activeTab === 'contacts' && hasPerm('contacts') && <ContactsPage serverStatus={serverStatus} />}
                 {activeTab === 'log' && hasPerm('log') && <LogPage />}

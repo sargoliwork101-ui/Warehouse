@@ -353,13 +353,48 @@ def _trial_remaining_fa(rem_sec: int) -> str:
 def _trial_days_total() -> int:
     """تعداد روزهای آزمایش برای نمایش، محاسبه‌شده از همان عدد ثابت."""
     return max(1, int(round(AUTO_TRIAL_DURATION_SEC / 86_400)))
-LICENSE_MODULES: tuple[str, ...] = ("entry", "withdraw", "inventory", "projects")
+LICENSE_MODULES: tuple[str, ...] = ("entry", "withdraw", "inventory", "projects", "server")
 MODULE_LABELS_FA: dict[str, str] = {
     "entry": "ورود قطعه",
     "withdraw": "برداشت قطعه",
     "inventory": "موجودی و آمار",
     "projects": "پروژه‌ها",
+    "server": "تنظیمات سرور",
 }
+
+# بسته‌های قابل فروش روی پنل فروشنده (۰.۱۷۱): هستهٔ داخلی همان ماژول‌های بالا می‌ماند
+# تا توکن‌ها و دروازهٔ API نشکنند؛ «هستهٔ انبار» هر سه ماژول ورود/برداشت/موجودی را با یک پلن می‌دهد.
+LICENSE_PACKAGES: dict[str, tuple[str, ...]] = {
+    "core": ("entry", "withdraw", "inventory"),
+    "projects": ("projects",),
+    "server": ("server",),
+}
+PACKAGE_LABELS_FA: dict[str, str] = {
+    "core": "هستهٔ انبار",
+    "projects": "پروژه‌ها",
+    "server": "تنظیمات سرور",
+}
+
+
+def expand_license_packages(spec: dict[str, dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
+    """نام بسته‌های فروش (`core`/`projects`/`server`) را به ماژول‌های داخلی باز می‌کند.
+
+    کلید ماژول تکی بدون تغییر رد می‌شود؛ نام ناشناخته `ValueError` می‌دهد.
+    """
+    if not spec:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for key, grant in spec.items():
+        name = str(key).strip().lower()
+        if name in LICENSE_MODULES:
+            out[name] = dict(grant)
+        elif name in LICENSE_PACKAGES:
+            for mod_id in LICENSE_PACKAGES[name]:
+                out[mod_id] = dict(grant)
+        else:
+            allowed = ", ".join((*LICENSE_MODULES, *LICENSE_PACKAGES))
+            raise ValueError(f"نام ماژول/بسته نامعتبر است: {key!r} (مجاز: {allowed})")
+    return out
 
 _HWID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 32 unambiguous characters (no 0/O/1/I)
 _HWID_PREFIX = "CS4"
@@ -581,6 +616,8 @@ def _normalize_module_grants_input(
     if modules is not None:
         if not isinstance(modules, dict):
             raise ValueError("`modules` must be a dictionary of module grants.")
+        # بسته‌های فروش (core/...) را همین‌جا به ماژول داخلی باز کن تا هر فراخواننده‌ای امن باشد
+        modules = expand_license_packages(modules)
         normalized: dict[str, dict[str, Any]] = {}
         for mod_id, raw_spec in modules.items():
             key = str(mod_id or "").strip().lower()

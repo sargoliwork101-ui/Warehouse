@@ -150,6 +150,8 @@ class LicenseRoutesTest(unittest.TestCase):
             ("POST", "/api/withdraw"),
             ("GET", "/api/inventory/stats"),
             ("GET", "/api/projects"),
+            ("GET", "/api/admin/server-settings"),
+            ("GET", "/api/admin/allowed-origins"),
         ]
         for method, path in checks:
             with self.subTest(path=path):
@@ -192,6 +194,39 @@ class LicenseRoutesTest(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.get_json()["licensed"])
         resp = self.client.get("/api/parts", headers=self.headers)
+        self.assertNotEqual(resp.status_code, 402)
+
+    def test_server_settings_require_server_module(self):
+        # فقط بستهٔ هستهٔ انبار فعال است؛ تنظیمات سرور ماژول خودش را می‌خواهد (۰.۱۷۱)
+        core_token = self._issue(modules=guard.expand_license_packages(
+            {"core": {"plan": "lifetime"}}))
+        self.assertEqual(
+            self.client.post("/api/license/activate", json={"token": core_token}).status_code, 200)
+
+        for method, path in (("GET", "/api/admin/server-settings"),
+                             ("POST", "/api/admin/server-settings"),
+                             ("GET", "/api/admin/allowed-origins"),
+                             ("POST", "/api/admin/allowed-origins")):
+            with self.subTest(method=method, path=path):
+                if method == "POST":
+                    resp = self.client.post(path, json={}, headers=self.headers)
+                else:
+                    resp = self.client.get(path, headers=self.headers)
+                self.assertEqual(resp.status_code, 402)
+                self.assertEqual(resp.get_json()["code"], "MODULE_SERVER_REQUIRED")
+
+        # هستهٔ انبار خودش باز است (ذخیره به لایهٔ بعد می‌رسد)
+        resp = self.client.post("/api/save", json={}, headers=self.headers)
+        self.assertNotEqual(resp.status_code, 402)
+
+        # با خرید بستهٔ تنظیمات سرور، همان مسیرها از دروازه رد می‌شوند
+        server_token = self._issue(modules=guard.expand_license_packages(
+            {"server": {"plan": "lifetime"}}))
+        self.assertEqual(
+            self.client.post("/api/license/activate", json={"token": server_token}).status_code, 200)
+        resp = self.client.get("/api/admin/server-settings", headers=self.headers)
+        self.assertNotEqual(resp.status_code, 402)
+        resp = self.client.get("/api/admin/allowed-origins", headers=self.headers)
         self.assertNotEqual(resp.status_code, 402)
 
     # ------------------------------------------------------- reset admin password
