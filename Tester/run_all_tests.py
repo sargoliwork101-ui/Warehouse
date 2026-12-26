@@ -6,7 +6,15 @@
 """
 import os
 import sys
+import tempfile
 import unittest
+
+# وضعیت لایسنس/دورهٔ آزمایشی تست‌ها در پوشهٔ موقت جدا نگه داشته می‌شود تا anchor
+# واقعی دورهٔ آزمایشی روی دستگاه توسعه‌دهنده با اجرای تست‌ها نسوزد (۰.۱۶۹).
+os.environ.setdefault(
+    "HY_WAREHOUSE_LICENSE_DIR",
+    os.path.join(tempfile.gettempdir(), "hy-warehouse-test-license"),
+)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)

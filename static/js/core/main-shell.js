@@ -179,6 +179,8 @@ const LoginPage = ({ onLogin }) => {
             {loading ? <span className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> : 'ورود به پنل کاربری'}
           </button>
         </form>
+        {/* بازنشانی رمز مدیر اصلی با کد فروشنده (فایل license.jsx؛ بی‌اثر اگر لود نشده باشد) */}
+        {window.LicenseResetBox && <window.LicenseResetBox />}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
-# Tester/ — مجموعه تست خودکار (۹۱ فایل `test_*.py` و ۴۱ اسکریپت `ui_*.js`)
+# Tester/ — مجموعه تست خودکار (۹۴ فایل `test_*.py` و ۴۲ اسکریپت `ui_*.js`)
 
-شامل **۹۱ فایل `test_*.py`** و **۴۱ اسکریپت `ui_*.js`**.
+شامل **۹۴ فایل `test_*.py`** و **۴۲ اسکریپت `ui_*.js`**.
 
 ## اجرا (قوانین ۱۳ و ۱۵)
 از **ریشهٔ پروژه** (نه داخل `Tester`)، اجرای کامل با تمام ابزارهای آماده خارج از گیت:
@@ -20,7 +20,7 @@ PYTHONPATH=.venv/test-deps RUN_PRINT_BROWSER_TEST=1 EXCELJS_MODULE=<repo>/node_m
 ## قواعد و قفل‌های مهم
 - **تست اول، بعد کد (قرمز → سبز).**
 - `test_frontend_inventory.py` فرانت را قفل می‌کند (نبود فایل مرده، سقف ۵۰۰ خط، فهرست ماژول‌های `static/js`).
-- `test_endpoint_inventory.py` فهرست دقیق **۵۳ اندپوینت** API را قفل می‌کند (شامل ۳ مسیر `routes_setup.py`).
+- `test_endpoint_inventory.py` فهرست دقیق **۵۶ اندپوینت** API را قفل می‌کند (شامل ۳ مسیر `routes_setup.py`).
 - `test_first_run_setup.py` راه‌اندازی اولیه، `local_mysql.py` (`--init-file`، `GRANT ALL PRIVILEGES`، `grants_v2`)، مسیرهای `routes_setup.py` و `setup-wizard.jsx` را می‌آزماید.
 - `test_offline_setup.py` staging، `precompiled.py`، `startup_error.log` و بسته‌بندی اختیاری `vendor/mysql/` را قفل می‌کند.
 - `test_installer_build.py` زنجیره ساخت، `build_log.ps1` (حذف قرمز کاذب PowerShell 5.1 و رنگ‌بندی معنایی) و `build_all.bat` را قفل می‌کند.

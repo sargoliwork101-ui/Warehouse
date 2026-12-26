@@ -1,0 +1,87 @@
+# -*- coding: utf-8 -*-
+"""
+@file  Tester/test_license_ui.py
+@brief قفل رابط کاربری لایسنس (۰.۱۶۹): دروازهٔ فعال‌سازی پیش از ورود، قفل ماژول‌ها،
+       جعبهٔ بازنشانی رمز مدیر اصلی و رندر واقعی کامپوننت‌ها در jsdom.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LICENSE_JSX = ROOT / 'static' / 'js' / 'core' / 'license.jsx'
+LICENSE_COMPILED = ROOT / 'static' / 'compiled' / 'core' / 'license.js'
+MAIN_APP = ROOT / 'static' / 'js' / 'core' / 'main-application.js'
+MAIN_SHELL = ROOT / 'static' / 'js' / 'core' / 'main-shell.js'
+DASHBOARD = ROOT / 'static' / 'js' / 'core' / 'dashboard.js'
+CORE_UTILS = ROOT / 'static' / 'js' / 'core' / 'core-utils.js'
+INDEX = ROOT / 'index.html'
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding='utf-8')
+
+
+class LicenseUiStructureTest(unittest.TestCase):
+    def test_license_components_exist_and_are_loaded_first(self):
+        self.assertTrue(LICENSE_JSX.exists(), 'license.jsx باید در core باشد')
+        source = _read(LICENSE_JSX)
+        for token in (
+            'LicenseGate', 'ModuleLockedPage', 'LicenseResetBox', 'LicenseActivateBox',
+            'window.LicenseGate', 'window.ModuleLockedPage', 'window.LicenseResetBox',
+            'status.hardwareId', 'CLIC1', 'HAYAR1', 'کد شناسایی سیستم شما', 'فعال‌سازی لایسنس',
+            'رمز عبور مدیر اصلی را فراموش کرده‌ام', '/license/status', '/license/activate',
+            '/license/reset-admin-password',
+        ):
+            self.assertIn(token, source, f'license.jsx باید «{token}» را داشته باشد')
+        index = _read(INDEX)
+        self.assertIn('/static/js/core/license.jsx', index, 'license.jsx باید در index.html لود شود')
+        self.assertLess(index.index('/static/js/core/license.jsx'),
+                        index.index('/static/js/core/main-application.js'),
+                        'license.jsx باید قبل از main-application لود شود')
+
+    def test_compiled_output_is_fresh_enough(self):
+        self.assertTrue(LICENSE_COMPILED.exists(), 'خروجی کامپایل license.js باید موجود باشد (بیلد JSX)')
+        compiled = _read(LICENSE_COMPILED)
+        self.assertIn('LicenseGate', compiled)
+        self.assertIn('ModuleLockedPage', compiled)
+
+    def test_main_application_wires_gate_and_module_locks(self):
+        source = _read(MAIN_APP)
+        for token in (
+            'licenseStatus', 'refreshLicenseStatus', 'hasLicenseModule',
+            '__onLicenseRequired', 'window.LicenseGate', 'window.ModuleLockedPage',
+            'moduleKey="entry"', 'moduleKey="withdraw"', 'moduleKey="inventory"', 'moduleKey="projects"',
+            'licenseModules',
+        ):
+            self.assertIn(token, source, f'main-application باید «{token}» را سیم‌کشی کند')
+
+    def test_login_page_has_reset_box_and_dashboard_hides_locked_cards(self):
+        self.assertIn('window.LicenseResetBox', _read(MAIN_SHELL),
+                      'جعبهٔ بازنشانی رمز باید زیر فرم ورود باشد')
+        dashboard = _read(DASHBOARD)
+        self.assertIn('licenseModules', dashboard)
+        self.assertIn("['entry', 'withdraw', 'inventory', 'projects']", dashboard)
+        core_utils = _read(CORE_UTILS)
+        self.assertIn('__onLicenseRequired', core_utils)
+        self.assertIn('MODULE_', core_utils)
+
+
+@unittest.skipIf(shutil.which('node') is None, 'Node.js نصب نیست')
+class LicenseGateRenderTest(unittest.TestCase):
+    def test_license_components_render_in_jsdom(self):
+        if not (ROOT / 'node_modules' / 'jsdom').is_dir():
+            self.skipTest('jsdom نصب نیست (npm install --no-save jsdom)')
+        proc = subprocess.run(
+            ['node', str(ROOT / 'Tester' / 'ui_license_gate.js')],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(proc.returncode, 0, f'خروجی: {proc.stdout}\n{proc.stderr}')
+        self.assertIn('ui_license_gate OK', proc.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()

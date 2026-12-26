@@ -42,7 +42,9 @@ class FrontendBootTest(unittest.TestCase):
     def test_login_page_renders_before_config(self):
         """صفحه ورود نباید به تنظیمات وابسته باشد؛ وگرنه کاربر هیچ‌وقت فرم را نمی‌بیند."""
         source = read_main_app()
-        login_return = re.search(r"if \(!user\)(.{0,400}?)LoginPage", source, re.DOTALL)
+        # از ۰.۱۶۹ بلوک بی‌نشست اول وضعیت لایسنس را چک می‌کند (لودینگ/دروازهٔ فعال‌سازی) و بعد LoginPage؛
+        # پنجرهٔ جست‌وجو به اندازهٔ همان بلوک دروازه باز شد، اصل قفل تست دست نخورده است.
+        login_return = re.search(r"if \(!user\)(.{0,2000}?)LoginPage", source, re.DOTALL)
         self.assertIsNotNone(login_return, "بازگشت صفحهٔ ورود برای کاربر بدون نشست پیدا نشد")
 
 

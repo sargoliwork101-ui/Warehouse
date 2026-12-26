@@ -21,6 +21,9 @@ GLOBAL_INDEX_CACHE = None
 PUBLIC_API_PATHS = {
     '/api/login', '/api/heartbeat', '/api/client_closed',
     '/api/setup/status', '/api/setup/connect', '/api/setup/init-local',
+    # صفحهٔ فعال‌سازی لایسنس قبل از ورود هم باید وضعیت را بخواند و کلید را ثبت کند؛
+    # بازنشانی رمز مدیر اصلی هم با کد فروشنده و بی‌نشست انجام می‌شود (دروازهٔ لایسنس قفلش می‌کند)
+    '/api/license/status', '/api/license/activate', '/api/license/reset-admin-password',
 }
 
 

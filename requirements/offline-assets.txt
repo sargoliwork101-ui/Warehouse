@@ -30,6 +30,7 @@ static/compiled/contacts/logic.js
 static/compiled/contacts/page.js
 static/compiled/core/core-utils.js
 static/compiled/core/dashboard.js
+static/compiled/core/license.js
 static/compiled/core/main-application.js
 static/compiled/core/main-shell.js
 static/compiled/core/print-preview.js

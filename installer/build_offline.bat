@@ -24,6 +24,15 @@ if errorlevel 1 (
     exit /b 1
   )
 )
+rem همگام‌سازی کلید عمومی لایسنس فروشنده با سورس، قبل از ساخت EXE (ابزار فروشنده هرگز وارد EXE نمی‌شود)
+if exist license_tool\manager.py (
+  %PY% license_tool\manager.py --sync-before-build
+  if errorlevel 1 (
+    echo License public-key sync failed. Run license_manager.bat first.
+    if not defined WAREHOUSE_BUILD_ALL pause
+    exit /b 1
+  )
+)
 %PY% offline_setup.py build
 if errorlevel 1 (
   echo Build failed. No online installation was attempted.

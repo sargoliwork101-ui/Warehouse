@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.168
+# نسخه: 0.169
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -23,6 +23,7 @@ from server.routes.routes_common import (
     gregorian_to_jalali,
     remove_empty_file,
 )
+from server.routes.routes_license import register_license_routes
 from server.routes.routes_auth import register_auth_routes
 from server.routes.routes_setup import register_setup_routes
 from server.routes.routes_parts import register_parts_routes
@@ -57,6 +58,8 @@ def register_routes(app, server_state):
     # اول از همه: سرو خروجی پیش‌کامپایل JSX تا مرورگر اصلاً babel لود نکند (۰.۱۱۵)
     register_precompiled_static(app)
     install_cors(app)
+    # دروازهٔ لایسنس قبل از دروازهٔ نشست ثبت می‌شود تا بی‌لایسنس هیچ APIای پاسخ ندهد
+    register_license_routes(app, server_state)
     register_auth_routes(app, server_state)
     register_setup_routes(app, server_state)
     register_parts_routes(app, server_state)

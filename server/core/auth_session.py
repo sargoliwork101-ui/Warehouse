@@ -62,6 +62,17 @@ def revoke_session(token: str) -> bool:
         return _sessions.pop(token, None) is not None
 
 
+def revoke_user_sessions(username: str) -> int:
+    """باطل کردن همهٔ نشست‌های یک کاربر (مثلاً پس از بازنشانی اجباری رمز)."""
+    if not username:
+        return 0
+    with _lock:
+        doomed = [t for t, s in _sessions.items() if s.get('username') == username]
+        for token in doomed:
+            _sessions.pop(token, None)
+        return len(doomed)
+
+
 def session_count() -> int:
     """تعداد نشست‌های فعال (برای تست و پایش)"""
     with _lock:

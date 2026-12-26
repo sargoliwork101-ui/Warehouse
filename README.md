@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.168-blue)
+![Version](https://img.shields.io/badge/Version-0.169-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)
@@ -131,7 +131,7 @@ H&Y-Warehouse/
 │
 ├── server/               # بستهٔ سرور — توضیح در server/README.md
 │   ├── core/             # هسته: config, database, local_mysql, services, auth, cors, usd, print, backup, precompiled
-│   └── routes/           # API: routes.py + نه ماژول routes_* (از جمله routes_setup.py — ۵۳ اندپوینت)
+│   └── routes/           # API: routes.py + ده ماژول routes_* (از جمله routes_license.py — دروازهٔ لایسنس ۰.۱۶۹) (از جمله routes_setup.py — ۵۶ اندپوینت)
 │
 ├── static/               # فایل‌های استاتیک فرانت‌اند
 │   ├── js/               # فرانت‌اند ماژولار — ۸ ماژول (توضیح در static/js/README.md)
@@ -150,7 +150,7 @@ H&Y-Warehouse/
 │
 ├── installer/            # نصب و ساخت اینستالر: همهٔ buildها، Inno Setup، ابزارهای تنظیم و پیش‌کامپایل فرانت (راهنمای کامل: installer/INSTALL_GUIDE.md)
 ├── requirements/         # فهرست بسته‌های آفلاین و offline-assets.txt
-├── Tester/               # مجموعه تست خودکار (۹۱ فایل test_*.py، ۴۱ فایل ui_*.js)
+├── Tester/               # مجموعه تست خودکار (۹۴ فایل test_*.py، ۴۲ فایل ui_*.js)
 ├── docs/                 # مستندات، قواعد کار (قوانین ۱ تا ۱۵)، HISTORY.md و IDEAS.md (ایده‌های آینده)
 ├── validation/           # چک‌لیست و قالب گزارش تست دستی (۷۸ سناریو در ۱۵ بخش)
 │

@@ -72,6 +72,10 @@ EXPECTED = [
     ("/api/projects/duplicate/<int:id>", ('POST',), "duplicate_project"),
     ("/api/print-settings", ('GET',), "get_print_settings"),
     ("/api/print-settings", ('POST',), "save_print_settings"),
+    # ۰.۱۶۹: دروازهٔ لایسنس (routes_license.py) — وضعیت/فعال‌سازی/بازنشانی رمز مدیر اصلی
+    ("/api/license/status", ('GET',), "license_status"),
+    ("/api/license/activate", ('POST',), "license_activate"),
+    ("/api/license/reset-admin-password", ('POST',), "license_reset_admin_password"),
 ]
 
 
@@ -108,7 +112,7 @@ class EndpointInventoryTest(unittest.TestCase):
         self.assertEqual(duplicates, [], f"نام تابع تکراری: {duplicates}")
 
     def test_route_count_is_stable(self):
-        self.assertEqual(len(current_routes()), 53)
+        self.assertEqual(len(current_routes()), 56)
 
     def test_routes_py_is_only_wiring(self):
         """routes.py باید فقط سیم‌کشی باشد؛ هیچ اندپوینتی داخلش تعریف نشود."""

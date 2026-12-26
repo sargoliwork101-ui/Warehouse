@@ -1,0 +1,192 @@
+# -*- coding: utf-8 -*-
+"""
+@file  Tester/test_license_guard.py
+@brief تست‌های هستهٔ لایسنس Warehouse (اقتباس از license_guard برنامهٔ ICT):
+       توکن Ed25519 و قفل سخت‌افزاری ماژولار، دورهٔ آزمایشی ۲۴ ساعته،
+       ادغام کلیدهای ماژولی و کد بازنشانی رمز فروشنده (یک‌بارمصرف).
+@note  آفلاین و بدون دیتابیس؛ پوشهٔ وضعیت لایسنس موقت است تا آزمایش واقعی کاربر
+       (anchor دورهٔ آزمایشی روی دستگاه توسعه‌دهنده) دست نخورد.
+"""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+try:
+    from server.core import license_guard as guard
+    DEPS_OK = True
+except ImportError:
+    DEPS_OK = False
+
+
+@unittest.skipIf(not DEPS_OK, "server.core.license_guard در دسترس نیست")
+class LicenseGuardTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._prev_override = guard._LICENSE_DIR_OVERRIDE
+        self._prev_secondary = guard._SECONDARY_ANCHOR_OVERRIDE
+        guard._LICENSE_DIR_OVERRIDE = Path(self._tmp.name)
+        guard._SECONDARY_ANCHOR_OVERRIDE = None
+        guard._AUTO_TRIAL_ENABLED = True
+        # کلید عمومی جاسازی‌شده را با جفت‌کلید آزمایشی این تست عوض می‌کنیم
+        self._seed, self._pub = guard.ed25519_generate_keypair()
+        self._prev_pub_hex = getattr(guard._public_key, "PUBLIC_VERIFY_KEY_HEX", "")
+        guard._public_key.PUBLIC_VERIFY_KEY_HEX = self._pub.hex()
+        guard.SECURITY_GATE.reset_memory_state()
+        self.hwid = guard.compute_hardware_id()
+
+    def tearDown(self):
+        guard._LICENSE_DIR_OVERRIDE = self._prev_override
+        guard._SECONDARY_ANCHOR_OVERRIDE = self._prev_secondary
+        guard._AUTO_TRIAL_ENABLED = True
+        if guard._public_key is not None:
+            guard._public_key.PUBLIC_VERIFY_KEY_HEX = self._prev_pub_hex
+        guard.SECURITY_GATE.reset_memory_state()
+        self._tmp.cleanup()
+
+    def _issue(self, **kw):
+        kw.setdefault("private_seed_hex", self._seed.hex())
+        kw.setdefault("hardware_id", self.hwid)
+        kw.setdefault("holder", "مشتری تست")
+        return guard.issue_license_token(**kw)
+
+    # ------------------------------------------------------------------ modules
+    def test_module_catalog_matches_warehouse_pages(self):
+        self.assertEqual(guard.LICENSE_MODULES, ("entry", "withdraw", "inventory", "projects"))
+        for mod in guard.LICENSE_MODULES:
+            self.assertTrue(guard.MODULE_LABELS_FA[mod].strip(), mod)
+
+    def test_embedded_public_key_is_valid_point(self):
+        pub = guard.active_public_key_bytes()
+        self.assertEqual(len(pub), 32)
+        self.assertIsNotNone(guard._decode_point(pub))
+
+    # ------------------------------------------------------------------- tokens
+    def test_modular_token_roundtrip(self):
+        token = self._issue(modules={
+            "entry": {"plan": "lifetime"},
+            "withdraw": {"plan": "subscription", "days": 30},
+        })
+        info = guard.verify_license_token(token, expected_hardware_id=self.hwid)
+        self.assertTrue(info["valid"])
+        self.assertEqual(set(info["modules"]), {"entry", "withdraw"})
+        self.assertIsNone(info["modules"]["entry"]["expiresAt"])
+        self.assertTrue(info["modules"]["entry"]["active"])
+        self.assertTrue(info["modules"]["withdraw"]["active"])
+        self.assertIsNotNone(info["modules"]["withdraw"]["expiresAt"])
+
+    def test_uniform_token_grants_all_modules(self):
+        token = self._issue(plan="lifetime")
+        info = guard.verify_license_token(token, expected_hardware_id=self.hwid)
+        self.assertEqual(set(info["modules"]), set(guard.LICENSE_MODULES))
+
+    def test_tampered_token_rejected(self):
+        token = self._issue(plan="lifetime")
+        head, payload, sig = token.split(".")
+        bad_payload = ("A" if payload[0] != "A" else "B") + payload[1:]
+        with self.assertRaises(guard.LicenseError) as ctx:
+            guard.verify_license_token(f"{head}.{bad_payload}.{sig}",
+                                       expected_hardware_id=self.hwid)
+        self.assertEqual(ctx.exception.code, "INVALID_SIGNATURE")
+
+    def test_other_hardware_rejected(self):
+        other = guard.normalize_hardware_id("CS4-AAAA-BBBB-CCCC-DDDD")
+        token = self._issue(hardware_id=other, plan="lifetime")
+        with self.assertRaises(guard.LicenseError) as ctx:
+            guard.verify_license_token(token, expected_hardware_id=self.hwid)
+        self.assertEqual(ctx.exception.code, "HARDWARE_MISMATCH")
+
+    def test_expired_module_inactive_and_expired_token_raises(self):
+        token = self._issue(plan="subscription", days=1, issued_at=1_700_000_000)
+        info = guard.verify_license_token(token, expected_hardware_id=self.hwid,
+                                           check_expiry=False, now_ts=1_700_000_000 + 2 * 86400)
+        self.assertFalse(any(m["active"] for m in info["modules"].values()))
+        with self.assertRaises(guard.LicenseError) as ctx:
+            guard.verify_license_token(token, expected_hardware_id=self.hwid,
+                                       now_ts=1_700_000_000 + 2 * 86400)
+        self.assertEqual(ctx.exception.code, "LICENSE_EXPIRED")
+
+    def test_unknown_module_rejected_at_issue(self):
+        with self.assertRaises(ValueError):
+            self._issue(modules={"ocr": {"plan": "lifetime"}})
+
+    # -------------------------------------------------------------------- trial
+    def test_first_launch_starts_24h_trial_for_all_modules(self):
+        now = 1_800_000_000
+        status = guard.SECURITY_GATE.inspect_status(now_ts=now)
+        self.assertTrue(status["licensed"])
+        self.assertTrue(status["isTrial"])
+        self.assertEqual(status["hardwareId"], self.hwid)
+        self.assertTrue(status["keyFingerprint"])
+        for mod in guard.LICENSE_MODULES:
+            self.assertTrue(status["modules"][mod]["active"], mod)
+            self.assertEqual(status["modules"][mod]["source"], "trial")
+        self.assertGreater(status["trialRemainingSeconds"], 0)
+
+    def test_trial_expires_after_duration(self):
+        start = 1_800_000_000
+        guard.SECURITY_GATE.inspect_status(now_ts=start)
+        later = guard.SECURITY_GATE.inspect_status(now_ts=start + guard.AUTO_TRIAL_DURATION_SEC + 60)
+        self.assertFalse(later["licensed"])
+        self.assertEqual(later["reason"], "trial_expired")
+
+    def test_trial_can_be_disabled_for_unlicensed_gate(self):
+        guard._AUTO_TRIAL_ENABLED = False
+        status = guard.SECURITY_GATE.inspect_status(now_ts=1_800_000_000)
+        self.assertFalse(status["licensed"])
+        self.assertEqual(status["reason"], "unlicensed")
+
+    def test_clock_rollback_detected(self):
+        start = 1_800_000_000
+        guard.SECURITY_GATE.inspect_status(now_ts=start)
+        rolled = guard.SECURITY_GATE.inspect_status(now_ts=start - 7200)
+        self.assertFalse(rolled["licensed"])
+        self.assertEqual(rolled["reason"], "clock_tampered")
+
+    # ----------------------------------------------------------------- activate
+    def test_activate_merges_modules_across_keys(self):
+        entry_token = self._issue(modules={"entry": {"plan": "lifetime"}})
+        status = guard.SECURITY_GATE.activate_token(entry_token)
+        self.assertTrue(status["licensed"])
+        self.assertFalse(status["isTrial"])
+        self.assertTrue(guard.SECURITY_GATE.is_module_active("entry"))
+        self.assertFalse(guard.SECURITY_GATE.is_module_active("withdraw"))
+
+        withdraw_token = self._issue(modules={"withdraw": {"plan": "lifetime"}})
+        guard.SECURITY_GATE.activate_token(withdraw_token)
+        self.assertTrue(guard.SECURITY_GATE.is_module_active("entry"))
+        self.assertTrue(guard.SECURITY_GATE.is_module_active("withdraw"))
+        self.assertFalse(guard.SECURITY_GATE.is_module_active("projects"))
+
+    def test_activate_rejects_wrong_hardware_key(self):
+        other = guard.normalize_hardware_id("CS4-AAAA-BBBB-CCCC-DDDD")
+        token = self._issue(hardware_id=other, plan="lifetime")
+        with self.assertRaises(guard.LicenseError):
+            guard.SECURITY_GATE.activate_token(token)
+
+    # ------------------------------------------------------------- reset tokens
+    def test_password_reset_token_single_use(self):
+        guard.SECURITY_GATE.activate_token(self._issue(plan="lifetime"))
+        token = guard.issue_password_reset_token(
+            private_seed_hex=self._seed.hex(), hardware_id=self.hwid)
+        payload = guard.SECURITY_GATE.consume_password_reset_token(token)
+        self.assertEqual(payload["purpose"], guard.RESET_TOKEN_PURPOSE)
+        with self.assertRaises(guard.LicenseError) as ctx:
+            guard.SECURITY_GATE.consume_password_reset_token(token)
+        self.assertEqual(ctx.exception.code, "RESET_TOKEN_ALREADY_USED")
+
+    def test_password_reset_token_for_other_hardware_rejected(self):
+        other = guard.normalize_hardware_id("CS4-AAAA-BBBB-CCCC-DDDD")
+        token = guard.issue_password_reset_token(
+            private_seed_hex=self._seed.hex(), hardware_id=other)
+        with self.assertRaises(guard.LicenseError) as ctx:
+            guard.SECURITY_GATE.consume_password_reset_token(token)
+        self.assertEqual(ctx.exception.code, "RESET_HARDWARE_MISMATCH")
+
+
+if __name__ == "__main__":
+    unittest.main()

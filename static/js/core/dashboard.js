@@ -21,7 +21,7 @@
 // - user: اطلاعات کاربر لاگین شده.
 // - hasPerm: تابع کمکی برای چک کردن دسترسی کاربر به هر ماژول.
 // ----------------------------------------------------------------------------------------------------
-const DashboardPage = ({ setView, user, hasPerm }) => {
+const DashboardPage = ({ setView, user, hasPerm, licenseModules }) => {
     // تشخیص ادمین بودن برای نمایش متن نقش
     const isAdmin = user && (user.role === 'admin' || user.username === 'admin');
     
@@ -54,7 +54,16 @@ const DashboardPage = ({ setView, user, hasPerm }) => {
     // فیلتر کردن کارت‌ها بر اساس تابع hasPerm که از والد (Main Application) دریافت شده است.
     // این روش ایمن‌ترین راه است چون منطق دسترسی به صورت مرکزی مدیریت می‌شود.
     // ------------------------------------------------------------------------------------------------
-    const visibleItems = allItems.filter(item => hasPerm(item.reqPerm));
+    // کارت بخش‌های ماژولی وقتی لایسنس آن بخش فعال نیست پنهان است (null یعنی وضعیت هنوز نرسیده)
+    const LICENSED_VIEWS = ['entry', 'withdraw', 'inventory', 'projects'];
+    const visibleItems = allItems.filter(item => {
+        if (!hasPerm(item.reqPerm)) return false;
+        if (licenseModules && LICENSED_VIEWS.includes(item.view)) {
+            const mod = licenseModules[item.view];
+            if (mod && !mod.active) return false;
+        }
+        return true;
+    });
     
     // ------------------------------------------------------------------------------------------------
     // [تگ: اثر جانبی (Effect)]

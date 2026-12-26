@@ -44,3 +44,11 @@ installer/build/
 
 # کارهای موقت ممیزی (لاگ‌ها، اسکریپت‌های بازرسی)
 .scratch/
+
+# گاوصندوق فروشندهٔ لایسنس: کلید مادر و بانک مشتریان هرگز وارد گیت نمی‌شوند.
+# مسیر پیش‌فرض بیرون از مخزن است (~/.hy-warehouse-seller)؛ این‌ها فقط حفاظتی‌اند
+# برای وقتی کسی پوشهٔ فروشنده را داخل مخزن بگذارد.
+seller_master_key.json
+seller_customers.json
+issued_licenses.json
+password_resets.json

@@ -43,6 +43,7 @@ const App = () => {
   const [exitLoading, setExitLoading] = useState(false); // وضعیت لودینگ هنگام خروج
   const [currentTime, setCurrentTime] = useState(new Date()); // ساعت سیستم
   const [showPassModal, setShowPassModal] = useState(false); // نمایش مودال تغییر رمز
+  const [licenseStatus, setLicenseStatus] = useState(null); // وضعیت لایسنس/آزمایشی از سرور؛ null یعنی هنوز خوانده نشده
   const [userMenuOpen, setUserMenuOpen] = useState(false); // باز/بسته بودن منوی دراپ‌داون کاربر
   const [sidebarOpen, setSidebarOpen] = useState(false); // منوی جمع‌شونده فقط در عرض‌های کوچک
   
@@ -135,6 +136,27 @@ const App = () => {
     return !!user.permissions[key];
   }, [user]);
 
+  // وضعیت لایسنس از سرور (دروازهٔ لایسنس)؛ سرور تنها مرجع حقیقت است
+  const refreshLicenseStatus = useCallback(async () => {
+    try {
+      const data = window.WarehouseLicense ? await window.WarehouseLicense.fetchLicenseStatus() : null;
+      if (data) setLicenseStatus(data);
+      return data;
+    } catch (e) { return null; }
+  }, []);
+
+  const onLicenseActivated = useCallback((fresh) => {
+    if (fresh && fresh.modules) setLicenseStatus(fresh);
+    else refreshLicenseStatus();
+  }, [refreshLicenseStatus]);
+
+  // ماژول لایسنس‌دار است؟ تا وضعیت خوانده نشده، خوش‌بینانه باز است تا صفحه چشمک نزند
+  const hasLicenseModule = useCallback((key) => {
+    if (!licenseStatus || !licenseStatus.modules) return true;
+    const entry = licenseStatus.modules[key];
+    return !!(entry && entry.active);
+  }, [licenseStatus]);
+
   // ------------------------------------------------------------------------------------------------
   // [تگ: اثرات جانبی (Effects)]
   // ------------------------------------------------------------------------------------------------
@@ -147,6 +169,14 @@ const App = () => {
     window.__onAuthExpired = () => { clearAuthToken(); setUser(null); setActiveTab('dashboard'); setSidebarOpen(false); };
     return () => { delete window.__onAuthExpired; };
   }, []);
+
+  // ۲ب. وضعیت لایسنس هنگام بارگذاری و وقتی سرور ۴۰۲ لایسنس برگرداند تازه می‌شود
+  useEffect(() => { refreshLicenseStatus(); }, [refreshLicenseStatus]);
+  useEffect(() => {
+    window.__onLicenseRequired = () => { refreshLicenseStatus(); };
+    return () => { delete window.__onLicenseRequired; };
+  }, [refreshLicenseStatus]);
+  useEffect(() => { if (user) refreshLicenseStatus(); }, [user, refreshLicenseStatus]);
 
   // ۳. بررسی وضعیت سرور (Heartbeat) هر ۵ ثانیه
   useEffect(() => { 
@@ -197,12 +227,23 @@ const App = () => {
   // [تگ: رندر شرطی - صفحه لاگین]
   // اگر کاربری لاگین نکرده باشد، فقط صفحه لاگین نمایش داده می‌شود.
   // ------------------------------------------------------------------------------------------------
-  if (!user) return (
-    <NotificationContext.Provider value={notifyValue}>
-      <LoginPage onLogin={setUser} />
-      <NexusToast isOpen={notifyState.isOpen} onClose={closeNotify} title={notifyState.title} message={notifyState.message} type={notifyState.type} />
-    </NotificationContext.Provider>
-  );
+  if (!user) {
+    // تا وضعیت لایسنس خوانده نشده، صفحهٔ ورود چشمک نزند
+    if (!licenseStatus) return <div className="flex h-screen items-center justify-center text-white font-black animate-pulse bg-[#020617]">H&Y SYSTEM INITIALIZING...</div>;
+    // بی‌لایسنس و بی‌آزمایشی: دروازهٔ فعال‌سازی به‌جای صفحهٔ ورود (کد سیستم همین کامپیوتر)
+    if (!licenseStatus.licensed && window.LicenseGate) return (
+      <NotificationContext.Provider value={notifyValue}>
+        <window.LicenseGate status={licenseStatus} onActivated={onLicenseActivated} />
+        <NexusToast isOpen={notifyState.isOpen} onClose={closeNotify} title={notifyState.title} message={notifyState.message} type={notifyState.type} />
+      </NotificationContext.Provider>
+    );
+    return (
+      <NotificationContext.Provider value={notifyValue}>
+        <LoginPage onLogin={setUser} />
+        <NexusToast isOpen={notifyState.isOpen} onClose={closeNotify} title={notifyState.title} message={notifyState.message} type={notifyState.type} />
+      </NotificationContext.Provider>
+    );
+  }
 
   // اگر تنظیمات هنوز لود نشده باشد، صفحه لودینگ نمایش داده می‌شود
   if (user && !globalConfig) return <div className="flex h-screen items-center justify-center text-white font-black animate-pulse bg-[#020617]">H&Y SYSTEM INITIALIZING...</div>;
@@ -289,6 +330,14 @@ const App = () => {
           </nav>
 
             <div className="p-6 border-t border-white/5 bg-black/40 shrink-0">
+              {licenseStatus && licenseStatus.licensed && (
+                <p className={`text-[10px] text-center font-bold mb-1.5 ${licenseStatus.isTrial ? 'text-amber-300' : 'text-emerald-400'}`}
+                  title={licenseStatus.license ? licenseStatus.license.planLabel : ''}>
+                  {licenseStatus.isTrial
+                    ? `نسخهٔ آزمایشی${licenseStatus.trialLabel ? ` (${licenseStatus.trialLabel})` : ''}`
+                    : (licenseStatus.license ? licenseStatus.license.planLabel : 'دارای لایسنس')}
+                </p>
+              )}
               <p className="text-[10px] text-gray-400 text-center font-bold tracking-widest uppercase">H&Y Warehouse v1.0</p>
             </div>
           </aside>
@@ -367,14 +416,22 @@ const App = () => {
             {/* ---------------------------------------------------------------------------------- */}
             <div className="app-content flex-1 min-h-0 p-4 sm:p-6 lg:p-10 overflow-y-auto custom-scroll relative">
               <ErrorBoundary>
-                {activeTab === 'dashboard' && <DashboardPage setView={setActiveTab} user={user} hasPerm={hasPerm} />}
-                {activeTab === 'entry' && hasPerm('entry') && <EntryPage setView={setActiveTab} serverStatus={serverStatus} user={user} globalConfig={globalConfig} />}
-                {activeTab === 'withdraw' && hasPerm('withdraw') && <WithdrawPage user={user} serverStatus={serverStatus} />}
-                {activeTab === 'inventory' && hasPerm('inventory') && <InventoryPage />} 
+                {activeTab === 'dashboard' && <DashboardPage setView={setActiveTab} user={user} hasPerm={hasPerm} licenseModules={licenseStatus ? licenseStatus.modules : null} />}
+                {activeTab === 'entry' && hasPerm('entry') && (hasLicenseModule('entry')
+                  ? <EntryPage setView={setActiveTab} serverStatus={serverStatus} user={user} globalConfig={globalConfig} />
+                  : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="entry" status={licenseStatus} onActivated={onLicenseActivated} />))}
+                {activeTab === 'withdraw' && hasPerm('withdraw') && (hasLicenseModule('withdraw')
+                  ? <WithdrawPage user={user} serverStatus={serverStatus} />
+                  : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="withdraw" status={licenseStatus} onActivated={onLicenseActivated} />))}
+                {activeTab === 'inventory' && hasPerm('inventory') && (hasLicenseModule('inventory')
+                  ? <InventoryPage />
+                  : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="inventory" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {activeTab === 'users' && hasPerm('users') && <UsersPage serverStatus={serverStatus} user={user} />}
                 {activeTab === 'management' && hasPerm('management') && <ManagementPage globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} />}
                 {activeTab === 'backup' && hasPerm('backup') && <BackupPage />}
-                {activeTab === 'projects' && hasPerm('projects') && <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} />}
+                {activeTab === 'projects' && hasPerm('projects') && (hasLicenseModule('projects')
+                  ? <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} />
+                  : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="projects" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {/* بخش جدید: روت صفحه تنظیمات سرور */}
                 {activeTab === 'server' && hasPerm('management') && <ServerSettingsPage serverStatus={serverStatus} globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} />}
                 

@@ -140,6 +140,11 @@ const fetchAPI = async (endpoint, { method = 'GET', body = null } = {}) => {
         }
         // تبدیل پاسخ سرور به JSON
         const data = await res.json();
+        // اگر لایسنس منقضی یا ماژولی قفل شده باشد، برنامه وضعیت را تازه می‌کند و دروازه/قفل را نشان می‌دهد
+        if (res.status === 402 && data && typeof window.__onLicenseRequired === 'function'
+            && (data.code === 'LICENSE_REQUIRED' || /^MODULE_.+_REQUIRED$/.test(data.code || ''))) {
+            window.__onLicenseRequired(data);
+        }
         // بازگرداندن یک آبجکت استاندارد شامل وضعیت موفقیت، داده و کد وضعیت HTTP
         return { ok: res.ok, data, status: res.status };
     } catch (error) {
