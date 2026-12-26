@@ -134,6 +134,69 @@ class LicenseGuardTest(unittest.TestCase):
         self.assertFalse(later["licensed"])
         self.assertEqual(later["reason"], "trial_expired")
 
+    def test_trial_duration_is_exactly_one_day(self):
+        # درخواست صاحب برنامه: دقیقاً یک روز آزمایشی، نه کمتر و نه بیشتر
+        self.assertEqual(guard.AUTO_TRIAL_DURATION_SEC, 24 * 3600)
+        self.assertEqual(guard.trial_duration_fa(), "۲۴ ساعته")
+        self.assertEqual(guard.trial_label_fa(), "آزمایشی ۲۴ ساعته")
+        self.assertEqual(guard._trial_days_total(), 1)
+        start = 1_800_000_000
+        status = guard.SECURITY_GATE.inspect_status(now_ts=start)
+        self.assertEqual(status["trialDurationSeconds"], 24 * 3600)
+        self.assertEqual(status["trialRemainingSeconds"], 24 * 3600)
+        self.assertEqual(status["trialExpiresAt"], start + 24 * 3600)
+        self.assertEqual(status["license"]["daysTotal"], 1)
+        self.assertEqual(status["license"]["daysRemaining"], 1)
+        for mod in guard.LICENSE_MODULES:
+            self.assertEqual(status["modules"][mod]["expiresAt"], start + 24 * 3600, mod)
+            self.assertEqual(status["modules"][mod]["daysTotal"], 1, mod)
+
+    def test_trial_active_until_last_second_then_expires(self):
+        start = 1_800_000_000
+        guard.SECURITY_GATE.inspect_status(now_ts=start)
+        almost = guard.SECURITY_GATE.inspect_status(
+            now_ts=start + guard.AUTO_TRIAL_DURATION_SEC - 1)
+        self.assertTrue(almost["licensed"])
+        self.assertTrue(almost["isTrial"])
+        self.assertEqual(almost["trialRemainingSeconds"], 1)
+        ended = guard.SECURITY_GATE.inspect_status(
+            now_ts=start + guard.AUTO_TRIAL_DURATION_SEC)
+        self.assertFalse(ended["licensed"])
+        self.assertEqual(ended["reason"], "trial_expired")
+        self.assertEqual(ended["trialRemainingSeconds"], 0)
+        self.assertTrue(all(not m["active"] for m in ended["modules"].values()))
+
+    def test_deleting_state_file_does_not_restart_trial(self):
+        start = 1_800_000_000
+        guard.SECURITY_GATE.inspect_status(now_ts=start)
+        after = start + guard.AUTO_TRIAL_DURATION_SEC + 3600
+        self.assertEqual(guard.SECURITY_GATE.inspect_status(now_ts=after)["reason"], "trial_expired")
+        # پاک‌کردن فایل وضعیت لایسنس نباید دورهٔ آزمایشی تازه بسازد؛ anchor جلویش را می‌گیرد
+        state_path = Path(self._tmp.name) / "license-state.json"
+        self.assertTrue(state_path.is_file())
+        state_path.unlink()
+        guard.SECURITY_GATE.reset_memory_state()
+        again = guard.SECURITY_GATE.inspect_status(now_ts=after)
+        self.assertFalse(again["licensed"])
+        self.assertEqual(again["reason"], "trial_expired")
+        self.assertEqual(again["trialRemainingSeconds"], 0)
+        # برگرداندن ساعت به وسط دورهٔ آزمایشی هم راه فرار نیست
+        rolled = guard.SECURITY_GATE.inspect_status(now_ts=start + 3600)
+        self.assertFalse(rolled["licensed"])
+        self.assertEqual(rolled["reason"], "clock_tampered")
+
+    def test_seller_key_activates_after_trial_expires(self):
+        start = 1_800_000_000
+        guard.SECURITY_GATE.inspect_status(now_ts=start)
+        after = start + guard.AUTO_TRIAL_DURATION_SEC + 3600
+        self.assertEqual(guard.SECURITY_GATE.inspect_status(now_ts=after)["reason"], "trial_expired")
+        token = self._issue(modules={"entry": {"plan": "lifetime"}}, issued_at=after)
+        status = guard.SECURITY_GATE.activate_token(token, now_ts=after)
+        self.assertTrue(status["licensed"])
+        self.assertFalse(status["isTrial"])
+        self.assertTrue(status["modules"]["entry"]["active"])
+        self.assertFalse(status["modules"]["withdraw"]["active"])
+
     def test_trial_can_be_disabled_for_unlicensed_gate(self):
         guard._AUTO_TRIAL_ENABLED = False
         status = guard.SECURITY_GATE.inspect_status(now_ts=1_800_000_000)

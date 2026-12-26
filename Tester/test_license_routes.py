@@ -10,6 +10,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -22,6 +23,7 @@ try:
 
     from server.core import license_guard as guard
     from server.core.auth_session import clear_all_sessions, create_session
+    from server.routes import routes_license as license_routes
     from server.routes.routes import register_routes
     DEPS_OK = True
 except ImportError:
@@ -44,6 +46,8 @@ class LicenseRoutesTest(unittest.TestCase):
         self.hwid = guard.compute_hardware_id()
 
         clear_all_sessions()
+        # شمارندهٔ تلاش ناموفق ماژول‌وار سراسری است؛ تست‌ها از هم جدا بمانند
+        license_routes._failed_attempts.clear()
         app = Flask(__name__)
         app.config["TESTING"] = True
         app.config["PROPAGATE_EXCEPTIONS"] = False
@@ -137,6 +141,57 @@ class LicenseRoutesTest(unittest.TestCase):
     def test_trial_allows_all_modules(self):
         # در دورهٔ آزمایشی هر چهار ماژول فعال‌اند؛ ذخیره باید به لایهٔ بعد (بدنه/بانک) برسد
         resp = self.client.post("/api/save", json={}, headers=self.headers)
+        self.assertNotEqual(resp.status_code, 402)
+
+    def test_trial_gate_allows_every_module_and_login(self):
+        # در ۲۴ ساعت اول هر چهار بخش و خود ورود باید از دروازه رد شوند (۴۰۲ نگیرند)
+        checks = [
+            ("POST", "/api/save"),
+            ("POST", "/api/withdraw"),
+            ("GET", "/api/inventory/stats"),
+            ("GET", "/api/projects"),
+        ]
+        for method, path in checks:
+            with self.subTest(path=path):
+                if method == "POST":
+                    resp = self.client.post(path, json={}, headers=self.headers)
+                else:
+                    resp = self.client.get(path, headers=self.headers)
+                self.assertNotEqual(resp.status_code, 402)
+        resp = self.client.post("/api/login", json={"username": "admin", "password": "wrong"})
+        self.assertNotEqual(resp.status_code, 402)
+
+    def test_expired_trial_blocks_api_but_seller_key_unlocks(self):
+        # شبیه‌سازی نصب واقعی: دورهٔ آزمایشی یک روز پیش شروع شده و تمام شده است
+        started = time.time() - guard.AUTO_TRIAL_DURATION_SEC - 3600
+        guard.SECURITY_GATE.inspect_status(now_ts=started)
+
+        status_resp = self.client.get("/api/license/status")
+        self.assertEqual(status_resp.status_code, 200)
+        data = status_resp.get_json()
+        self.assertFalse(data["licensed"])
+        self.assertFalse(data["isTrial"])
+        self.assertTrue(data["trialExpired"])
+        self.assertEqual(data["reason"], "trial_expired")
+        self.assertEqual(data["trialRemainingSeconds"], 0)
+        self.assertEqual(data["trialDurationSeconds"], guard.AUTO_TRIAL_DURATION_SEC)
+
+        # همهٔ APIها جز مسیرهای فعال‌سازی قفل‌اند؛ حتی ورود (صفحهٔ فعال‌سازی جای آن را می‌گیرد)
+        for method, path in (("GET", "/api/parts"), ("POST", "/api/save"), ("POST", "/api/login")):
+            with self.subTest(path=path):
+                if method == "POST":
+                    resp = self.client.post(path, json={}, headers=self.headers)
+                else:
+                    resp = self.client.get(path, headers=self.headers)
+                self.assertEqual(resp.status_code, 402)
+                self.assertEqual(resp.get_json()["code"], "LICENSE_REQUIRED")
+
+        # کاربر از فروشنده کلید می‌گیرد و همان‌جا برنامه باز می‌شود
+        token = self._issue(modules={"entry": {"plan": "lifetime"}})
+        resp = self.client.post("/api/license/activate", json={"token": token})
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.get_json()["licensed"])
+        resp = self.client.get("/api/parts", headers=self.headers)
         self.assertNotEqual(resp.status_code, 402)
 
     # ------------------------------------------------------- reset admin password
