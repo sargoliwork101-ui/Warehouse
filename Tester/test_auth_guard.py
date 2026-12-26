@@ -30,7 +30,8 @@ class AuthGuardTest(unittest.TestCase):
         app.config["TESTING"] = True
         # بدون MySQL، خطای اتصال باید به پاسخ ۵۰۰ تبدیل شود نه بالا رفتن استثنا
         app.config["PROPAGATE_EXCEPTIONS"] = False
-        register_routes(app, {"last_heartbeat": 0, "shutdown_trigger": False})
+        self.server_state = {"last_heartbeat": 0, "shutdown_trigger": False}
+        register_routes(app, self.server_state)
         self.client = app.test_client()
 
     def tearDown(self):
@@ -89,6 +90,54 @@ class AuthGuardTest(unittest.TestCase):
             source = fh.read()
         self.assertIn("data.message || data.error", source,
                       "فرانت ورود باید بعد از message سراغ error برود")
+
+    def test_client_closed_sets_shutdown_and_heartbeat_clears_it(self):
+        # پوشش رفتاری که فقط «باز بودن مسیر» چک شده بود: پرچم خاموشی و ریست با ضربان
+        resp = self.client.post("/api/client_closed")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json().get("status"), "closing_soon")
+        self.assertTrue(self.server_state["shutdown_trigger"])
+
+        resp = self.client.post("/api/heartbeat")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json().get("status"), "alive")
+        self.assertFalse(self.server_state["shutdown_trigger"])
+        self.assertGreater(self.server_state["last_heartbeat"], 0)
+
+    def test_exit_app_requires_auth_and_schedules_shutdown(self):
+        # /api/exit_app تا ۰.۱۷۲ هیچ تست رفتاری نداشت؛ نخ خاموشی باید جعلی شود تا
+        # ترد واقعی os._exit نکند، ولی زنجیرهٔ stop_local_mysql و _exit(0) قفل شود.
+        from unittest.mock import patch
+
+        captured = {}
+
+        class _FakeThread:
+            def __init__(self, target=None, **kwargs):
+                captured["target"] = target
+
+            def start(self):
+                captured["started"] = True
+
+        with patch("server.routes.routes_auth.threading.Thread", _FakeThread):
+            # بدون توکن: نه پاسخ موفق و نه زمان‌بندی خاموشی
+            self.assertEqual(self.client.post("/api/exit_app").status_code, 401)
+            self.assertNotIn("target", captured)
+
+            token = create_session("admin", "admin", {})
+            resp = self.client.post("/api/exit_app",
+                                    headers={"Authorization": f"Bearer {token}"})
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.get_json().get("status"), "exiting")
+            self.assertTrue(captured.get("started"))
+            self.assertIsNotNone(captured.get("target"))
+
+        with patch("server.routes.routes_auth.time.sleep") as fake_sleep, \
+             patch("server.routes.routes_auth.os._exit") as fake_exit, \
+             patch("server.core.local_mysql.stop_local_mysql") as fake_stop:
+            captured["target"]()
+        fake_sleep.assert_called_once_with(0.5)
+        fake_stop.assert_called_once_with()
+        fake_exit.assert_called_once_with(0)
 
     def test_logout_revokes_token(self):
         token = create_session("admin", "admin", {})
