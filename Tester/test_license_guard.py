@@ -366,6 +366,91 @@ class LicenseGuardTest(unittest.TestCase):
         rolled = guard.SECURITY_GATE.inspect_status(now_ts=start + 3600)
         self.assertEqual(rolled["reason"], "clock_tampered")
 
+    # ------------------------------------------------- 0.176 hardening: registry copies
+    def _fake_registry(self):
+        """رجیستری جعلی درون‌حافظه‌ای: سه مقصد (دو HKCU + یک HKLM) مثل ویندوز واقعی."""
+        store: dict = {}
+        targets = [
+            ("HKCU", r"Software\HY-Warehouse\Guard"),
+            ("HKCU", r"Software\HY-Warehouse\Guard\Clock"),
+            ("HKLM", r"SOFTWARE\HY-Warehouse\Guard"),
+        ]
+
+        def fake_read(target):
+            values = store.get(target)
+            return dict(values) if values else None
+
+        def fake_write(target, values):
+            store[target] = dict(values)
+
+        patches = [
+            patch.object(guard, "_registry_anchor_targets", return_value=targets),
+            patch.object(guard, "_registry_read_values", side_effect=fake_read),
+            patch.object(guard, "_registry_write_values", side_effect=fake_write),
+        ]
+        return store, targets, patches
+
+    def test_registry_anchor_written_to_multiple_copies_and_one_copy_suffices(self):
+        # نرم‌افزار روز دنیا لنگر ضدبرگرداندن را یک جا نمی‌گذارد: چند کپی در
+        # رجیستری نوشته می‌شود و حذف همهٔ فایل‌ها + دو کپی رجیستری نباید کافی باشد.
+        store, targets, patches = self._fake_registry()
+        for p in patches:
+            p.start()
+        try:
+            start = 1_800_000_000
+            guard.SECURITY_GATE.inspect_status(now_ts=start)
+            after = start + guard.AUTO_TRIAL_DURATION_SEC + 3600
+            self.assertEqual(
+                guard.SECURITY_GATE.inspect_status(now_ts=after)["reason"], "trial_expired")
+
+            # در هر سه مقصد، هم Ledger امضاشده و هم آینه‌های عددی نوشته شده باشد
+            self.assertEqual(set(store), set(targets))
+            for values in store.values():
+                self.assertIn("Ledger", values)
+                self.assertIn("MaxSeenUtc", values)
+                self.assertIn("TrialStartUtc", values)
+                self.assertIn("TrialConsumed", values)
+                self.assertIn("MirrorMac", values)
+
+            # مهاجم فایل‌های وضعیت/لنگر و دو کپی HKCU را پاک می‌کند؛ HKLM می‌ماند
+            (Path(self._tmp.name) / "license-state.json").unlink()
+            (Path(self._tmp.name) / ".anchor" / ".wh-clock-anchor.json").unlink()
+            (Path(self._tmp.name) / ".machine-anchor" / ".wh-clock-anchor.json").unlink()
+            for target in targets[:-1]:
+                store.pop(target, None)
+            guard.SECURITY_GATE.reset_memory_state()
+            again = guard.SECURITY_GATE.inspect_status(now_ts=after)
+            self.assertFalse(again["licensed"])
+            self.assertEqual(again["reason"], "trial_expired")
+            rolled = guard.SECURITY_GATE.inspect_status(now_ts=start + 3600)
+            self.assertEqual(rolled["reason"], "clock_tampered")
+        finally:
+            for p in patches:
+                p.stop()
+
+    def test_registry_number_mirrors_survive_ledger_value_deletion(self):
+        # اگر فقط مقدار Ledger پاک شود، آینه‌های عددیِ دارای MirrorMac معتبر
+        # هنوز سقف ساعت و شروع دوره را نگه می‌دارند؛ دست‌کاری آینه بدون MAC معتبر رد می‌شود.
+        payload = {
+            "v": 1,
+            "max_seen_utc": 1_800_100_000,
+            "trial_started_at": 1_800_000_000,
+            "trial_consumed": True,
+        }
+        payload["mac"] = guard._compute_record_mac(payload)
+        values = guard._registry_values_for_anchor(payload)
+        # حذف Ledger: آینه‌ها باید به‌تنهایی anchor بسازند
+        mirror_only = {k: v for k, v in values.items() if k != "Ledger"}
+        rebuilt = guard._anchor_from_registry_values(mirror_only)
+        self.assertIsNotNone(rebuilt)
+        self.assertEqual(rebuilt["max_seen_utc"], 1_800_100_000)
+        self.assertEqual(rebuilt["trial_started_at"], 1_800_000_000)
+        self.assertTrue(rebuilt["trial_consumed"])
+        # عقب‌کشیدن دستی سقف در آینه بدون به‌روزرسانی MirrorMac پذیرفته نمی‌شود
+        tampered = dict(mirror_only)
+        tampered["MaxSeenUtc"] = ("DWORD", 1_700_000_000)
+        self.assertIsNone(guard._anchor_from_registry_values(tampered))
+
 
 if __name__ == "__main__":
     unittest.main()

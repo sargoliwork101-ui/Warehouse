@@ -12,11 +12,13 @@ Security architecture (Model 1 Offline Asymmetric Modular Licensing — اقتب
    motherboard/CPU identifiers (Windows Registry MachineGuid + SMBIOS/CPU identifiers, or
    Linux/macOS machine-id + architecture), unaffected by USB drives or network changes.
 3. Automatic one-time 24-Hour Trial on first launch, anchored across multiple HMAC-signed
-   locations (primary license store + roaming profile anchor + Windows HKCU Registry when on
-   Windows + an opportunistic machine-wide ProgramData anchor since 0.175) so deleting a
-   single file or rolling back the Windows clock cannot reset the 24h trial. Deleting every
-   anchor (or an admin who owns the machine) can still reset it — offline local licensing
-   raises the bar, it does not make bypass impossible.
+   locations (primary license store + roaming profile anchor + an opportunistic machine-wide
+   ProgramData anchor since 0.175 + several Windows Registry copies since 0.176: signed
+   `Ledger` text plus MAC-protected DWORD mirrors in HKCU keys and an opportunistic HKLM
+   key) so deleting a single file/registry value or rolling back the Windows clock cannot
+   reset the trial — the ledger keeps the maximum time ever seen across every surviving
+   copy. Deleting every copy (or an admin who owns the machine) can still reset it —
+   offline local licensing raises the bar, it does not make bypass impossible.
 4. Independent Per-Module Licensing (`entry`, `withdraw`, `inventory`, `projects` — ورود قطعه،
    برداشت قطعه، موجودی و آمار، پروژه‌ها): a single `CLIC1.` signed code can activate any
    subset of the modules, each with its own independent duration (`lifetime` or exact
@@ -1116,39 +1118,158 @@ def _read_verified_json(path: Path) -> dict[str, Any] | None:
     return data
 
 
-def _read_win_registry_anchor() -> dict[str, Any] | None:
+_REGISTRY_VALUE_NAMES: tuple[str, ...] = (
+    "Ledger",
+    "MaxSeenUtc",
+    "TrialStartUtc",
+    "TrialConsumed",
+    "MirrorMac",
+)
+
+
+def _registry_anchor_targets() -> list[tuple[str, str]]:
+    """مقصدهای رجیستری لنگر ساعت/آزمایشی (۰.۱۷۶).
+
+    روش استاندارد نرم‌افزارهای آفلاین روز دنیا برای ضدبرگرداندن ساعت این است
+    که سقف زمان دیده‌شده را فقط در یک محل نگه ندارند: چند کپیِ امضاشده در
+    چند کلید رجیستری (HKCU و تلاش برای HKLM) نوشته می‌شود تا حذف یک جا کافی
+    نباشد. نوشتن در HKLM برای کاربر استاندارد معمولاً بی‌مجوز است و بی‌صدا
+    رد می‌شود؛ خواندن آن هرجا باشد در جمع‌بندی لجر شرکت می‌کند. در تست‌ها
+    (با `_LICENSE_DIR_OVERRIDE`) فهرست خالی است تا رجیستری واقعی دستگاه
+    توسعه‌دهنده دست نخورد؛ تست‌ها همین توابع را با backend جعلی patch می‌کنند.
+    """
+    if _LICENSE_DIR_OVERRIDE is not None or os.name != "nt":
+        return []
+    return [
+        ("HKCU", r"Software\HY-Warehouse\Guard"),
+        ("HKCU", r"Software\HY-Warehouse\Guard\Clock"),
+        ("HKCU", r"Software\HY-Warehouse\License\Clock"),
+        ("HKLM", r"SOFTWARE\HY-Warehouse\Guard"),
+    ]
+
+
+def _registry_read_values(target: tuple[str, str]) -> dict[str, Any] | None:
+    """backend خواندن رجیستری؛ روی ویندوز واقعی winreg، جای دیگر None."""
     if os.name != "nt" or _LICENSE_DIR_OVERRIDE is not None:
         return None
+    hive_name, subkey = target
     try:
         import winreg  # type: ignore[import-not-found]
 
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\HY-Warehouse\Guard", 0, winreg.KEY_READ) as key:
-            raw, _ = winreg.QueryValueEx(key, "Ledger")
-            data = json.loads(str(raw or ""))
-            if not isinstance(data, dict):
-                return None
-            if not hmac.compare_digest(_compute_record_mac(data), str(data.get("mac") or "")):
-                return None
-            return data
+        hive = winreg.HKEY_CURRENT_USER if hive_name == "HKCU" else winreg.HKEY_LOCAL_MACHINE
+        access = winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0)
+        with winreg.OpenKey(hive, subkey, 0, access) as key:
+            values: dict[str, Any] = {}
+            for name in _REGISTRY_VALUE_NAMES:
+                with contextlib.suppress(OSError):
+                    raw, _ = winreg.QueryValueEx(key, name)
+                    values[name] = raw
+            return values or None
     except Exception:
         return None
+
+
+def _registry_write_values(target: tuple[str, str], values: dict[str, tuple[str, Any]]) -> None:
+    """backend نوشتن رجیستری؛ هر مقصد جدا و فرصت‌طلبانه (خطای یک مقصد بقیه را نمی‌اندازد)."""
+    if os.name != "nt" or _LICENSE_DIR_OVERRIDE is not None:
+        return
+    hive_name, subkey = target
+    try:
+        import winreg  # type: ignore[import-not-found]
+
+        hive = winreg.HKEY_CURRENT_USER if hive_name == "HKCU" else winreg.HKEY_LOCAL_MACHINE
+        type_map = {"SZ": winreg.REG_SZ, "DWORD": winreg.REG_DWORD}
+        with winreg.CreateKeyEx(hive, subkey, 0, winreg.KEY_WRITE) as key:
+            for name, (kind, data) in values.items():
+                winreg.SetValueEx(key, name, 0, type_map.get(kind, winreg.REG_SZ), data)
+    except Exception:
+        pass
+
+
+def _registry_values_for_anchor(payload: dict[str, Any]) -> dict[str, tuple[str, Any]]:
+    """مقدارهای یک کلید رجیستری: Ledger امضاشده + آینه‌های عددی با MAC جدا.
+
+    آینه‌های DWORD (`MaxSeenUtc`/`TrialStartUtc`/`TrialConsumed`) برای وقتی‌اند
+    که فقط مقدار متنی Ledger پاک شود؛ `MirrorMac` روی همان سه عدد حساب می‌شود
+    تا عقب‌کشیدن دستی یک آینه بی‌اثر باشد.
+    """
+    max_seen = int(payload.get("max_seen_utc") or 0)
+    trial_start = int(payload.get("trial_started_at") or 0)
+    consumed = 1 if payload.get("trial_consumed") else 0
+    mirror = {
+        "v": 1,
+        "max_seen_utc": max_seen,
+        "trial_started_at": trial_start,
+        "trial_consumed": bool(consumed),
+    }
+    return {
+        "Ledger": ("SZ", json.dumps(payload, ensure_ascii=False, sort_keys=True)),
+        "MaxSeenUtc": ("DWORD", max_seen),
+        "TrialStartUtc": ("DWORD", trial_start),
+        "TrialConsumed": ("DWORD", consumed),
+        "MirrorMac": ("SZ", _compute_record_mac(mirror)),
+    }
+
+
+def _registry_raw_value(values: dict[str, Any], name: str) -> Any:
+    raw = values.get(name)
+    # در تست‌ها backend جعلی همان tuple نوع/مقدار را برمی‌گرداند؛ در ویندوز مقدار خام.
+    if isinstance(raw, (tuple, list)) and len(raw) == 2:
+        return raw[1]
+    return raw
+
+
+def _anchor_from_registry_values(values: dict[str, Any] | None) -> dict[str, Any] | None:
+    """از مقدارهای یک کلید رجیستری، anchor معتبر بساز؛ Ledger اول، بعد آینه‌ها."""
+    if not values:
+        return None
+    ledger_raw = _registry_raw_value(values, "Ledger")
+    if isinstance(ledger_raw, str) and ledger_raw.strip():
+        with contextlib.suppress(Exception):
+            data = json.loads(ledger_raw)
+            if isinstance(data, dict) and hmac.compare_digest(
+                    _compute_record_mac(data), str(data.get("mac") or "")):
+                return data
+    try:
+        max_seen = int(_registry_raw_value(values, "MaxSeenUtc") or 0)
+        trial_start = int(_registry_raw_value(values, "TrialStartUtc") or 0)
+        consumed_raw = _registry_raw_value(values, "TrialConsumed")
+        consumed = bool(int(consumed_raw)) if consumed_raw is not None else False
+    except (TypeError, ValueError):
+        return None
+    if max_seen <= 0 and trial_start <= 0 and not consumed:
+        return None
+    mirror = {
+        "v": 1,
+        "max_seen_utc": max_seen,
+        "trial_started_at": trial_start,
+        "trial_consumed": consumed,
+    }
+    given_mac = str(_registry_raw_value(values, "MirrorMac") or "")
+    if not given_mac or not hmac.compare_digest(_compute_record_mac(mirror), given_mac):
+        return None
+    return mirror
+
+
+def _read_registry_anchor_copies() -> list[dict[str, Any]]:
+    """همهٔ کپی‌های معتبر رجیستری؛ جمع‌بندی لجر از کنار هم گذاشتنشان ساخته می‌شود."""
+    out: list[dict[str, Any]] = []
+    for target in _registry_anchor_targets():
+        anchor = _anchor_from_registry_values(_registry_read_values(target))
+        if anchor is not None:
+            out.append(anchor)
+    return out
+
+
+def _read_win_registry_anchor() -> dict[str, Any] | None:
+    copies = _read_registry_anchor_copies()
+    return copies[0] if copies else None
 
 
 def _write_win_registry_anchor(payload: dict[str, Any]) -> None:
-    if os.name != "nt" or _LICENSE_DIR_OVERRIDE is not None:
-        return
-    try:
-        import winreg  # type: ignore[import-not-found]
-
-        with winreg.CreateKeyEx(
-            winreg.HKEY_CURRENT_USER,
-            r"Software\HY-Warehouse\Guard",
-            0,
-            winreg.KEY_WRITE,
-        ) as key:
-            winreg.SetValueEx(key, "Ledger", 0, winreg.REG_SZ, json.dumps(payload, ensure_ascii=False))
-    except Exception:
-        pass
+    values = _registry_values_for_anchor(payload)
+    for target in _registry_anchor_targets():
+        _registry_write_values(target, values)
 
 
 
@@ -1233,9 +1354,7 @@ class _RuntimeSecurityGate:
             machine_anc = _read_verified_json(machine_path)
             if machine_anc is not None:
                 out.append(machine_anc)
-        reg_anc = _read_win_registry_anchor()
-        if reg_anc is not None:
-            out.append(reg_anc)
+        out.extend(_read_registry_anchor_copies())
         return out
 
     def _write_anchors(self, *, max_seen_utc: int, trial_started_at: int, trial_consumed: bool) -> None:
