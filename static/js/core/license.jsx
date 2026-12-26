@@ -295,6 +295,98 @@ const LicenseResetBox = () => {
 };
 
 // اتصال به فضای جهانی (سازگار با الگوی بقیهٔ فایل‌ها)
+// ----------------------------------------------------------------------------------------------------
+// [تگ: حساب و لایسنس من] مودال فقط‌خواندنی اطلاعات حساب + وضعیت سه بسته + راه خرید/تمدید (۰.۱۷۴)
+// ----------------------------------------------------------------------------------------------------
+const LICENSE_PACKAGE_ROWS = [
+    { key: 'core', label: 'هستهٔ انبار', modules: ['entry', 'withdraw', 'inventory'] },
+    { key: 'projects', label: 'پروژه‌ها', modules: ['projects'] },
+    { key: 'server', label: 'تنظیمات سرور', modules: ['server'] },
+];
+const LICENSE_PERM_LABELS_FA = {
+    entry: 'ورود قطعه', withdraw: 'برداشت قطعه', inventory: 'موجودی و آمار', projects: 'پروژه‌ها',
+    contacts: 'تأمین‌کنندگان', log: 'تاریخچه', users: 'مدیریت کاربران', management: 'مدیریت لیست‌ها',
+    backup: 'پشتیبان‌گیری', server: 'تنظیمات سرور',
+};
+
+const LicenseAccountModal = ({ isOpen, onClose, user, status, onActivated }) => {
+    useLucide([isOpen, status, user]);
+    if (!isOpen) return null;
+    const mods = (status && status.modules) || {};
+    const perms = (user && user.permissions && typeof user.permissions === 'object') ? user.permissions : {};
+    const permLabels = Object.keys(LICENSE_PERM_LABELS_FA).filter((k) => perms[k] === true || perms[k] === 'true');
+    const roleLabel = user && user.role === 'admin' ? 'مدیر سیستم' : 'کاربر';
+    const fullName = user && (user.full_name || user.fullName) ? (user.full_name || user.fullName) : '—';
+    const row = (label, value, ltr) => (
+        <div className="flex items-center justify-between gap-3 py-1.5">
+            <span className="text-xs font-bold text-gray-400 shrink-0">{label}</span>
+            <span className="text-sm font-bold text-gray-100 text-left" dir={ltr ? 'ltr' : undefined}>{value}</span>
+        </div>
+    );
+    return (
+        <div className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+            <div className="bg-[#0f172a]/95 backdrop-blur-2xl border border-white/10 rounded-[2rem] w-full max-w-md shadow-2xl max-h-[92vh] overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between mb-5">
+                    <h3 className="text-lg font-black text-white flex items-center gap-2">
+                        <i data-lucide="user" className="text-blue-400"></i> حساب و لایسنس من
+                    </h3>
+                    <button type="button" onClick={onClose} aria-label="بستن" className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-all flex items-center justify-center">
+                        <i data-lucide="x" className="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <p className="text-xs font-black text-amber-300 mb-2">حساب کاربری</p>
+                <div className="bg-white/5 border border-white/10 rounded-2xl px-4 py-2 mb-5 divide-y divide-white/5">
+                    {row('نام کاربری', (user && user.username) || '—', true)}
+                    {row('نام و نام خانوادگی', fullName)}
+                    {row('نقش', roleLabel)}
+                    {row('دسترسی‌ها', permLabels.length ? permLabels.join('، ') : (user && user.role === 'admin' ? 'دسترسی کامل (مدیر سیستم)' : '—'))}
+                </div>
+
+                <p className="text-xs font-black text-amber-300 mb-2">وضعیت لایسنس</p>
+                {status && status.isTrial ? (
+                    <p className="text-sm font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl px-4 py-3 mb-3">
+                        نسخهٔ آزمایشی فعال است{status.trialLabel ? <> — <span>{status.trialLabel}</span></> : null}
+                    </p>
+                ) : status && !status.licensed ? (
+                    <p className="text-sm font-bold text-red-300 bg-red-500/10 border border-red-500/20 rounded-2xl px-4 py-3 mb-3">
+                        لایسنس فعالی روی این سیستم نیست؛ برای ادامهٔ استفاده باید لایسنس تهیه کنید.
+                    </p>
+                ) : null}
+                <div className="space-y-3 mb-5">
+                    {LICENSE_PACKAGE_ROWS.map((pkg) => (
+                        <div key={pkg.key} className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3">
+                            <p className="text-sm font-black text-gray-100 mb-1.5">{pkg.label}</p>
+                            {pkg.modules.map((modKey) => {
+                                const m = mods[modKey] || {};
+                                const active = !!m.active;
+                                return (
+                                    <div key={modKey} className="flex items-center justify-between gap-3 py-0.5">
+                                        <span className="text-xs text-gray-400">{m.label || LICENSE_MODULE_LABELS_FA[modKey] || modKey}</span>
+                                        <span className={`text-xs font-bold ${active ? 'text-emerald-300' : 'text-gray-500'}`}>
+                                            {m.planLabel || (active ? 'فعال' : 'فعال نیست')}
+                                            {active && m.daysRemaining != null ? ` (${m.daysRemaining} روز مانده)` : ''}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    ))}
+                </div>
+
+                <p className="text-xs font-black text-amber-300 mb-1">خرید یا تمدید لایسنس</p>
+                <p className="text-xs text-gray-400 leading-relaxed">
+                    برای خرید یا تمدید، «کد شناسایی سیستم» زیر را کپی کنید و برای فروشنده بفرستید؛ کلید CLIC1 دریافتی را در کادر زیر بچسبانید و «فعال‌سازی لایسنس» را بزنید:
+                </p>
+                <LicenseActivateBox status={status} onActivated={onActivated} />
+                <LicenseContactLines status={status} />
+
+                <button type="button" onClick={onClose} className="w-full mt-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white text-sm font-bold transition-all border border-white/5">بستن</button>
+            </div>
+        </div>
+    );
+};
+
 window.WarehouseLicense = {
     fetchLicenseStatus,
     activateLicenseToken,
@@ -302,3 +394,4 @@ window.WarehouseLicense = {
 window.LicenseGate = LicenseGate;
 window.ModuleLockedPage = ModuleLockedPage;
 window.LicenseResetBox = LicenseResetBox;
+window.LicenseAccountModal = LicenseAccountModal;

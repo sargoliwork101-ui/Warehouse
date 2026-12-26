@@ -31,6 +31,7 @@ class LicenseUiStructureTest(unittest.TestCase):
         source = _read(LICENSE_JSX)
         for token in (
             'LicenseGate', 'ModuleLockedPage', 'LicenseResetBox', 'LicenseActivateBox',
+            'LicenseAccountModal', 'حساب و لایسنس من', 'حساب کاربری',
             'window.LicenseGate', 'window.ModuleLockedPage', 'window.LicenseResetBox',
             'status.hardwareId', 'CLIC1', 'HAYAR1', 'کد شناسایی سیستم شما', 'فعال‌سازی لایسنس',
             'رمز عبور مدیر اصلی را فراموش کرده‌ام', '/license/status', '/license/activate',
@@ -57,6 +58,7 @@ class LicenseUiStructureTest(unittest.TestCase):
             'moduleKey="entry"', 'moduleKey="withdraw"', 'moduleKey="inventory"', 'moduleKey="projects"',
             'moduleKey="server"',
             'licenseModules',
+            'LicenseAccountModal', 'حساب و لایسنس من', 'showAccountModal',
         ):
             self.assertIn(token, source, f'main-application باید «{token}» را سیم‌کشی کند')
         # برچسب فارسی بستهٔ تنظیمات سرور باید در کامپوننت‌های لایسنس باشد (۰.۱۷۱)

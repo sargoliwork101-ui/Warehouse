@@ -101,6 +101,49 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   text = container.textContent;
   assert(text.includes('رمز عبور مدیر اصلی را فراموش کرده‌ام'), 'لینک بازنشانی رمز باید زیر فرم ورود باشد');
 
+  // ۴. مودال «حساب و لایسنس من» (۰.۱۷۴): اطلاعات حساب، هر سه بسته، کد سیستم و راه خرید
+  const accountUser = {
+    username: 'ali.rezaei',
+    full_name: 'علی رضایی',
+    role: 'user',
+    permissions: { entry: true, withdraw: true, backup: true },
+  };
+  const accountStatus = {
+    licensed: true,
+    isTrial: false,
+    hardwareId: 'CS4-AAAA-BBBB-CCCC-DDDD',
+    supportPhone: '09120000000',
+    vendorContact: { supportPhone: '09120000000', telegram: '@warehouse_seller' },
+    modules: {
+      entry: { module: 'entry', label: 'ورود قطعه', active: true, planLabel: 'دائمی' },
+      withdraw: { module: 'withdraw', label: 'برداشت قطعه', active: true, planLabel: 'دائمی' },
+      inventory: { module: 'inventory', label: 'موجودی و آمار', active: true, planLabel: 'دائمی' },
+      projects: { module: 'projects', label: 'پروژه‌ها', active: false, planLabel: 'غیرفعال (تهیه‌نشده)' },
+      server: { module: 'server', label: 'تنظیمات سرور', active: true, planLabel: 'اشتراک ۳۰ روزه', daysRemaining: 12 },
+    },
+  };
+  root.render(w.React.createElement(w.LicenseAccountModal, {
+    isOpen: true, onClose: () => {}, user: accountUser, status: accountStatus, onActivated: () => {},
+  }));
+  await wait(150);
+  text = container.textContent;
+  assert(text.includes('حساب و لایسنس من'), 'عنوان مودال حساب باید باشد');
+  assert(text.includes('علی رضایی'), 'نام کامل کاربر باید در مودال باشد');
+  assert(text.includes('ali.rezaei'), 'نام کاربری باید در مودال باشد');
+  assert(text.includes('هستهٔ انبار'), 'بستهٔ هستهٔ انبار باید در مودال باشد');
+  assert(text.includes('تنظیمات سرور'), 'بستهٔ تنظیمات سرور باید در مودال باشد');
+  assert(text.includes('روز مانده'), 'روزهای باقی‌ماندهٔ اشتراک باید نشان داده شود');
+  assert(text.includes('CS4-AAAA-BBBB-CCCC-DDDD'), 'کد سیستم برای خرید لایسنس باید در مودال باشد');
+  assert(text.includes('09120000000'), 'تلفن فروشنده برای خرید باید در مودال باشد');
+  assert(text.includes('@warehouse_seller'), 'کانال تلگرام فروشنده باید در مودال باشد');
+
+  // ۴ب. با isOpen=false چیزی رندر نمی‌شود
+  root.render(w.React.createElement(w.LicenseAccountModal, {
+    isOpen: false, onClose: () => {}, user: accountUser, status: accountStatus, onActivated: () => {},
+  }));
+  await wait(150);
+  assert(!container.textContent.includes('حساب و لایسنس من'), 'مودال بسته نباید رندر شود');
+
   root.unmount();
   w.close();
   console.log('ui_license_gate OK');

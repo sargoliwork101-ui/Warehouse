@@ -43,6 +43,7 @@ const App = () => {
   const [exitLoading, setExitLoading] = useState(false); // وضعیت لودینگ هنگام خروج
   const [currentTime, setCurrentTime] = useState(new Date()); // ساعت سیستم
   const [showPassModal, setShowPassModal] = useState(false); // نمایش مودال تغییر رمز
+  const [showAccountModal, setShowAccountModal] = useState(false); // نمایش مودال حساب و لایسنس من (۰.۱۷۴)
   const [licenseStatus, setLicenseStatus] = useState(null); // وضعیت لایسنس/آزمایشی از سرور؛ null یعنی هنوز خوانده نشده
   const [userMenuOpen, setUserMenuOpen] = useState(false); // باز/بسته بودن منوی دراپ‌داون کاربر
   const [sidebarOpen, setSidebarOpen] = useState(false); // منوی جمع‌شونده فقط در عرض‌های کوچک
@@ -331,12 +332,13 @@ const App = () => {
 
             <div className="p-6 border-t border-white/5 bg-black/40 shrink-0">
               {licenseStatus && licenseStatus.licensed && (
-                <p className={`text-[10px] text-center font-bold mb-1.5 ${licenseStatus.isTrial ? 'text-amber-300' : 'text-emerald-400'}`}
+                <button type="button" onClick={() => setShowAccountModal(true)}
+                  className={`w-full cursor-pointer hover:opacity-80 transition-opacity text-[10px] text-center font-bold mb-1.5 ${licenseStatus.isTrial ? 'text-amber-300' : 'text-emerald-400'}`}
                   title={licenseStatus.license ? licenseStatus.license.planLabel : ''}>
                   {licenseStatus.isTrial
                     ? `نسخهٔ آزمایشی${licenseStatus.trialLabel ? ` (${licenseStatus.trialLabel})` : ''}`
                     : (licenseStatus.license ? licenseStatus.license.planLabel : 'دارای لایسنس')}
-                </p>
+                </button>
               )}
               <p className="text-[10px] text-gray-400 text-center font-bold tracking-widest uppercase">H&Y Warehouse v1.0</p>
             </div>
@@ -391,6 +393,9 @@ const App = () => {
                         {/* دراپ‌داون منوی کاربر */}
                         {userMenuOpen && (
                             <div className="absolute top-full left-0 mt-3 w-56 bg-[#0f172a]/95 backdrop-blur-3xl border border-white/10 rounded-2xl shadow-2xl py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                                <button onClick={() => { setShowAccountModal(true); setUserMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-300 hover:bg-blue-500/20 hover:text-white transition-all font-bold">
+                                    <i data-lucide="user" className="w-4 h-4 text-blue-400"></i> حساب و لایسنس من
+                                </button>
                                 {/* گزینه تغییر رمز فقط برای غیر ادمین‌ها */}
                                 {user.role !== 'admin' && (
                                   <button onClick={() => { setShowPassModal(true); setUserMenuOpen(false); }} className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-300 hover:bg-blue-500/20 hover:text-white transition-all font-bold">
@@ -446,6 +451,8 @@ const App = () => {
 
         {/* مودال تغییر رمز عبور (فقط برای غیر ادمین‌ها) */}
         {user && user.role !== 'admin' && <ChangePasswordModal isOpen={showPassModal} onClose={() => setShowPassModal(false)} username={user.username} notify={{show: showNotify}} />}
+        {/* مودال حساب و لایسنس من: اطلاعات حساب، وضعیت هر سه بسته و خرید/تمدید (۰.۱۷۴) */}
+        {user && window.LicenseAccountModal && <window.LicenseAccountModal isOpen={showAccountModal} onClose={() => setShowAccountModal(false)} user={user} status={licenseStatus} onActivated={onLicenseActivated} />}
       </DialogContext.Provider>
     </NotificationContext.Provider>
   );
