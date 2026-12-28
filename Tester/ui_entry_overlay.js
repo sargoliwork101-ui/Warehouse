@@ -93,7 +93,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(overlay.querySelector('.entry-form-scroll'), 'form scroll container missing');
   assertPendingCode(overlay);
 
-  // ۳الف. هشدار قطعات مشابه: کارت باید اطلاعات کامل قطعهٔ موجود را نشان دهد تا قابل تشخیص باشد
+  // ۳الف. تفاوت فنی = قطعهٔ دیگر (۰.۱۷۹): با یکسان‌بودن مقدار/واحد ولی خالی‌بودن بقیهٔ سلول‌های فنی
+  // (ولتاژ/پارامتر، تولرانس، پکیج، تکنولوژی، محل) هیچ هشدار «قطعهٔ مشابه» نباید بیاید.
+  // پوشش کارت جزئیات هشدار و سناریوی «فقط توضیحات متفاوت» در Tester/ui_entry_duplicate_scope.js است.
   const seedRow = d.querySelector('[data-testid="entry-part-row"]');
   assert(seedRow, 'seed part row missing for duplicate scenario');
   const seedVal = [...seedRow.querySelectorAll('span')].find(s => s.className.includes('text-lg')).textContent.trim();
@@ -109,20 +111,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   dupUnitItem.click();
   const dupValInp = [...overlay.querySelectorAll('label')].find(l => l.textContent.includes('مقدار (Value)')).parentElement.querySelector('input');
   setInput(dupValInp, seedVal.slice(0, -1));
-  const dupTitle = await waitFor(() => [...overlay.querySelectorAll('span')].find(x => x.textContent.trim() === 'هشدار: قطعات مشابه یافت شد'), 'duplicate warning visible', 10000);
-  let dupBox = dupTitle;
-  while (dupBox && !dupBox.textContent.includes('انتخاب و ادغام')) dupBox = dupBox.parentElement;
-  assert(dupBox, 'duplicate warning box missing');
-  const dupText = dupBox.textContent;
-  assert(dupText.includes('RES000000001'), 'duplicate card must show full part code: ' + dupText);
-  assert(dupText.includes('Resistor'), 'duplicate card must show category: ' + dupText);
-  assert(dupText.includes('0.25W'), 'duplicate card must show watt/voltage: ' + dupText);
-  assert(dupText.includes('1%'), 'duplicate card must show tolerance: ' + dupText);
-  assert(dupText.includes('SMD'), 'duplicate card must show tech: ' + dupText);
-  assert(dupText.includes('دقیق و کم‌مصرف'), 'duplicate card must show part description: ' + dupText);
-  assert(dupText.includes('حداقل: 1'), 'duplicate card must show minimum quantity: ' + dupText);
-  assert(dupText.includes('1,500'), 'duplicate card must show toman price: ' + dupText);
-  assert(dupText.includes('0.015'), 'duplicate card must show USD price: ' + dupText);
+  await wait(1200);
+  assert(![...overlay.querySelectorAll('span')].some(x => x.textContent.trim() === 'هشدار: قطعات مشابه یافت شد'),
+    'تفاوت در سلول‌های فنی (مثل پارامتر/پکیج خالی در مقابل مقدار قطعهٔ موجود) نباید هشدار «مشابه» بدهد');
   // برگشت فرم به حالت اولیه تا ادامهٔ سناریو روی فرم خالی اجرا شود
   setInput(dupValInp, '');
   dupUnitInp.focus();

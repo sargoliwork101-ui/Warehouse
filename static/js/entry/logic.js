@@ -169,11 +169,18 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // --- تشخیص تکراری روی ترکیب ردیف‌های نمایش‌داده‌شده و نتیجهٔ SQL ---
+    // --- دامنهٔ هشدار «قطعهٔ مشابه» (۰.۱۷۹): تفاوت فنی = قطعهٔ جدید بدون سؤال؛
+    // تفاوت فقط در توضیحات/فیلدهای تکمیلی = یک سؤال. سرور هم همین قاعده را اجرا می‌کند.
     const duplicates = useMemo(() => {
         if (!formData.val || !formData.type) return [];
         const clean = (str) => String(str || '').toLowerCase().replace(/\s+/g, '');
         const formFullVal = clean(formData.val + (formData.unit && formData.unit !== '-' ? formData.unit : ''));
+        const sameTechnicalSpec = (p) => [
+            [formData.watt, p.watt], [formData.tol, p.tolerance], [formData.pkg, p.package],
+            [formData.tech, p.tech], [formData.location, p.storage_location],
+        ].every(([a, b]) => clean(a) === clean(b));
+        const notesDiffer = (p) => [[formData.part_description, p.part_description],
+            ...['list5', 'list6', 'list7', 'list8', 'list9', 'list10'].map(k => [formData[k], p[k]])].some(([a, b]) => clean(a) !== clean(b));
         const merged = [...partsList, ...dupCandidates];
         const seen = new Set();
         return merged.filter(p => {
@@ -182,17 +189,11 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             if (formData.id && p.id === formData.id) return false;
             if (clean(p.type) !== clean(formData.type)) return false;
             if (clean(p.val) !== formFullVal) return false;
-            if (formData.pkg && p.package && clean(p.package) !== clean(formData.pkg)) return false;
-            // دست‌کم یک مورد باید متفاوت باشد؛ قطعۀ عیناً یکسان «مشابهِ جدا» نیست و فقط شارژ/ادغام می‌شود.
-            const hasDifference = [
-                [formData.watt, p.watt], [formData.tol, p.tolerance], [formData.pkg, p.package], [formData.tech, p.tech],
-                [formData.location, p.storage_location], [formData.part_description, p.part_description],
-                ...['list5', 'list6', 'list7', 'list8', 'list9', 'list10'].map(k => [formData[k], p[k]])
-            ].some(([a, b]) => clean(a) !== clean(b));
-            return hasDifference;
+            return sameTechnicalSpec(p) && notesDiffer(p);
         });
     }, [formData.val, formData.unit, formData.watt, formData.tol, formData.pkg, formData.type, formData.tech, formData.location, formData.part_description, formData.list5, formData.list6, formData.list7, formData.list8, formData.list9, formData.list10, partsList, dupCandidates, formData.id]);
 
+    const showDuplicateWarning = !formData.id && !allowDuplicateNewPart && duplicates.length > 0;
     // --- مدیریت شرط‌های جستجو ---
     const addSpecCondition = () => {
         setSpecConditions(prev => [
@@ -333,12 +334,12 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             return;
         }
 
-        // قطعهٔ مشابه در انبار هست: فقط با تأیید صریح کاربر کد اختصاصی جدید می‌گیرد و جدا ثبت می‌شود،
-        // چون ممکن است فقط در توضیحات با قطعهٔ قبلی متفاوت باشد. لغو یعنی بازگشت به فرم برای بررسی/ادغام.
-        if (!formData.id && duplicates.length > 0) {
+        // مشخصات فنی یکسان و فقط توضیحات متفاوت: یک‌بار با تأیید کاربر قطعهٔ جدا ثبت می‌شود؛
+        // تفاوت فنی پرسشی ندارد و بعد از تأیید هم دوباره پرسیده نمی‌شود.
+        if (!formData.id && duplicates.length > 0 && !allowDuplicateNewPart) {
             const confirmed = await dialog.ask(
                 'قطعهٔ مشابه یافت شد',
-                `قطعه‌ای با مشخصات مشابه در انبار وجود دارد (${duplicates.length} مورد) و ممکن است فقط در توضیحات متفاوت باشد.\nبا کد اختصاصی جدید به‌عنوان قطعهٔ جدا ثبت شود؟`,
+                `مشخصات فنی این قطعه با ${duplicates.length} قطعهٔ موجود یکسان است و فقط توضیحات/فیلدهای تکمیلی تفاوت دارد.\nبا کد اختصاصی جدید به‌عنوان قطعهٔ جدا ثبت شود؟`,
                 'warning'
             );
             if (!confirmed) return;
@@ -477,7 +478,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         errors, setErrors,
         showSummary, setShowSummary,
         linkInput, setLinkInput,
-        duplicates, filteredParts, totalPartsCount, filteredTotal, hasMoreParts, isLoadingMore, loadMoreParts,
+        duplicates, showDuplicateWarning, filteredParts, totalPartsCount, filteredTotal, hasMoreParts, isLoadingMore, loadMoreParts,
         entrySearch, loadData, categoryOptions,
         vendorOptions, locationOptions,
         currentConfig,

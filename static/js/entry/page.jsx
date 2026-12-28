@@ -60,7 +60,7 @@ const EntryPage = (props) => {
         specConditions, addSpecCondition, removeSpecCondition, updateSpecCondition, toggleSpecLogic,
         activeFilterPopup, toggleFilterPopup, clearFilterGroup,
         errors, setErrors, showSummary, setShowSummary,
-        linkInput, setLinkInput, duplicates, filteredParts, entrySearch, loadData, categoryOptions,
+        linkInput, setLinkInput, duplicates, showDuplicateWarning, filteredParts, entrySearch, loadData, categoryOptions,
         vendorOptions, locationOptions, currentConfig,
         handleChange, preventNonNumeric, handleAddLink, handleRemoveLink,
         handleSubmit, handleFinalSubmit, handleEdit, handleCopy, handleDelete,
@@ -195,7 +195,7 @@ const EntryPage = (props) => {
 
                 {/* بدنهٔ اسکرول‌پذیر فرم */}
                 <div className="entry-overlay-body entry-form-scroll custom-scroll space-y-4">
-                    {duplicates.length > 0 && !formData.id && (
+                    {showDuplicateWarning && (
                         <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-4 animate-in slide-in-from-top-2">
                             <div className="flex items-center gap-2 mb-3 text-yellow-400 font-bold text-sm border-b border-yellow-500/10 pb-2">
                                 <i data-lucide="alert-triangle" className="w-4 h-4"></i>
