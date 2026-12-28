@@ -106,18 +106,38 @@ class AccountModalWidthTest(unittest.TestCase):
         self.assertIn('md:w-[70vw]', _read(LICENSE_COMPILED),
                       'خروجی precompiled هم باید عرض تازه را داشته باشد (node installer/build_jsx.js)')
 
-    def test_modal_measures_70_percent_in_real_chromium(self):
-        """اندازه‌گیری واقعی با Chromium: ۷۰٪ روی پهن و ۹۲٪ روی باریک (قانون ۱۵)."""
+    def test_modal_is_two_columns_on_desktop_and_one_column_on_narrow(self):
+        """چیدمان دوستونی: در سورس، دو ستون مشخص با بخش‌های درست (۰.۱۷۸)."""
+        block = self._account_modal_block()
+        self.assertIn('md:grid-cols-2', block,
+                      'بخش‌های مودال باید روی نمایشگر پهن دوستونی چیده شوند')
+        self.assertIn('grid-cols-1', block,
+                      'روی نمایشگر باریک باید تک‌ستونی بماند')
+        self.assertEqual(block.count('data-account-column='), 2,
+                         'مودال باید دقیقاً دو ستون مشخص داشته باشد')
+        info_index = block.index('data-account-column="info"')
+        purchase_index = block.index('data-account-column="purchase"')
+        self.assertLess(info_index, purchase_index,
+                        'ستون حساب کاربری باید اول (سمت راست در RTL) باشد')
+        # بخش‌ها باید داخل ستون درست خودشان باشند
+        self.assertLess(info_index, block.index('حساب کاربری'))
+        self.assertLess(info_index, block.index('وضعیت لایسنس'))
+        self.assertLess(purchase_index, block.index('خرید یا تمدید لایسنس'))
+        self.assertLess(purchase_index, block.index('<LicenseActivateBox'))
+        self.assertLess(block.index('<LicenseActivateBox'), block.index('<LicenseContactLines'))
+
+    def test_modal_layout_measured_in_real_chromium(self):
+        """اندازه‌گیری واقعی با Chromium: عرض ۷۰٪/۹۲٪ و چیدمان دوستونی/تک‌ستونی (قانون ۱۵)."""
         if os.environ.get('RUN_PRINT_BROWSER_TEST') != '1':
             self.skipTest('optional real Chromium test')
         if shutil.which('node') is None or not (ROOT / 'node_modules' / 'puppeteer-core').is_dir():
             self.skipTest('puppeteer-core نصب نیست (npm install --no-save puppeteer-core @sparticuz/chromium)')
         proc = subprocess.run(
-            ['node', str(ROOT / 'Tester' / 'ui_account_modal_width.js')],
+            ['node', str(ROOT / 'Tester' / 'ui_account_modal_layout.js')],
             cwd=str(ROOT), capture_output=True, text=True, timeout=180,
         )
         self.assertEqual(proc.returncode, 0, f'خروجی: {proc.stdout}\n{proc.stderr}')
-        self.assertIn('ui_account_modal_width OK', proc.stdout)
+        self.assertIn('ui_account_modal_layout OK', proc.stdout)
 
 
 @unittest.skipIf(shutil.which('node') is None, 'Node.js نصب نیست')

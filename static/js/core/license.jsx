@@ -335,53 +335,64 @@ const LicenseAccountModal = ({ isOpen, onClose, user, status, onActivated }) => 
                     </button>
                 </div>
 
-                <p className="text-xs font-black text-amber-300 mb-2">حساب کاربری</p>
-                <div className="bg-white/5 border border-white/10 rounded-2xl px-4 py-2 mb-5 divide-y divide-white/5">
-                    {row('نام کاربری', (user && user.username) || '—', true)}
-                    {row('نام و نام خانوادگی', fullName)}
-                    {row('نقش', roleLabel)}
-                    {row('دسترسی‌ها', permLabels.length ? permLabels.join('، ') : (user && user.role === 'admin' ? 'دسترسی کامل (مدیر سیستم)' : '—'))}
-                </div>
-
-                <p className="text-xs font-black text-amber-300 mb-2">وضعیت لایسنس</p>
-                {status && status.isTrial ? (
-                    <p className="text-sm font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl px-4 py-3 mb-3">
-                        نسخهٔ آزمایشی فعال است{status.trialLabel ? <> — <span>{status.trialLabel}</span></> : null}
-                    </p>
-                ) : status && !status.licensed ? (
-                    <p className="text-sm font-bold text-red-300 bg-red-500/10 border border-red-500/20 rounded-2xl px-4 py-3 mb-3">
-                        لایسنس فعالی روی این سیستم نیست؛ برای ادامهٔ استفاده باید لایسنس تهیه کنید.
-                    </p>
-                ) : null}
-                <div className="space-y-3 mb-5">
-                    {LICENSE_PACKAGE_ROWS.map((pkg) => (
-                        <div key={pkg.key} className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3">
-                            <p className="text-sm font-black text-gray-100 mb-1.5">{pkg.label}</p>
-                            {pkg.modules.map((modKey) => {
-                                const m = mods[modKey] || {};
-                                const active = !!m.active;
-                                return (
-                                    <div key={modKey} className="flex items-center justify-between gap-3 py-0.5">
-                                        <span className="text-xs text-gray-400">{m.label || LICENSE_MODULE_LABELS_FA[modKey] || modKey}</span>
-                                        <span className={`text-xs font-bold ${active ? 'text-emerald-300' : 'text-gray-500'}`}>
-                                            {m.planLabel || (active ? 'فعال' : 'فعال نیست')}
-                                            {active && m.daysRemaining != null ? ` (${m.daysRemaining} روز مانده)` : ''}
-                                        </span>
-                                    </div>
-                                );
-                            })}
+                {/* روی نمایشگر پهن دو ستون (۰.۱۷۸)؛ روی باریک همان تک‌ستونی قبلی */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
+                    <div className="min-w-0 space-y-5" data-account-column="info">
+                        <div>
+                            <p className="text-xs font-black text-amber-300 mb-2">حساب کاربری</p>
+                            <div className="bg-white/5 border border-white/10 rounded-2xl px-4 py-2 divide-y divide-white/5">
+                                {row('نام کاربری', (user && user.username) || '—', true)}
+                                {row('نام و نام خانوادگی', fullName)}
+                                {row('نقش', roleLabel)}
+                                {row('دسترسی‌ها', permLabels.length ? permLabels.join('، ') : (user && user.role === 'admin' ? 'دسترسی کامل (مدیر سیستم)' : '—'))}
+                            </div>
                         </div>
-                    ))}
+
+                        <div>
+                            <p className="text-xs font-black text-amber-300 mb-2">وضعیت لایسنس</p>
+                            {status && status.isTrial ? (
+                                <p className="text-sm font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl px-4 py-3 mb-3">
+                                    نسخهٔ آزمایشی فعال است{status.trialLabel ? <> — <span>{status.trialLabel}</span></> : null}
+                                </p>
+                            ) : status && !status.licensed ? (
+                                <p className="text-sm font-bold text-red-300 bg-red-500/10 border border-red-500/20 rounded-2xl px-4 py-3 mb-3">
+                                    لایسنس فعالی روی این سیستم نیست؛ برای ادامهٔ استفاده باید لایسنس تهیه کنید.
+                                </p>
+                            ) : null}
+                            <div className="space-y-3">
+                                {LICENSE_PACKAGE_ROWS.map((pkg) => (
+                                    <div key={pkg.key} className="bg-white/5 border border-white/10 rounded-2xl px-4 py-3">
+                                        <p className="text-sm font-black text-gray-100 mb-1.5">{pkg.label}</p>
+                                        {pkg.modules.map((modKey) => {
+                                            const m = mods[modKey] || {};
+                                            const active = !!m.active;
+                                            return (
+                                                <div key={modKey} className="flex items-center justify-between gap-3 py-0.5">
+                                                    <span className="text-xs text-gray-400">{m.label || LICENSE_MODULE_LABELS_FA[modKey] || modKey}</span>
+                                                    <span className={`text-xs font-bold ${active ? 'text-emerald-300' : 'text-gray-500'}`}>
+                                                        {m.planLabel || (active ? 'فعال' : 'فعال نیست')}
+                                                        {active && m.daysRemaining != null ? ` (${m.daysRemaining} روز مانده)` : ''}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* ستون خرید: دکمهٔ بستن ته همین ستون می‌نشیند تا دو ستون هم‌پایان دیده شوند */}
+                    <div className="min-w-0 flex flex-col gap-3" data-account-column="purchase">
+                        <p className="text-xs font-black text-amber-300">خرید یا تمدید لایسنس</p>
+                        <p className="text-xs text-gray-400 leading-relaxed">
+                            برای خرید یا تمدید، «کد شناسایی سیستم» زیر را کپی کنید و برای فروشنده بفرستید؛ کلید CLIC1 دریافتی را در کادر زیر بچسبانید و «فعال‌سازی لایسنس» را بزنید:
+                        </p>
+                        <LicenseActivateBox status={status} onActivated={onActivated} />
+                        <LicenseContactLines status={status} />
+                        <button type="button" onClick={onClose} className="w-full mt-6 md:mt-auto py-3 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white text-sm font-bold transition-all border border-white/5">بستن</button>
+                    </div>
                 </div>
-
-                <p className="text-xs font-black text-amber-300 mb-1">خرید یا تمدید لایسنس</p>
-                <p className="text-xs text-gray-400 leading-relaxed">
-                    برای خرید یا تمدید، «کد شناسایی سیستم» زیر را کپی کنید و برای فروشنده بفرستید؛ کلید CLIC1 دریافتی را در کادر زیر بچسبانید و «فعال‌سازی لایسنس» را بزنید:
-                </p>
-                <LicenseActivateBox status={status} onActivated={onActivated} />
-                <LicenseContactLines status={status} />
-
-                <button type="button" onClick={onClose} className="w-full mt-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white text-sm font-bold transition-all border border-white/5">بستن</button>
             </div>
         </div>
     );
