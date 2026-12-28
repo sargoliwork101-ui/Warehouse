@@ -1,5 +1,7 @@
 # تاریخچه تغییرات static/compiled
 
+- ۰.۱۷۷ — ۲۰۲۶-۱۲-۲۸ — بازسازی `core/license.js` پس از تغییر عرض مودال حساب و لایسنس (تنها همان فایل دوباره نوشته شد؛ `node installer/build_jsx.js --check` تازه است).
+
 - ۰.۱۴۸ — ۲۰۲۶-۱۲-۲۴ — افزودن خروجی `admin/server-entry.js` (جداسازی تب «ورود قطعه» از `server.js` برای سقف ۵۰۰ خط؛ مجموع ۳۹ فایل).
 
 - ۰.۱۲۳ — افزودن خروجی پیش‌کامپایل `core/setup-wizard.js` (مجموع ۳۸ فایل) و بازسازی `core/main-shell.js` و `core/user-guide.js`.

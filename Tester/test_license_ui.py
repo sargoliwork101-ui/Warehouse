@@ -74,6 +74,52 @@ class LicenseUiStructureTest(unittest.TestCase):
         self.assertIn('MODULE_', core_utils)
 
 
+class AccountModalWidthTest(unittest.TestCase):
+    """۰.۱۷۷ — عرض مودال «حساب و لایسنس من» باید ۷۰ درصد عرض صفحه باشد.
+
+    درخواست صاحب پروژه: این صفحه به‌جای عرض باریک قبلی (`max-w-md`)، ۷۰٪ عرض صفحه را بگیرد.
+    روی نمایشگرهای باریک (زیر md) ۷۰vw خوانا نیست، پس همان‌جا ۹۲vw می‌ماند؛ اسکرول عمودی و
+    سقف ارتفاع قبلی هم حفظ می‌شود تا محتوای بلند صفحه را نشکند.
+    """
+
+    def _account_modal_block(self) -> str:
+        source = _read(LICENSE_JSX)
+        start = source.index('const LicenseAccountModal')
+        end = source.index('window.LicenseAccountModal =')
+        return source[start:end]
+
+    def test_modal_is_70_percent_of_page_width_on_desktop(self):
+        block = self._account_modal_block()
+        self.assertIn('md:w-[70vw]', block,
+                      'مودال حساب و لایسنس باید روی دسکتاپ ۷۰ درصد عرض صفحه باشد')
+        self.assertNotIn('max-w-md', block,
+                         'سقف عرض باریک قبلی (max-w-md) باید از این مودال برداشته شود')
+
+    def test_modal_keeps_mobile_fallback_and_scroll(self):
+        block = self._account_modal_block()
+        self.assertIn('w-[92vw]', block, 'روی نمایشگر باریک باید ۹۲vw بماند تا خوانا باشد')
+        self.assertIn('max-h-[92vh]', block, 'سقف ارتفاع قبلی باید حفظ شود')
+        self.assertIn('overflow-y-auto', block, 'اسکرول عمودی محتوای بلند باید حفظ شود')
+
+    def test_compiled_output_carries_the_new_width(self):
+        self.assertTrue(LICENSE_COMPILED.exists(), 'خروجی کامپایل license.js باید موجود باشد')
+        self.assertIn('md:w-[70vw]', _read(LICENSE_COMPILED),
+                      'خروجی precompiled هم باید عرض تازه را داشته باشد (node installer/build_jsx.js)')
+
+    def test_modal_measures_70_percent_in_real_chromium(self):
+        """اندازه‌گیری واقعی با Chromium: ۷۰٪ روی پهن و ۹۲٪ روی باریک (قانون ۱۵)."""
+        if os.environ.get('RUN_PRINT_BROWSER_TEST') != '1':
+            self.skipTest('optional real Chromium test')
+        if shutil.which('node') is None or not (ROOT / 'node_modules' / 'puppeteer-core').is_dir():
+            self.skipTest('puppeteer-core نصب نیست (npm install --no-save puppeteer-core @sparticuz/chromium)')
+        proc = subprocess.run(
+            ['node', str(ROOT / 'Tester' / 'ui_account_modal_width.js')],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=180,
+        )
+        self.assertEqual(proc.returncode, 0, f'خروجی: {proc.stdout}\n{proc.stderr}')
+        self.assertIn('ui_account_modal_width OK', proc.stdout)
+
+
 @unittest.skipIf(shutil.which('node') is None, 'Node.js نصب نیست')
 class LicenseGateRenderTest(unittest.TestCase):
     def test_license_components_render_in_jsdom(self):

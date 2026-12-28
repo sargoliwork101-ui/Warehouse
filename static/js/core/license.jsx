@@ -325,7 +325,7 @@ const LicenseAccountModal = ({ isOpen, onClose, user, status, onActivated }) => 
     );
     return (
         <div className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-            <div className="bg-[#0f172a]/95 backdrop-blur-2xl border border-white/10 rounded-[2rem] w-full max-w-md shadow-2xl max-h-[92vh] overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-[#0f172a]/95 backdrop-blur-2xl border border-white/10 rounded-[2rem] w-[92vw] md:w-[70vw] shadow-2xl max-h-[92vh] overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between mb-5">
                     <h3 className="text-lg font-black text-white flex items-center gap-2">
                         <i data-lucide="user" className="text-blue-400"></i> حساب و لایسنس من
