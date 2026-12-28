@@ -42,6 +42,18 @@ SPEC_FILTER_COLUMNS: tuple[str, ...] = (
     "tolerance",
 )
 
+# ستون‌های مجاز «برابری دقیق» برای پیشنهاد ادغام (۰.۱۸۰) — همان ۷ فیلد کلیدی هش ادغام.
+EXACT_COLUMNS: tuple[str, ...] = (
+    "val",
+    "watt",
+    "tolerance",
+    "package",
+    "type",
+    "tech",
+    "storage_location",
+)
+EXACT_MAX_VALUE_LEN = 260
+
 
 def normalize_search_text(value: Any) -> str:
     """نرمال‌سازی متن فارسی/عربی/انگلیسی هماهنگ با EntrySearchEngine در فرانت‌اند."""
@@ -223,10 +235,67 @@ def _compile_spec_conditions(specs_raw: str) -> tuple[str, list[str]]:
     return sql, params
 
 
+def parse_exact_conditions(raw: str | None) -> dict[str, str]:
+    """تجزیهٔ امنِ پارامتر `exact` (پیشنهاد ادغام زنده): فقط ستون مجاز و فقط مقدار پرشده.
+
+    خانهٔ خالی یعنی «هنوز پر نشده» و شرط نمی‌شود؛ همین موضوع باعث می‌شود با پر شدن هر
+    خانه، لیست کاندیدها پله‌پله باریک‌تر شود (خواستهٔ صاحب پروژه در ۰.۱۸۰).
+    """
+    if raw is None or not raw.strip():
+        return {}
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("ساختار شرط دقیق نامعتبر است.") from exc
+    if not isinstance(data, dict):
+        raise ValueError("شرط دقیق باید یک آبجکت ستون‌به‌مقدار باشد.")
+    if len(data) > len(EXACT_COLUMNS):
+        raise ValueError("تعداد شرط‌های دقیق بیش از حد مجاز است.")
+
+    parsed: dict[str, str] = {}
+    for column, value in data.items():
+        if column not in EXACT_COLUMNS:
+            raise ValueError("ستون شرط دقیق در فهرست مجاز نیست.")
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+            raise ValueError("مقدار شرط دقیق باید متنی باشد.")
+        text = str(value)
+        if len(text) > EXACT_MAX_VALUE_LEN:
+            raise ValueError("مقدار شرط دقیق بلندتر از حد مجاز است.")
+        if text.strip():
+            parsed[column] = text
+    if not parsed:
+        raise ValueError("شرط دقیق باید دست‌کم یک مقدار پرشده داشته باشد.")
+    return parsed
+
+
+def _compile_exact_clause(conditions: dict[str, str]) -> tuple[str, list[str]]:
+    """WHERE برابری دقیق با ترتیب ثابت ستون‌ها؛ هیچ LIKE و هیچ رشتهٔ کاربر در SQL نیست."""
+    clauses: list[str] = []
+    params: list[str] = []
+    for column in EXACT_COLUMNS:
+        if column in conditions:
+            clauses.append(f"{column} = %s")
+            params.append(conditions[column])
+    return " AND ".join(clauses), params
+
+
+def matches_exact(row: dict, conditions: dict[str, str]) -> bool:
+    """تأیید نهایی روی ردیف خوانده‌شده، با همان قاعدهٔ خامِ مسیر ذخیره (حرف/فاصله مهم است)."""
+    for column, value in conditions.items():
+        cell = row.get(column)
+        if ("" if cell is None else str(cell)) != value:
+            return False
+    return True
+
+
 def build_parts_where(
     tokens_raw: str | None = None,
     code_raw: str | None = None,
     specs_raw: str | None = None,
+    exact_raw: str | None = None,
+    exact_conditions: dict[str, str] | None = None,
 ) -> tuple[str, list[str]]:
     """ساخت بخش WHERE و فهرست پارامترهای امن برای کوئری قطعات."""
     clauses: list[str] = []
@@ -249,5 +318,12 @@ def build_parts_where(
         if spec_sql:
             clauses.append(spec_sql)
             params.extend(spec_params)
+
+    exact = exact_conditions if exact_conditions is not None else parse_exact_conditions(exact_raw)
+    if exact:
+        exact_sql, exact_params = _compile_exact_clause(exact)
+        if exact_sql:
+            clauses.append(exact_sql)
+            params.extend(exact_params)
 
     return " AND ".join(clauses), params

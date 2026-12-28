@@ -1,5 +1,6 @@
 
 # تاریخچهٔ تغییرات server/routes
+- ۰.۱۸۰ — ۲۰۲۶-۱۲-۲۸ — پشتیبانی پارامتر `exact` در `GET /api/parts` (`routes_parts.py`): تجزیهٔ امن، خطای ۴۰۰ برای ستون غیرمجاز/شرط خالی، و تأیید دوبارهٔ ردیف‌ها با `matches_exact` تا کولیشن MySQL لیست را از مسیر ذخیره جدا نکند.
 
 - ۰.۱۳۱ (اصلاح پیام خطای حذف) — ۲۰۲۶-۱۲-۲۳ — استفاده از `SELECT DISTINCT p.name ... ORDER BY p.name LIMIT 6` در `delete_part` (`routes_parts.py`) برای جلوگیری از تکرار نام پروژه، تفکیک متن مفرد/جمع، و اشاره به «و پروژه‌های دیگر» وقتی بیش از ۵ پروژه درگیر هستند.
 - ۰.۱۳۱ — ۲۰۲۶-۱۲-۲۳ — Keyset Pagination (`after_id` + `include_counts=0` با `limit+1`) روی `/api/parts` و `/api/log`؛ اصلاح `save_part` (`_PART_WRITE_COLUMNS`، `next_part_code`، `dedup_hash`)، حفاظت BOM در `delete_part` (`409`)، اعتبارسنجی `int` سخت‌گیرانه در `update_log_entry`، تراکنش/rollback در `routes_projects.py` و `rename_item_api` (با بازمحاسبهٔ `dedup_hash`) و حذف افشای `str(e)` روی `500`.

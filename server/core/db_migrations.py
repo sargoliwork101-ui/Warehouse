@@ -216,10 +216,28 @@ def _migration_003_parts_dedup_hash(conn, is_mysql: bool) -> None:
     backfill_parts_dedup_hash(conn)
 
 
+def _migration_004_parts_type_val_index(conn, is_mysql: bool) -> None:
+    """ایندکس ترکیبیِ «دسته + مقدار» برای جستجوی برابری دقیقِ پیشنهاد ادغام (۰.۱۸۰).
+
+    ستون `type` در ایندکس موجود `idx_parts_type_code` هست، ولی جستجوی پیشنهاد ادغام همیشه
+    با `type` و `val` شروع می‌شود؛ این ایندکس همان مسیر را پوشش می‌دهد تا با کتابخانهٔ بزرگ
+    هم پاسخ هر تایپ سریع بماند. افزودنی و بی‌خطر است و هیچ داده‌ای را تغییر نمی‌دهد.
+    """
+    ensure_index_safe(
+        conn,
+        "parts",
+        "idx_parts_type_val",
+        "type(64), val(64)",
+        sqlite_cols_ddl="type, val",
+        is_mysql=is_mysql,
+    )
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
     ("003_parts_dedup_hash", _migration_003_parts_dedup_hash),
+    ("004_parts_type_val_index", _migration_004_parts_type_val_index),
 )
 
 

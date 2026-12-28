@@ -41,8 +41,8 @@ const getPartCode = (p, globalConfig) => {
 
 const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [], onSaved }) => {
     const [formData, setFormData] = useState(() => createEmptyEntryForm());
+    const currentConfig = (globalConfig?.[formData.type]) ? globalConfig[formData.type] : (globalConfig?.["Resistor"]) || { units: [], paramOptions: [], packages: [], techs: [], icon: 'circle', label: 'Unknown', prefix: 'PRT' };
     const [partsList, setPartsList] = useState([]);
-    const [dupCandidates, setDupCandidates] = useState([]);
     const [totalPartsCount, setTotalPartsCount] = useState(0);
     const [filteredTotal, setFilteredTotal] = useState(0);
     const [hasMoreParts, setHasMoreParts] = useState(false);
@@ -140,60 +140,57 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return () => clearTimeout(timer);
     }, [entrySearchTokens, codeFilter, specConditions, entrySearch.error, fetchPartsPage]);
 
-    // بررسی مشابهت در کل جدول SQL (نه فقط ۱۰۰ ردیف اول بارگذاری‌شده)
+    // --- پیشنهاد ادغام زنده (۰.۱۸۰): هر خانهٔ فنی که پر شود، همان لحظه یک پرس‌وجوی «برابری
+    // دقیق» در سرور روی کل جدول انجام می‌شود (بدون LIKE و بدون سقف ۵۰) و فهرست جایگزین می‌شود.
+    // تصمیم «یکسان است یا نه» فقط سمت سرور گرفته می‌شود؛ مرورگر فقط نتیجه را نشان می‌دهد.
+    const mergeSpec = useMemo(() => {
+        const spec = {};
+        const put = (column, value) => { const text = String(value || '').trim(); if (text) spec[column] = text; };
+        const unit = formData.unit && formData.unit !== '-' ? formData.unit : '';
+        put('type', formData.type);
+        put('val', formData.val ? `${formData.val}${unit}` : '');
+        put('watt', formData.watt); put('tolerance', formData.tol); put('package', formData.pkg);
+        put('tech', formData.tech); put('storage_location', formData.location);
+        return spec;
+    }, [formData.type, formData.val, formData.unit, formData.watt, formData.tol, formData.pkg, formData.tech, formData.location]);
+
+    const mergeSpecKey = JSON.stringify(mergeSpec);
+    const [mergeResult, setMergeResult] = useState({ key: '', spec: null, items: [], hasMore: false });
+    const mergeRequestSeqRef = useRef(0);
+    const mergeCacheRef = useRef(new Map());
     useEffect(() => {
-        const val = String(formData.val || '').trim();
-        if (!val || !formData.type || formData.id) { setDupCandidates([]); return undefined; }
-        let cancelled = false;
+        if (formData.id || !formData.val || !formData.type) {
+            setMergeResult({ key: '', spec: null, items: [], hasMore: false });
+            return undefined;
+        }
+        const seq = ++mergeRequestSeqRef.current;
+        const cached = mergeCacheRef.current.get(mergeSpecKey);
+        if (cached && Date.now() - cached.at < MERGE_CACHE_TTL_MS) { setMergeResult(cached); return undefined; }
         const timer = setTimeout(async () => {
             try {
-                const tok = JSON.stringify([
-                    { type: 'condition', field: 'category', value: formData.type },
-                    { type: 'AND' },
-                    { type: 'condition', field: 'name', value: val },
-                ]);
-                const res = await fetchAPI(`/parts?paged=1&limit=50&offset=0&tokens=${encodeURIComponent(tok)}`);
-                if (!cancelled && res.ok && res.data && Array.isArray(res.data.items)) setDupCandidates(res.data.items);
-            } catch (e) {}
-        }, 200);
-        return () => { cancelled = true; clearTimeout(timer); };
-    }, [formData.val, formData.type, formData.id]);
+                const res = await fetchAPI(`/parts?paged=1&limit=${MERGE_SUGGESTION_LIMIT}&offset=0&include_counts=0&exact=${encodeURIComponent(mergeSpecKey)}`);
+                if (seq !== mergeRequestSeqRef.current) return;
+                const items = res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : [];
+                const result = { key: mergeSpecKey, spec: mergeSpec, items, hasMore: Boolean(res.data && res.data.has_more), at: Date.now() };
+                mergeCacheRef.current.set(mergeSpecKey, result);
+                if (mergeCacheRef.current.size > MERGE_CACHE_SIZE) mergeCacheRef.current.delete(mergeCacheRef.current.keys().next().value);
+                setMergeResult(result);
+            } catch (e) { /* پاسخ کهنه دور ریخته می‌شود؛ فهرست قبلی می‌ماند */ }
+        }, MERGE_DEBOUNCE_MS);
+        return () => clearTimeout(timer);
+    }, [mergeSpecKey, formData.val, formData.type, formData.id]);
 
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (!e.target.closest('.filter-popup') && !e.target.closest('.filter-icon-btn')) {
-                setActiveFilterPopup(null);
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
-
-    // --- دامنهٔ هشدار «قطعهٔ مشابه» (۰.۱۷۹): تفاوت فنی = قطعهٔ جدید بدون سؤال؛
-    // تفاوت فقط در توضیحات/فیلدهای تکمیلی = یک سؤال. سرور هم همین قاعده را اجرا می‌کند.
-    const duplicates = useMemo(() => {
-        if (!formData.val || !formData.type) return [];
-        const clean = (str) => String(str || '').toLowerCase().replace(/\s+/g, '');
-        const formFullVal = clean(formData.val + (formData.unit && formData.unit !== '-' ? formData.unit : ''));
-        const sameTechnicalSpec = (p) => [
-            [formData.watt, p.watt], [formData.tol, p.tolerance], [formData.pkg, p.package],
-            [formData.tech, p.tech], [formData.location, p.storage_location],
-        ].every(([a, b]) => clean(a) === clean(b));
-        const notesDiffer = (p) => [[formData.part_description, p.part_description],
-            ...['list5', 'list6', 'list7', 'list8', 'list9', 'list10'].map(k => [formData[k], p[k]])].some(([a, b]) => clean(a) !== clean(b));
-        const merged = [...partsList, ...dupCandidates];
-        const seen = new Set();
-        return merged.filter(p => {
-            if (!p || seen.has(p.id)) return false;
-            seen.add(p.id);
-            if (formData.id && p.id === formData.id) return false;
-            if (clean(p.type) !== clean(formData.type)) return false;
-            if (clean(p.val) !== formFullVal) return false;
-            return sameTechnicalSpec(p) && notesDiffer(p);
-        });
-    }, [formData.val, formData.unit, formData.watt, formData.tol, formData.pkg, formData.type, formData.tech, formData.location, formData.part_description, formData.list5, formData.list6, formData.list7, formData.list8, formData.list9, formData.list10, partsList, dupCandidates, formData.id]);
+    // فهرست قبلی فقط وقتی نگه داشته می‌شود که شرط‌های تازه فقط «سخت‌تر» شده باشند (زیرمجموعهٔ قبلی)؛
+    // با تغییر یک مقدار (مثلاً پکیج متفاوت) بی‌درنگ پاک می‌شود تا هیچ پیشنهاد کهنه‌ای دیده نشود.
+    const mergeCandidates = mergeResult.key === mergeSpecKey ? mergeResult.items
+        : (mergeResult.spec && Object.entries(mergeResult.spec).every(([column, value]) => mergeSpec[column] === value) ? mergeResult.items : []);
+    // «قطعهٔ مشابه» = کاندیدی که همهٔ خانه‌های پرشده‌اش در فرم هم پر و برابر است و فقط توضیحات فرق دارد.
+    const duplicates = useMemo(() => mergeCandidates.filter(
+        part => mergeRowReady(part, formData, currentConfig) && mergeNotesDiffer(part, formData),
+    ), [mergeCandidates, formData, currentConfig]);
 
     const showDuplicateWarning = !formData.id && !allowDuplicateNewPart && duplicates.length > 0;
+    const showMergeSuggestions = !formData.id && mergeCandidates.length > 0;
     // --- مدیریت شرط‌های جستجو ---
     const addSpecCondition = () => {
         setSpecConditions(prev => [
@@ -238,7 +235,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return sharedLocs;
     }, [globalConfig, formData.location]);
 
-    useLucide([filteredParts.length, formData.type, duplicates.length, activeFilterPopup, specConditions.length]);
+    useLucide([filteredParts.length, formData.type, duplicates.length, mergeCandidates.length, activeFilterPopup, specConditions.length]);
 
     // --- مدیریت تغییرات فرم ---
     const handleChange = useCallback((key, val) => {
@@ -349,6 +346,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     };
 
     const resetForm = useCallback((keepType = true) => {
+        mergeCacheRef.current.clear();   // بعد از ذخیره، قطعه‌ها عوض شده‌اند و کش قبلی کهنه است
         const nextType = keepType ? formData.type : "Resistor";
         const typeConfig = globalConfig?.[nextType] || globalConfig?.["Resistor"] || {};
         const defUnit = (typeConfig.units && typeConfig.units[0]) || "";
@@ -451,7 +449,6 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         } 
     };
 
-    const currentConfig = (globalConfig?.[formData.type]) ? globalConfig[formData.type] : (globalConfig?.["Resistor"]) || { units: [], paramOptions: [], packages: [], techs: [], icon: 'circle', label: 'Unknown', prefix: 'PRT' };
 
     const getLabel = (key, defaultLabel) => {
         const isLoc = key === 'location';
@@ -478,7 +475,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         errors, setErrors,
         showSummary, setShowSummary,
         linkInput, setLinkInput,
-        duplicates, showDuplicateWarning, filteredParts, totalPartsCount, filteredTotal, hasMoreParts, isLoadingMore, loadMoreParts,
+        duplicates, showDuplicateWarning, mergeCandidates, showMergeSuggestions, mergeResult, filteredParts, totalPartsCount, filteredTotal, hasMoreParts, isLoadingMore, loadMoreParts,
         entrySearch, loadData, categoryOptions,
         vendorOptions, locationOptions,
         currentConfig,

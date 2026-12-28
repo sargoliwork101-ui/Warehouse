@@ -1,5 +1,6 @@
 
 # تاریخچهٔ تغییرات server/core
+- ۰.۱۸۰ — ۲۰۲۶-۱۲-۲۸ — افزودن `parse_exact_conditions`/`matches_exact` و پارامتر `exact` به `build_parts_where` در `parts_query.py` (برابری دقیق روی allowlist هفت‌ستونی، مقدار خالی = شرط‌نشده، بدون LIKE) و مهاجرت افزودنی `004_parts_type_val_index` (ایندکس `type(64), val(64)`) در `db_migrations.py`.
 
 - ۰.۱۳۱ (حذف پنجرهٔ کنسول EXE) — ۲۰۲۶-۱۲-۲۳ — ثبت آرام `SecretError` با سطح `INFO` به‌جای traceback ترسناک `INIT DB ERROR` در `database.py` (در نصب خام قبل از ویزارد راه‌اندازی اولیه).
 - ۰.۱۳۱ — ۲۰۲۶-۱۲-۲۳ — افزودن `MySQLConnectionPool` تنبل و قابل تنظیم با `WAREHOUSE_DB_POOL_SIZE`/`WAREHOUSE_DB_CONNECT_TIMEOUT`، پارامترسازی `add_column_safe` در `database.py` و افزودن `db_migrations.py` (`migrations`، ایندکس‌های هسته‌ای، `code_counters` خودترمیم، `dedup_hash`) + ثبت در `offline_setup.py`.

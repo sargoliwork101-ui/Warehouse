@@ -9,7 +9,7 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 const assert = require('assert');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-const DUP_BANNER = 'هشدار: قطعات مشابه یافت شد';
+const DUP_BANNER = 'پیشنهاد ادغام';
 const DUP_DIALOG = 'قطعهٔ مشابه یافت شد';
 
 (async () => {
@@ -78,6 +78,7 @@ const DUP_DIALOG = 'قطعهٔ مشابه یافت شد';
   };
   const dialogTitles = () => [...d.querySelectorAll('h3')].map(h => h.textContent.trim());
   const bannerShown = (scope) => [...scope.querySelectorAll('span')].some(x => x.textContent.trim() === DUP_BANNER);
+  const identicalShown = (scope) => scope.textContent.includes('عیناً یکسان');
   const partRows = () => [...d.querySelectorAll('[data-testid="entry-part-row"]')];
   const codeCount = () => new Set(
     partRows().flatMap(r => (r.textContent.match(/PRT\d{9}/g) || [])),
@@ -163,8 +164,10 @@ const DUP_DIALOG = 'قطعهٔ مشابه یافت شد';
   assert.strictEqual(codeCount(), 3, 'مشخصات فنی یکسان با توضیح متفاوت باید ردیف جدا بسازد');
 
   // ۴) قطعهٔ عیناً یکسان با قطعهٔ اول (بدون هیچ تفاوت): بی‌صدا ادغام شود، نه ردیف تازه
+  //    ۰.۱۸۰: کارت «قطعهٔ همنام» با عنوان خنثی نمایش داده می‌شود ولی هیچ پیشنهاد ادغامی در کار نیست.
   ov = await openForm({ voltage: '50V', qty: 1 });
-  assert(!bannerShown(ov), 'قطعهٔ عیناً یکسان هشدار «مشابه جدا» ندارد');
+  assert(!bannerShown(ov), 'قطعهٔ عیناً یکسان نباید «پیشنهاد ادغام» بدهد');
+  await waitFor(() => identicalShown(ov), 'identical twin hint is shown instead of an offer');
   await saveAndFinish(ov);
   assert.strictEqual(codeCount(), 3, 'قطعهٔ عیناً یکسان نباید کد تازه بسازد (ادغام موجودی)');
 

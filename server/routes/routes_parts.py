@@ -21,7 +21,9 @@ import server.core.usd_sources as services
 from server.core.db_migrations import compute_part_dedup_hash, next_part_code
 from server.core.parts_query import (
     build_parts_where,
+    matches_exact,
     parse_after_id,
+    parse_exact_conditions,
     parse_include_counts,
     parse_pagination,
 )
@@ -69,10 +71,12 @@ def register_parts_routes(app, server_state):
                 )
                 after_id = parse_after_id(request.args.get('after_id'))
                 include_counts = parse_include_counts(request.args.get('include_counts'), after_id)
+                exact_conditions = parse_exact_conditions(request.args.get('exact'))
                 where_sql, params = build_parts_where(
                     tokens_raw=request.args.get('tokens'),
                     code_raw=request.args.get('code'),
                     specs_raw=request.args.get('specs'),
+                    exact_conditions=exact_conditions,
                 )
             except ValueError as exc:
                 return jsonify({"error": str(exc)}), 400
@@ -108,6 +112,10 @@ def register_parts_routes(app, server_state):
             fetched = cursor.fetchall()
             has_more = len(fetched) > limit
             items = fetched[:limit]
+            if exact_conditions:
+                # کولیشن MySQL می‌تواند حرف بزرگ/کوچک یا فاصلهٔ انتهایی را یکی بداند؛
+                # تأیید نهایی با همان قاعدهٔ خامِ مسیر ذخیره انجام می‌شود تا لیست و ذخیره یک حرف بزنند.
+                items = [row for row in items if matches_exact(row, exact_conditions)]
             next_cursor = items[-1]["id"] if has_more and items else None
 
             return jsonify({

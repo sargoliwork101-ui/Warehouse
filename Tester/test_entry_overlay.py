@@ -200,8 +200,8 @@ class EntryOverlayStructureTest(unittest.TestCase):
     def test_all_existing_form_fields_and_actions_preserved(self):
         page = _read(PAGE)
         for token in (
-            'هشدار: قطعات مشابه یافت شد',
-            'انتخاب و ادغام',
+            'window.MergeSuggestions',
+            'mergeCandidates',
             'formData.type',
             'formData.val',
             'formData.unit',
@@ -305,23 +305,26 @@ class EntryOverlayStructureTest(unittest.TestCase):
                       'مقدار فنی (عدد + واحد، مثل 1 uF) باید چپ‌به‌راست باشد تا در متن راست‌به‌چپ برعکس (uF 1) دیده نشود')
 
     def test_duplicate_cards_show_complete_part_info(self):
-        page = _read(PAGE)
-        start = page.index('duplicates.map(d =>')
-        end = page.index('انتخاب و ادغام', start)
-        card = page[start:end]
+        """۰.۱۸۰: کارت پیشنهاد ادغام به entry/parts.js منتقل شد ولی هیچ اطلاعاتی کم نشده است."""
+        parts = _read(ROOT / 'static' / 'js' / 'entry' / 'parts.js')
+        start = parts.index('const MergeSuggestions =')
+        end = parts.index('window.MergeSuggestions', start)
+        card = parts[start:end]
+        self.assertIn('انتخاب و ادغام', card, 'دکمهٔ ادغام باید در همان کارت بماند')
+        self.assertIn('data-merge-action', card, 'دکمهٔ ادغام باید قلاب تست داشته باشد')
         for token in (
-            'getPartCode(d, globalConfig)',
-            'd.type',
-            'd.watt',
-            'd.tolerance',
-            'd.min_quantity',
-            'd.part_description',
+            'getPartCode(part, globalConfig)',
+            'part.type',
+            'part.watt',
+            'part.tolerance',
+            'part.min_quantity',
+            'part.part_description',
             'توضیحات:',
-            'd.toman_price',
-            'd.usd_rate',
-            'd.quantity',
-            'd.vendor_name',
-            'd.storage_location',
+            'part.toman_price',
+            'part.usd_rate',
+            'part.quantity',
+            'part.vendor_name',
+            'part.storage_location',
         ):
             self.assertIn(token, card, f'کارت قطعهٔ مشابه باید اطلاعات کامل قطعه را نشان دهد ({token})')
 
@@ -372,18 +375,16 @@ class EntryOverlayStructureTest(unittest.TestCase):
         start = logic.index('const duplicates = useMemo')
         end = logic.index('// --- مدیریت شرط‌های جستجو ---', start)
         block = logic[start:end]
-        self.assertIn('sameTechnicalSpec', block,
-                      'هشدار «مشابه» فقط با یکسان‌بودن همهٔ سلول‌های فنی معنا دارد')
-        self.assertIn('notesDiffer', block,
+        # ۰.۱۸۰: تصمیم «یکسان است یا نه» به سرور منتقل شد (برابری دقیق، بدون LIKE)؛
+        # مرورگر فقط کاندیدهای سرور را با آماده‌بودن ردیف و تفاوت توضیحات غربال می‌کند.
+        self.assertIn('mergeRowReady', block,
+                      'کاندید فقط وقتی «قطعهٔ مشابه» است که همهٔ خانه‌های پرشده‌اش در فرم هم پر و برابر باشد')
+        self.assertIn('mergeNotesDiffer', block,
                       'پرسش فقط وقتی است که توضیحات/فیلدهای تکمیلی متفاوت باشند')
         self.assertNotIn('hasDifference', block,
                          'منطق قبلی (هر تفاوت = هشدار) باید حذف شود')
-        for token in ('formData.watt', 'p.watt', 'formData.tol', 'p.tolerance',
-                      'formData.tech', 'p.tech', 'formData.location', 'p.storage_location',
-                      'formData.part_description', 'p.part_description', 'list5', 'list10'):
-            self.assertIn(token, block, f'مقایسه باید فیلد ({token}) را ببیند')
-        self.assertIn('formData.part_description', block.split('}, [', 1)[1],
-                      'با تغییر توضیحات باید هشدار دوباره محاسبه شود')
+        self.assertNotIn('sameTechnicalSpec', logic,
+                         '۰.۱۸۰: مقایسهٔ دستی مرورگری جای خود را به جستجوی دقیق سرور داد')
 
     def test_overlay_css_stacks_below_modal_overlay_and_keeps_sticky_search(self):
         css = re.sub(r'/\*.*?\*/', '', _read(CSS), flags=re.S)

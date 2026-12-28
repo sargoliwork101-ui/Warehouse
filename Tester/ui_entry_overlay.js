@@ -112,8 +112,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const dupValInp = [...overlay.querySelectorAll('label')].find(l => l.textContent.includes('مقدار (Value)')).parentElement.querySelector('input');
   setInput(dupValInp, seedVal.slice(0, -1));
   await wait(1200);
-  assert(![...overlay.querySelectorAll('span')].some(x => x.textContent.trim() === 'هشدار: قطعات مشابه یافت شد'),
-    'تفاوت در سلول‌های فنی (مثل پارامتر/پکیج خالی در مقابل مقدار قطعهٔ موجود) نباید هشدار «مشابه» بدهد');
+  assert(![...overlay.querySelectorAll('span')].some(x => x.textContent.trim() === 'پیشنهاد ادغام'),
+    'تفاوت در سلول‌های فنی (مثل پارامتر/پکیج خالی در مقابل مقدار قطعهٔ موجود) نباید «پیشنهاد ادغام» بدهد');
   // برگشت فرم به حالت اولیه تا ادامهٔ سناریو روی فرم خالی اجرا شود
   setInput(dupValInp, '');
   dupUnitInp.focus();
@@ -246,7 +246,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert.strictEqual(copyDesc.value, 'دقیق و کم‌مصرف', 'copy form must carry the source description');
   // کپیِ بدون هیچ تفاوت: قطعهٔ اصلی نباید در هشدار «مشابه» بیاید (همان قطعه است و فقط شارژ می‌شود)
   await wait(300);
-  assert(![...copyOv.querySelectorAll('span')].some(x => x.textContent.trim() === 'هشدار: قطعات مشابه یافت شد'), 'exact copy without any difference must not show duplicate warning');
+  assert(![...copyOv.querySelectorAll('span')].some(x => x.textContent.trim() === 'پیشنهاد ادغام'), 'exact copy without any difference must not offer a merge (it is the same part)');
   // ادامهٔ کپی با توضیح متفاوت: ذخیره باید اول دربارهٔ قطعهٔ مشابه بپرسد
   Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(copyDesc, 'توضیح متفاوت برای ثبت جدید');
   copyDesc.dispatchEvent(new w.Event('input', { bubbles: true }));

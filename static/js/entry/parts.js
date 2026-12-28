@@ -229,10 +229,144 @@ const SearchableDropdown = ({ label, value, options, onChange, disabled, placeho
     );
 };
 
+// ----------------------------------------------------------------------------------------------------
+// [تگ: پیشنهاد ادغام زنده] (۰.۱۸۰)
+// قرارداد سرور: GET /api/parts?...&exact={...} ⇒ برابری دقیق روی خانه‌های پرشده (بدون LIKE).
+// مرورگر هیچ تصمیمی دربارهٔ «یکسان بودن» نمی‌گیرد؛ فقط نتیجهٔ سرور را نشان می‌دهد و
+// آماده‌بودن هر ردیف را از روی همان ردیفِ برگشتی حساب می‌کند.
+// ----------------------------------------------------------------------------------------------------
+const MERGE_SPEC_CELLS = [
+    { form: 'watt', column: 'watt', label: 'توان/ولتاژ', configKey: 'paramOptions' },
+    { form: 'tol', column: 'tolerance', label: 'تولرانس', configKey: 'tolerances' },
+    { form: 'pkg', column: 'package', label: 'پکیج', configKey: 'packages' },
+    { form: 'tech', column: 'tech', label: 'تکنولوژی', configKey: 'techs' },
+    { form: 'location', column: 'storage_location', label: 'محل نگهداری', configKey: 'locations' },
+];
+const MERGE_SUGGESTION_LIMIT = 20;   // سقف ردیف‌های دریافتی از سرور در هر پرس‌وجو
+const MERGE_SUGGESTION_ROWS = 5;     // سقف ردیف‌های نمایش‌داده‌شده تا لیست بلند رابط را پر نکند
+const MERGE_DEBOUNCE_MS = 250;       // تأخیر کوتاه تا هر تایپ یک پرس‌وجو نسازد
+const MERGE_CACHE_SIZE = 30;         // کش کوچک نتیجه‌ها تا Backspace فوری باشد
+const MERGE_CACHE_TTL_MS = 60000;    // عمر کش: تغییر قطعه‌ها نباید پیشنهاد کهنه نشان دهد
+
+const toPersianDigits = (value) => String(value).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
+// خانه‌ای که در فرم اصلاً قابل انتخاب نیست (فهرست گزینه‌هایش خالی است) نباید مانع ادغام شود.
+const mergeCellSelectable = (cell, config) => {
+    if (!cell.configKey || cell.configKey === 'locations') return true;
+    const options = config && config[cell.configKey];
+    return Array.isArray(options) && options.length > 0;
+};
+
+// خانه‌هایی که قطعهٔ موجود پر کرده ولی فرم هنوز پر نکرده است ⇒ هنوز معلوم نیست یکسان‌اند یا نه.
+const mergeRowGaps = (part, formData, config) => (part ? MERGE_SPEC_CELLS.filter(cell => {
+    if (!String(part[cell.column] || '').trim()) return false;
+    if (String(formData[cell.form] || '').trim()) return false;
+    return mergeCellSelectable(cell, config);
+}) : []);
+
+const mergeRowReady = (part, formData, config) => mergeRowGaps(part, formData, config).length === 0;
+
+// تفاوت توضیحات/فیلدهای تکمیلی (همان قاعدهٔ ۰.۱۷۹ برای پرسش یک‌باره هنگام ذخیره).
+const mergeNotesDiffer = (part, formData) => {
+    const clean = (value) => String(value || '').toLowerCase().replace(/\s+/g, '');
+    return [[formData.part_description, part.part_description],
+        ...['list5', 'list6', 'list7', 'list8', 'list9', 'list10'].map(k => [formData[k], part[k]])]
+        .some(([a, b]) => clean(a) !== clean(b));
+};
+
+const MergeSuggestions = ({ candidates, hasMore, formData, currentConfig, globalConfig, onMerge }) => {
+    if (!candidates || candidates.length === 0) return null;
+    const rowsState = candidates.map(part => ({
+        part,
+        gaps: mergeRowGaps(part, formData, currentConfig),
+        notesDiffer: mergeNotesDiffer(part, formData),
+    }));
+    const hasMergeOffer = rowsState.some(row => row.gaps.length === 0 && row.notesDiffer);
+    const visible = rowsState.slice(0, MERGE_SUGGESTION_ROWS);
+    const hiddenCount = rowsState.length - visible.length + (hasMore ? 1 : 0);
+    const filledCount = MERGE_SPEC_CELLS.filter(cell => String(formData[cell.form] || '').trim()).length;
+    const accent = hasMergeOffer ? 'text-yellow-400' : 'text-slate-300';
+
+    return (
+        <div data-testid="merge-suggestion-panel" className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-4 animate-in slide-in-from-top-2">
+            <div className="flex flex-wrap items-center gap-2 mb-3 border-b border-yellow-500/10 pb-2 text-sm font-bold">
+                <i data-lucide="layers" className={`w-4 h-4 ${accent}`}></i>
+                <span className={accent}>{hasMergeOffer ? 'پیشنهاد ادغام' : 'قطعهٔ همنام پیدا شد'}</span>
+                <span data-testid="merge-suggestion-count" className="text-[10px] bg-yellow-500/20 px-2 py-0.5 rounded-full text-yellow-300">{toPersianDigits(rowsState.length)}{hasMore ? '+' : ''} کاندید</span>
+                <span data-testid="merge-suggestion-progress" className="text-[10px] text-gray-400 font-normal mr-auto">{toPersianDigits(filledCount)} از {toPersianDigits(MERGE_SPEC_CELLS.length)} مشخصهٔ فنی پر شده — با پر کردن هر خانه دقیق‌تر می‌شود</span>
+            </div>
+            <div className="grid gap-3 max-h-52 overflow-y-auto pr-1 custom-scroll">
+                {visible.map(({ part, gaps, notesDiffer }) => {
+                    const ready = gaps.length === 0;
+                    const identical = ready && !notesDiffer;
+                    return (
+                        <div key={part.id} data-testid="merge-suggestion-row" className="bg-slate-900/50 p-3 rounded-xl border border-white/5 hover:border-yellow-500/30 transition-all group relative overflow-hidden">
+                            <div className="absolute top-0 right-0 w-1 h-full bg-yellow-500/30"></div>
+                            <div className="flex justify-between items-start mb-2 pr-3 gap-2">
+                                <div className="flex flex-col gap-1 min-w-0">
+                                    <div className="flex items-center gap-2">
+                                        <span dir="ltr" className="text-white font-bold text-sm inline-block">{part.val}</span>
+                                        {part.package && <span className="text-[10px] text-gray-400 bg-white/5 px-1.5 rounded">{part.package}</span>}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
+                                        <span>کد اختصاصی:</span>
+                                        <span dir="ltr" className="font-mono text-nexus-accent font-bold">{getPartCode(part, globalConfig)}</span>
+                                    </div>
+                                    <div className="flex flex-wrap gap-3 text-[11px] text-gray-500">
+                                        {part.type && <span className="text-blue-300 font-bold">{part.type}</span>}
+                                        {part.watt && <span className="flex items-center gap-1"><i data-lucide="zap" className="w-3 h-3 text-yellow-500"></i>{part.watt}</span>}
+                                        {part.tolerance && <span className="text-purple-400 font-bold">{part.tolerance}</span>}
+                                        {part.storage_location && <span className="flex items-center gap-1.5"><i data-lucide="map-pin" className="w-3 h-3 text-orange-400"></i><span className="text-gray-300">{part.storage_location}</span></span>}
+                                        <span className="flex items-center gap-1.5"><i data-lucide="store" className="w-3 h-3 text-blue-400"></i><span>{part.vendor_name || 'فروشنده نامشخص'}</span></span>
+                                        {part.min_quantity != null && <span>حداقل: {toPersianDigits(part.min_quantity)}</span>}
+                                    </div>
+                                </div>
+                                <div className="flex flex-col items-end gap-1 shrink-0">
+                                    <span className={`font-mono font-bold text-sm px-2 py-0.5 rounded-lg ${part.quantity < part.min_quantity ? 'bg-red-500/20 text-red-400' : 'text-emerald-400 bg-emerald-500/10'}`}>{toPersianDigits(part.quantity)} عدد</span>
+                                    <span className="text-amber-500/60 text-[10px] font-mono ltr">{formatNumberWithCommas(part.toman_price)} T</span>
+                                    {part.toman_price > 0 && part.usd_rate > 0 && <span dir="ltr" className="text-sky-400 text-[10px] font-mono">{formatEntryUsdPrice(Number(part.toman_price) / Number(part.usd_rate), globalConfig)}</span>}
+                                </div>
+                            </div>
+                            {part.part_description && (
+                                <div className="flex items-center gap-1.5 mt-1 pr-3 text-[11px]">
+                                    <span className="text-gray-500 shrink-0">توضیحات:</span>
+                                    <span title={part.part_description} className="text-gray-300 truncate min-w-0">{part.part_description}</span>
+                                </div>
+                            )}
+                            <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-white/5 pr-3">
+                                <span className="text-[10px] text-gray-400">
+                                    {identical ? 'عیناً یکسان — با ذخیره، موجودی همین قطعه زیاد می‌شود'
+                                        : ready ? 'آمادهٔ ادغام'
+                                            : `خانهٔ خالی در فرم: ${gaps.map(cell => cell.label).join('، ')}`}
+                                </span>
+                                <button type="button" data-merge-action disabled={!ready} onClick={() => onMerge(part)}
+                                    title={ready ? 'انتخاب و ادغام' : 'برای ادغام، خانه‌های نام‌برده را پر کنید'}
+                                    className={`px-3 py-1.5 rounded-lg transition text-xs font-bold flex items-center gap-2 ${ready ? 'bg-yellow-500/10 text-yellow-400 hover:bg-yellow-500 hover:text-white' : 'bg-white/5 text-gray-500 cursor-not-allowed'}`}>
+                                    <span>{ready ? 'انتخاب و ادغام' : 'کامل کردن مشخصات'}</span>
+                                    <i data-lucide={ready ? 'check-circle-2' : 'lock'} className="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+            {hiddenCount > 0 && (
+                <div data-testid="merge-suggestion-more" className="mt-2 text-[11px] text-gray-400 text-center">
+                    {toPersianDigits(hiddenCount)} مورد دیگر — با پر کردن خانه‌ها فهرست باریک‌تر می‌شود
+                </div>
+            )}
+        </div>
+    );
+};
+
 // اتصال اجزای صفحه به فضای جهانی
 window.FilterPopup = FilterPopup;
 window.ActiveFiltersBar = ActiveFiltersBar;
 window.SummaryModal = SummaryModal;
 window.SearchableDropdown = SearchableDropdown;
+window.MergeSuggestions = MergeSuggestions;
+window.MERGE_SPEC_CELLS = MERGE_SPEC_CELLS;
+window.mergeRowReady = mergeRowReady;
+window.mergeNotesDiffer = mergeNotesDiffer;
 window.DYNAMIC_FIELDS_MAP = DYNAMIC_FIELDS_MAP;
 window.createEmptyEntryForm = createEmptyEntryForm;
