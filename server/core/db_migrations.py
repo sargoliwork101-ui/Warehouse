@@ -273,12 +273,31 @@ def _migration_005_projects_production_count(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_006_projects_code(conn, is_mysql: bool) -> None:
+    """ستون کد پروژه (کد محصول) و ایندکس یکتا (۰.۱۸۷).
+
+    چرا: هر پروژه باید در انبار شناسه داشته باشد تا محصول ساخته‌شده با همان کد وارد انبار شود
+    و واحد فروش با همان کد خروج بزند. قالب کد مثل کدینگ انبار است (سه حرف + نه رقم = ۱۲ کاراکتر)
+    و مقدارش را کاربر وارد می‌کند؛ پروژه‌های قدیمی خالی می‌مانند و بعداً کد می‌گیرند
+    (تصمیم صاحب پروژه)، پس هیچ کدی حدس زده یا بازسازی نمی‌شود.
+    """
+    ensure_column_safe(conn, "projects", "code", "VARCHAR(12) DEFAULT NULL", is_mysql=is_mysql)
+    cursor = conn.cursor()
+    try:
+        cursor.execute("CREATE UNIQUE INDEX idx_projects_code_unique ON projects (code)")
+    except Exception as exc:  # ایندکس ممکن است از قبل باشد؛ خطا باید دیده شود، نه بی‌صدا
+        logger.info("Unique project code index skipped: %s", exc)
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
     ("003_parts_dedup_hash", _migration_003_parts_dedup_hash),
     ("004_parts_type_val_index", _migration_004_parts_type_val_index),
     ("005_projects_production_count", _migration_005_projects_production_count),
+    ("006_projects_code", _migration_006_projects_code),
 )
 
 

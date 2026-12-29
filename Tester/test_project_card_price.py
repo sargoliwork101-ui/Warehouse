@@ -50,7 +50,7 @@ class ProjectCardLivePriceTest(FlowBase):
     """کارت پروژه باید همان عدد لحظه‌ای صفحهٔ پروژه را نشان دهد."""
 
     def make_project(self, name="برد کنترل"):
-        response = self.post("/api/projects/save", {"name": name, "description": "تست"})
+        response = self.create_project(name, description="تست")
         self.assertEqual(response.status_code, 200, response.get_json())
         return response.get_json()["id"]
 

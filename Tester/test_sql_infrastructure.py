@@ -225,7 +225,7 @@ class SqlInfrastructureTest(FlowBase):
     def test_delete_part_blocked_when_used_in_project_bom(self):
         self.assertEqual(self.add_part(qty=10).status_code, 200)
         part_id = self.get("/api/parts").get_json()[0]["id"]
-        proj = self.post("/api/projects/save", {"name": "برد کنترل"}).get_json()
+        proj = self.create_project("برد کنترل").get_json()
         # درج تکراری همان قطعه در یک پروژه نباید نام پروژه را دو بار بیاورد
         self.assertEqual(
             self.post(
@@ -254,7 +254,7 @@ class SqlInfrastructureTest(FlowBase):
 
         # بیش از ۵ پروژه → فقط ۵ نام مرتب‌شده و اشاره به «و پروژه‌های دیگر»
         for i in range(1, 7):
-            p = self.post("/api/projects/save", {"name": f"پروژه {i}"}).get_json()
+            p = self.create_project(f"پروژه {i}").get_json()
             self.assertEqual(
                 self.post(
                     "/api/projects/save_details",
@@ -276,7 +276,7 @@ class SqlInfrastructureTest(FlowBase):
 
     def test_unexpected_sql_error_does_not_leak_internal_details(self):
         with patch("server.core.database.get_db_connection", side_effect=RuntimeError("SECRET_SQL_TABLE_XYZ")):
-            resp = self.post("/api/projects/save", {"name": "تست"})
+            resp = self.post("/api/projects/save", {"name": "تست", "code": self.new_project_code()})
         self.assertEqual(resp.status_code, 500)
         self.assertNotIn("SECRET_SQL_TABLE_XYZ", resp.get_data(as_text=True))
 

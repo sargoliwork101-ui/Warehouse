@@ -15,7 +15,7 @@ class ProjectPurchaseListTest(FlowBase):
     def test_shortage_contains_buying_specs_and_snapshot_time(self):
         self.add_part(qty=1)
         part = self.get('/api/parts').get_json()[0]
-        project = self.post('/api/projects/save', {'name': 'بررسی'}).get_json()['id']
+        project = self.create_project('بررسی').get_json()['id']
         self.post('/api/projects/save_details', {'project_id': project,
             'bom': [{'part_id': part['id'], 'required_qty': 10}], 'costs': []})
         result = self.post('/api/projects/deduct', {'project_id': project, 'count': 1}).get_json()

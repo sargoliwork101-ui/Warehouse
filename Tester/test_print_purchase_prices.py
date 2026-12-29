@@ -13,7 +13,7 @@ class PrintPurchasePricesTest(FlowBase):
         self.db.raw.execute("INSERT INTO purchase_log(part_id,quantity_added,unit_price,usd_rate,operation_type) VALUES (?, -1, 999, 1, 'EXIT (Project)')", (part['id'],))
         self.db.raw.execute('UPDATE parts SET toman_price=999, usd_rate=1 WHERE id=?', (part['id'],))
         self.db.commit()
-        project = self.post('/api/projects/save', {'name':'تست'}).get_json()['id']
+        project = self.create_project('تست').get_json()['id']
         self.post('/api/projects/save_details', {'project_id':project,'bom':[{'part_id':part['id'],'required_qty':10}],'costs':[]})
         row = self.post('/api/projects/deduct', {'project_id':project,'count':1}).get_json()['shortages'][0]
         self.assertEqual(row['last_purchase_price'], 24000)
@@ -25,7 +25,7 @@ class PrintPurchasePricesTest(FlowBase):
         part = self.get('/api/parts').get_json()[0]
         self.db.raw.execute("DELETE FROM purchase_log WHERE part_id=?", (part['id'],))
         self.db.commit()
-        project = self.post('/api/projects/save', {'name':'تست'}).get_json()['id']
+        project = self.create_project('تست').get_json()['id']
         self.post('/api/projects/save_details', {'project_id':project,'bom':[{'part_id':part['id'],'required_qty':10}],'costs':[]})
         def shortage():
             return self.post('/api/projects/deduct', {'project_id':project,'count':1}).get_json()['shortages'][0]

@@ -78,7 +78,7 @@ window.renderProjectsList = (logic) => {
                         </div>
                         <button 
                             className="bg-nexus-primary hover:bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg flex items-center gap-2"
-                            onClick={() => { setProjectForm({ id: null, name: '', description: '' }); setIsModalOpen(true); }}
+                            onClick={() => { setProjectForm({ id: null, name: '', description: '', code: '' }); setIsModalOpen(true); }}
                         >
                             <i data-lucide="plus" className="w-5 h-5"></i> پروژه جدید
                         </button>
@@ -107,7 +107,14 @@ window.renderProjectsList = (logic) => {
                                 <div className="absolute top-0 right-0 w-40 h-40 bg-nexus-primary/5 blur-3xl -z-10 group-hover:bg-nexus-primary/10 transition-all"></div>
                                 
                                 <div className="flex justify-between items-start mb-3 relative z-10">
-                                    <h3 className="text-lg font-black text-white truncate pl-2">{p.name}</h3>
+                                    <div className="flex flex-col items-start min-w-0 pl-2">
+                                        <h3 className="text-lg font-black text-white truncate">{p.name}</h3>
+                                        {p.code ? (
+                                            <span dir="ltr" className="text-[9.5px] font-mono font-bold text-indigo-300 bg-indigo-500/10 border border-indigo-500/25 rounded-md px-1.5 py-0.5 mt-1">{p.code}</span>
+                                        ) : (
+                                            <span className="text-[9.5px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-md px-1.5 py-0.5 mt-1">بدون کد</span>
+                                        )}
+                                    </div>
                                     
                                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/40 rounded-xl p-1 backdrop-blur-md absolute left-0 top-0">
                                         <button onClick={(e) => handleDuplicateProject(e, p.id)} title="کپی" className="p-1.5 rounded-lg text-amber-400 hover:bg-amber-500 hover:text-white transition-all"><i data-lucide="copy" className="w-4 h-4"></i></button>
@@ -182,6 +189,22 @@ window.renderProjectsList = (logic) => {
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold text-gray-400 mr-2">نام پروژه *</label>
                                     <input className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-white font-bold outline-none focus:border-nexus-primary" value={projectForm.name} onChange={e => setProjectForm({...projectForm, name: e.target.value})} placeholder="نام مدل یا نام مشتری..." />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-xs font-bold text-gray-400 mr-2">کد پروژه <span className="text-amber-400">*</span></label>
+                                    <div className="flex items-center gap-2">
+                                        <input dir="ltr" maxLength={12}
+                                            className="flex-1 bg-black/40 border border-white/10 rounded-2xl px-5 py-3 text-center text-white font-mono font-bold tracking-widest outline-none focus:border-nexus-primary"
+                                            value={projectForm.code || ''} onChange={e => setProjectForm({...projectForm, code: e.target.value.toUpperCase().replace(/\s/g, '')})}
+                                            placeholder="PRJ000000001" />
+                                        <span className="text-[10px] text-gray-500 font-mono shrink-0">{(projectForm.code || '').length} / 12</span>
+                                    </div>
+                                    {(() => {
+                                        const code = (projectForm.code || '').toUpperCase();
+                                        if (!code) return <p className="text-[10px] text-amber-400/90 font-bold mr-2">سه حرف انگلیسی + نه رقم (مثل PRJ000000001) — برای پروژهٔ جدید اجباری است.</p>;
+                                        if (!/^[A-Z]{3}[0-9]{9}$/.test(code)) return <p className="text-[10px] text-rose-400 font-bold mr-2">قالب درست نیست: ۳ حرف + ۹ رقم، بدون فاصله و خط تیره.</p>;
+                                        return <p className="text-[10px] text-emerald-400 font-bold mr-2">✓ قالب درست است؛ یکتایی را سرور هنگام ذخیره بررسی می‌کند.</p>;
+                                    })()}
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold text-gray-400 mr-2">توضیحات</label>

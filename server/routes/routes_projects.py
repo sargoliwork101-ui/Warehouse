@@ -15,6 +15,7 @@ from flask import jsonify, request, send_file
 from server.core.purchase_excel import build_purchase_xlsx
 
 import server.core.database as database
+from server.core.project_codes import resolve_project_code
 from server.routes.routes_common import current_username, get_current_jalali_date
 
 
@@ -93,14 +94,27 @@ def register_projects_routes(app, server_state):
             cursor = conn.cursor()
             try:
                 conn.start_transaction()
+                # [۰.۱۸۷] کد پروژه: دستی، هم‌قالب کدینگ انبار (۳ حرف + ۹ رقم)، یکتا در پروژه‌ها و قطعات.
+                # در ویرایش، کد خالی یعنی «دست نزن» تا کد قبلی حفظ شود.
+                code, code_error, status = resolve_project_code(
+                    cursor, d.get("code"), project_id=p_id, required=not bool(p_id)
+                )
+                if code_error:
+                    conn.rollback()
+                    return jsonify({"success": False, "error": code_error}), status
                 if p_id:
-                    cursor.execute("UPDATE projects SET name=%s, description=%s WHERE id=%s", (name, desc, p_id))
+                    if code is None:
+                        cursor.execute("UPDATE projects SET name=%s, description=%s WHERE id=%s", (name, desc, p_id))
+                    else:
+                        cursor.execute("UPDATE projects SET name=%s, description=%s, code=%s WHERE id=%s",
+                                       (name, desc, code, p_id))
                     pid = p_id
                 else:
-                    cursor.execute("INSERT INTO projects (name, description) VALUES (%s, %s)", (name, desc))
+                    cursor.execute("INSERT INTO projects (name, description, code) VALUES (%s, %s, %s)",
+                                   (name, desc, code))
                     pid = cursor.lastrowid
                 conn.commit()
-                return jsonify({"success": True, "id": pid})
+                return jsonify({"success": True, "id": pid, "code": code})
             except Exception:
                 conn.rollback()
                 raise

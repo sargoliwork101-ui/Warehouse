@@ -10,7 +10,7 @@ class ProjectSafeDeductTest(FlowBase):
         super().setUp()
         self.add_part()
         self.part_id = self.get('/api/parts').get_json()[0]['id']
-        self.project_id = self.post('/api/projects/save', {'name': 'آزمایش'}).get_json()['id']
+        self.project_id = self.create_project('آزمایش').get_json()['id']
 
     def save_bom(self, required=10):
         return self.post('/api/projects/save_details', {'project_id': self.project_id,

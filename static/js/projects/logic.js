@@ -12,17 +12,13 @@ window.useProjectsLogic = (user, serverStatus) => {
     // وارد کردن توابع React از محیط سراسری
     const { useState, useEffect, useCallback, useMemo } = React;
 
-    // ================================================================================================
     // [SECTION 1] ابزارها و توابع کمکی سراسری
-    // ================================================================================================
     const fetchAPI = window.fetchAPI;
     const toShamsi = window.toShamsi;
     const notify = window.useNotify ? window.useNotify() : { show: (t, m) => console.log(t, m) };
     const dialog = window.useDialog ? window.useDialog() : { ask: () => Promise.resolve(true) };
 
-    // ================================================================================================
     // [SECTION 2] تعریف وضعیت‌ها (State Definitions)
-    // ================================================================================================
     
     // --- وضعیت‌های کلی صفحه ---
     const [view, setView] = useState('list'); 
@@ -42,7 +38,7 @@ window.useProjectsLogic = (user, serverStatus) => {
     const [usdLoading, setUsdLoading] = useState(true);
     // --- وضعیت‌های مربوط به فرم و مودال ---
     const [isModalOpen, setIsModalOpen] = useState(false); 
-    const [projectForm, setProjectForm] = useState({ id: null, name: '', description: '' }); 
+    const [projectForm, setProjectForm] = useState({ id: null, name: '', description: '', code: '' }); 
 
     // --- وضعیت‌های پروژه فعال (Active Project) ---
     const [activeProject, setActiveProject] = useState(null); 
@@ -219,6 +215,8 @@ window.useProjectsLogic = (user, serverStatus) => {
 
     const handleSaveProject = async () => {
         if (!projectForm.name.trim()) return notify.show('خطا', 'نام پروژه الزامی است', 'error');
+        // [۰.۱۸۷] ساخت پروژهٔ تازه بدون کد ممنوع؛ قالب و یکتایی را سرور تعیین می‌کند
+        if (!projectForm.id && !(projectForm.code || '').trim()) return notify.show('کد پروژه لازم است', 'کد پروژه الزامی است: سه حرف انگلیسی و نه رقم (نمونه: PRJ000000001).', 'error');
         try {
             const { ok, data } = await fetchAPI('/projects/save', { method: 'POST', body: projectForm });
             // [۰.۱۸۴] تایید فقط با success خودِ سرور
@@ -437,8 +435,9 @@ window.useProjectsLogic = (user, serverStatus) => {
         p.part_code.toLowerCase().includes(searchInventory.toLowerCase())
     ).slice(0, 10);
 
-    const filteredProjects = projects.filter(p => 
-        p.name.toLowerCase().includes(searchTerm.toLowerCase())
+    const filteredProjects = projects.filter(p =>
+        (p.name || '').toLowerCase().includes(searchTerm.toLowerCase())
+        || (p.code || '').toLowerCase().includes(searchTerm.toLowerCase())  // [۰.۱۸۷] جستجو با کد پروژه
     );
 
     // ================================================================================================

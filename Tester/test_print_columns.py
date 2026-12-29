@@ -185,7 +185,7 @@ class ProjectDetailsFieldsTest(FlowBase):
     def test_details_already_returns_stock_and_specs(self):
         self.add_part(qty=7)
         part = self.get('/api/parts').get_json()[0]
-        project = self.post('/api/projects/save', {'name': 'ستون‌ها'}).get_json()['id']
+        project = self.create_project('ستون‌ها').get_json()['id']
         self.post('/api/projects/save_details', {'project_id': project,
             'bom': [{'part_id': part['id'], 'required_qty': 3}], 'costs': []})
         details = self.get(f'/api/projects/{project}/details').get_json()

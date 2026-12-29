@@ -35,6 +35,19 @@ except ImportError:
 class FlowBase(unittest.TestCase):
     """ساخت اپ با دیتابیس آزمایشی و ورود ادمین"""
 
+    _project_code_seq = 0
+
+    def new_project_code(self):
+        """کد یکتای پروژه برای تست‌ها: ۳ حرف + ۹ رقم (قالب کدینگ برنامه)."""
+        type(self)._project_code_seq += 1
+        return f"TST{type(self)._project_code_seq:09d}"
+
+    def create_project(self, name, description="", code=None):
+        """ساخت پروژه با کد اجباریِ تازه؛ تست‌ها نباید کد دستی تکراری بسازند."""
+        return self.post("/api/projects/save",
+                         {"name": name, "description": description,
+                          "code": code or self.new_project_code()})
+
     def setUp(self):
         clear_all_sessions()
         self.db = FakeConnection()
@@ -255,7 +268,7 @@ class ProjectFlowTest(FlowBase):
         super().setUp()
         self.add_part()
         self.part_id = self.get("/api/parts").get_json()[0]["id"]
-        self.project_id = self.post("/api/projects/save", {"name": "پروژه تست"}).get_json()["id"]
+        self.project_id = self.create_project("پروژه تست").get_json()["id"]
 
     def save_bom(self, required=10, costs=None):
         return self.post("/api/projects/save_details", {

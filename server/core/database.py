@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.186 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.187 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -277,7 +277,8 @@ def init_db():
             part_profit DOUBLE DEFAULT 0,
             total_price_usd DOUBLE DEFAULT 0,
             total_parts_count INT DEFAULT 0,
-            production_count INT DEFAULT 1
+            production_count INT DEFAULT 1,
+            code VARCHAR(12) DEFAULT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
 
         # ۸. ایجاد جدول لیست قطعات پروژه (BOM)
@@ -348,6 +349,12 @@ def init_db():
                 ('component_config', json.dumps(DEFAULT_COMPONENT_CONFIG))
             )
         
+        # [۰.۱۸۷] ایندکس یکتای کد پروژه (کد محصول) در کنار کد قطعه
+        try:
+            cursor.execute("CREATE UNIQUE INDEX idx_projects_code_unique ON projects (code)")
+        except Exception as exc:
+            print(f"Unique project code index skipped: {exc}")
+
         # ایجاد ایندکس یکتا برای کدهای انبار جهت جلوگیری از تکرار و افزایش سرعت جستجو
         try:
             cursor.execute("CREATE UNIQUE INDEX idx_parts_part_code_unique ON parts (part_code)")
