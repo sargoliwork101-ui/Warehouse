@@ -35,7 +35,7 @@ const puppeteer=require('puppeteer-core'),chromium=require('@sparticuz/chromium'
   const response=page.waitForResponse(r=>r.url().includes('/api/save') && r.request().method()==='POST');
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='تایید و ثبت نهایی').click());
   const saved=await response;const request=JSON.parse(saved.request().postData());assert.strictEqual(request.min_qty,0,'UI must submit numeric zero');assert.equal(saved.status(),200);
-  await page.waitForFunction(()=>document.body.textContent.includes('قطعه با موفقیت در انبار ذخیره شد'),{timeout:10000});
+  await page.waitForFunction(()=>document.body.textContent.includes('کد RES000000001 — موجودی'),{timeout:10000});
   const closeToast=await page.$('[aria-label="بستن اعلان"]');if(closeToast)await closeToast.click();
   await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='موجودی و آمار').click());
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.includes('کسری و سفارش')),{timeout:30000});

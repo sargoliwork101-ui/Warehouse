@@ -142,12 +142,15 @@ window.useContactsLogic = (serverStatus) => {
         if (!isValid) return;
         
         try { 
-            const { ok } = await fetchAPI('/contacts/save', { method: 'POST', body: newContact }); 
-            if (ok) { 
+            const { ok, data } = await fetchAPI('/contacts/save', { method: 'POST', body: newContact }); 
+            // [۰.۱۸۴] تایید فقط با success خودِ سرور
+            if (ok && data && data.success === true) { 
                 loadContacts(); 
                 setNewContact({id:null, name:'', phone:'', mobile:'', fax:'', website:'', email:'', address: '', notes:''}); 
                 notify.show('موفقیت', "اطلاعات مخاطب با موفقیت ذخیره شد.", 'success'); 
-            } 
+            } else {
+                notify.show('ثبت انجام نشد', (data && (data.error || data.message)) || 'سرور ذخیرهٔ مخاطب را تایید نکرد.', 'error');
+            }
         } catch (e) { 
             notify.show('خطا', "مشکل در ارتباط با سرور", 'error'); 
         } 

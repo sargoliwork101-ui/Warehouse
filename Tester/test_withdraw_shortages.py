@@ -116,7 +116,8 @@ class WithdrawShortageTest(FlowBase):
 
     def test_success_is_cleared_even_when_receipt_cannot_open(self):
         code = (Path(__file__).resolve().parent.parent / 'static/js/withdraw/page.js').read_text(encoding='utf8')
-        success = code[code.index('if (ok) {', code.index('const handleCheckout')):]
+        # ۰.۱۸۴: تایید برداشت به success سرور بسته است، نه فقط کد HTTP
+        success = code[code.index('if (ok && data && data.success === true) {', code.index('const handleCheckout')):]
         self.assertLess(success.index('setCart([])'), success.index('handlePrintPickList(cartToPrint'))
         self.assertIn('برداشت ثبت شد، اما حواله باز نشد', success)
 

@@ -363,15 +363,18 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         const payload = { ...formData, force_new_part: allowDuplicateNewPart === true, val: fullVal, qty: Number(formData.qty) || 0, min_qty: Number(formData.min_qty), price: String(formData.price_toman).replace(/,/g, ''), usd_rate: String(formData.usd_rate).replace(/,/g, ''), username: user.username , invoice_number: formData.invoice_number};
         try { 
             const { ok, data } = await fetchAPI('/save', { method: 'POST', body: payload });
-            if (ok) { 
-                loadData(); 
+            // [۰.۱۸۴] پیام تایید از پاسخ سرور ساخته می‌شود (کد انبار، موجودی قبل/بعد، نوع عملیات)؛
+            // بدون سند سرور هیچ «ثبت شد»ی نشان داده نمی‌شود.
+            const result = (window.describeSaveResult ? window.describeSaveResult(data) : null)
+                || { title: 'نتیجه نامشخص', message: 'پاسخ سرور خوانده نشد؛ تاریخچه را بررسی کنید.', type: 'warning' };
+            const confirmed = Boolean(ok && data && data.success === true && data.part && data.part.part_code);
+            if (confirmed) {
+                loadData();
                 resetForm(true);
-                notify.show('موفقیت', 'قطعه با موفقیت در انبار ذخیره شد.', 'success');
                 setShowSummary(false);
                 if (typeof onSaved === 'function') onSaved();
-            } else {
-                 notify.show('خطا', data.error || 'خطا در ذخیره اطلاعات', 'error');
             }
+            notify.show(result.title, result.message, result.type);
         } catch(e) { notify.show('خطای سرور', 'خطا در برقراری ارتباط با سرور.', 'error'); }
     };
 

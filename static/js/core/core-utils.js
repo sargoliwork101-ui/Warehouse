@@ -170,6 +170,62 @@ const useLucide = (dependencies) => {
 };
 
 // ----------------------------------------------------------------------------------------------------
+// [تگ: پیام تایید از سرور] (۰.۱۸۴)
+// درخواست صاحب پروژه: «پیام تاییدتو باید از سرور بگیری و بعد تایید کنی نه اینکه از خودت الکی
+// بگی ثبت شده». این تابع هیچ متن ثابتی از خودش نمی‌سازد: کد انبار، موجودی قبل/بعد و نوع عملیات
+// (insert / merge / refill / update / no_change) همه از پاسخ سرور خوانده می‌شوند.
+// خروجی: { title, message, type } که مستقیم به notify.show داده می‌شود.
+// ----------------------------------------------------------------------------------------------------
+const describeSaveResult = (data) => {
+    if (!data || typeof data !== 'object') {
+        return { title: 'ثبت انجام نشد', message: 'پاسخ سرور خوانده نشد؛ ثبت تایید نشد.', type: 'error' };
+    }
+    if (data.action === 'no_change') {
+        return {
+            title: 'هیچ تغییری ثبت نشد',
+            message: data.message || 'هیچ تغییری اعمال نشد؛ چیزی ذخیره نشد.',
+            type: 'warning',
+        };
+    }
+    if (data.success !== true) {
+        return {
+            title: 'ثبت انجام نشد',
+            message: data.error || data.message || 'سرور ثبت را تایید نکرد.',
+            type: 'error',
+        };
+    }
+    const part = data.part || null;
+    if (!part || !part.part_code) {
+        return {
+            title: 'نتیجه نامشخص',
+            message: 'سرور پاسخ داد ولی جزئیات ثبت (کد انبار) برنگشت؛ تاریخچه را بررسی کنید.',
+            type: 'warning',
+        };
+    }
+    const code = part.part_code;
+    const before = typeof data.quantity_before === 'number' ? data.quantity_before : null;
+    const after = typeof data.quantity_after === 'number' ? data.quantity_after : part.quantity;
+    if (data.action === 'merge') {
+        return {
+            title: 'به قطعهٔ موجود اضافه شد',
+            message: `روی قطعهٔ ${code} ادغام شد؛ موجودی از ${before} به ${after} رسید — قطعهٔ جدید ساخته نشد.`,
+            type: 'warning',
+        };
+    }
+    if (data.action === 'refill') {
+        return {
+            title: 'موجودی افزایش یافت',
+            message: `کد ${code} — موجودی از ${before} به ${after}.`,
+            type: 'success',
+        };
+    }
+    if (data.action === 'update') {
+        return { title: 'ذخیره شد', message: `کد ${code} — موجودی ${after}.`, type: 'success' };
+    }
+    return { title: 'ثبت شد', message: `قطعه با کد ${code} ثبت شد؛ موجودی: ${after}.`, type: 'success' };
+};
+
+// ----------------------------------------------------------------------------------------------------
 // [تگ: مدیریت خطای سراسری (Error Boundary)]
 // یک کامپوننت کلاس (Class Component) که دور کل برنامه پیچیده می‌شود.
 // اگر خطایی در رندرینگ کامپوننت‌های فرزند رخ دهد، به جای سفید شدن کل صفحه،
@@ -214,6 +270,7 @@ window.toShamsiDateTime = toShamsiDateTime;
 window.formatNumberWithCommas = formatNumberWithCommas;
 window.fetchAPI = fetchAPI;
 window.useLucide = useLucide;
+window.describeSaveResult = describeSaveResult;
 window.getAuthToken = getAuthToken;
 window.setAuthToken = setAuthToken;
 window.clearAuthToken = clearAuthToken;

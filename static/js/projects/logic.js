@@ -220,12 +220,13 @@ window.useProjectsLogic = (user, serverStatus) => {
     const handleSaveProject = async () => {
         if (!projectForm.name.trim()) return notify.show('خطا', 'نام پروژه الزامی است', 'error');
         try {
-            const { ok } = await fetchAPI('/projects/save', { method: 'POST', body: projectForm });
-            if (ok) {
+            const { ok, data } = await fetchAPI('/projects/save', { method: 'POST', body: projectForm });
+            // [۰.۱۸۴] تایید فقط با success خودِ سرور
+            if (ok && data && data.success === true) {
                 setIsModalOpen(false);
                 loadProjects();
                 notify.show('موفقیت', 'پروژه با موفقیت در سیستم H&Y ثبت شد.', 'success');
-            }
+            } else { notify.show('ثبت انجام نشد', (data && (data.error || data.message)) || 'سرور ثبت پروژه را تایید نکرد.', 'error'); }
         } catch (e) { notify.show('خطا', 'خطای شبکه در ذخیره پروژه', 'error'); }
     };
 

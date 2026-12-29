@@ -269,10 +269,13 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     const handleSave = async () => {
         if (await dialog.ask("ذخیره تنظیمات", "آیا از ذخیره تغییرات اطمینان دارید؟", "warning")) {
             try { 
-                const { ok } = await fetchAPI('/settings/config', { method: 'POST', body: config }); 
-                if (ok) { 
+                const { ok, data } = await fetchAPI('/settings/config', { method: 'POST', body: config }); 
+                // [۰.۱۸۴] تایید فقط با success خودِ سرور
+                if (ok && data && data.success === true) { 
                     onConfigUpdate(config); 
                     notify.show('موفقیت', "تنظیمات ذخیره شد.", 'success'); 
+                } else {
+                    notify.show('ذخیره انجام نشد', (data && (data.error || data.message)) || 'سرور ذخیرهٔ تنظیمات را تایید نکرد.', 'error');
                 } 
             } catch (e) { 
                 notify.show('خطا', "مشکل شبکه", 'error'); 

@@ -229,8 +229,8 @@ const WithdrawPage = ({ user, serverStatus }) => {
                     body: { items: cart, project: projectReason, username: user.username } 
                 });
                 
-                if (ok) {
-                    // ثبت سرور موفق است؛ حتی در صورت خطای چاپ، ارسال دوباره مجاز نیست.
+                if (ok && data && data.success === true) {
+                    // ثبت سرور موفق است (خودِ سرور success داده)؛ حتی در صورت خطای چاپ، ارسال دوباره مجاز نیست.
                     setCart([]);
                     setShortages([]);
                     setProjectReason("");

@@ -275,6 +275,9 @@ def register_parts_routes(app, server_state):
                 qty_change = payload['quantity']
                 op = 'ENTRY (New)'
                 final_edit_report = "" # متنی که قرار است در ستون edit_reason ذخیره شود
+                # [۰.۱۸۴] سند تایید: همین‌ها بعد از commit از دیتابیس خوانده و به کاربر برگردانده می‌شوند
+                quantity_before = 0
+                action = 'insert'
 
                 # --- سناریوی ۱: ویرایش قطعه موجود ---
                 if part_id:
@@ -283,9 +286,14 @@ def register_parts_routes(app, server_state):
 
                     if old_data:
                         if description is None: payload['part_description'] = old_data.get('part_description') or ''
+                        # [۰.۱۸۴] کد انبار هرگز با ویرایش پاک نمی‌شود؛ فرم ویرایش کد را خالی می‌فرستد
+                        if not payload.get('part_code'):
+                            payload['part_code'] = old_data.get('part_code') or ''
                         # محاسبه تغییر تعداد
                         old_q = old_data['quantity']
+                        quantity_before = int(old_q or 0)
                         qty_change = payload['quantity'] - old_q
+                        action = 'refill' if qty_change > 0 else 'update'
 
                         if qty_change > 0: op = 'ENTRY (Refill)'
                         elif qty_change < 0: op = 'UPDATE (Decrease)'
@@ -294,10 +302,14 @@ def register_parts_routes(app, server_state):
                         # [استفاده از تابع هوشمند] تولید گزارش تغییرات
                         final_edit_report = generate_change_report(old_data, payload)
 
-                        # قانون مهم: اگر هیچ چیزی تغییر نکرده، عملیات را کنسل کن
+                        # قانون مهم: اگر هیچ چیزی تغییر نکرده، عملیات کنسل می‌شود و «موفقیت» اعلام نمی‌شود
                         if qty_change == 0 and not final_edit_report:
                             conn.rollback()
-                            return jsonify({"success": True, "message": "No changes detected"})
+                            return jsonify({
+                                "success": False,
+                                "action": "no_change",
+                                "message": "هیچ تغییری اعمال نشد؛ چیزی ذخیره نشد.",
+                            }), 409
 
                         # انجام آپدیت با نگاشت صریح ستون‌ها (بدون تکیه به ترتیب دیکشنری)
                         set_clause = ", ".join(f"{col}=%s" for col in _PART_WRITE_COLUMNS)
@@ -332,7 +344,9 @@ def register_parts_routes(app, server_state):
                     existing = exact_twin if d.get("force_new_part") else exact_match
 
                     if existing:
-                        # ادغام با موجودی قبلی
+                        # ادغام با موجودی قبلی (نباید «ثبت تازه» گزارش شود)
+                        action = 'merge'
+                        quantity_before = int(existing['quantity'] or 0)
                         rid = existing['id']
                         new_qty = existing['quantity'] + qty_change
                         op = 'ENTRY (Refill - Merge)'
@@ -377,8 +391,26 @@ def register_parts_routes(app, server_state):
                 )
 
                 cursor.execute(log_sql, log_params)
+                log_id = cursor.lastrowid
                 conn.commit()
-                return jsonify({"success": True})
+
+                # [۰.۱۸۴] سند تایید واقعی: همان ردیفی که همین حالا در دیتابیس ذخیره شد
+                cursor.execute("SELECT id, part_code, quantity FROM parts WHERE id = %s", (rid,))
+                saved = cursor.fetchone() or {}
+                quantity_after = int(saved.get('quantity') or 0)
+                return jsonify({
+                    "success": True,
+                    "action": action,
+                    "part": {
+                        "id": saved.get('id', rid),
+                        "part_code": saved.get('part_code') or "",
+                        "quantity": quantity_after,
+                    },
+                    "quantity_before": quantity_before,
+                    "quantity_added": qty_change,
+                    "quantity_after": quantity_after,
+                    "log_id": log_id,
+                })
             except Exception:
                 conn.rollback()
                 raise
