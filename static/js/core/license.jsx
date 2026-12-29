@@ -147,9 +147,10 @@ const LicenseGate = ({ status, onActivated }) => {
         ? Object.values(status.modules)
         : [];
     return (
-        <div className="relative flex h-screen items-center justify-center p-6 overflow-y-auto">
+        <div className="relative flex min-h-screen items-center justify-center p-4 md:p-6 overflow-y-auto">
             <AppBackground />
-            <div className="bg-[#020617]/95 backdrop-blur-2xl p-10 rounded-[3rem] w-full max-w-md shadow-[0_0_100px_rgba(0,0,0,0.5)] border border-white/10 relative z-10 my-8">
+            {/* ۰.۱۸۱: همان درمان مودال «حساب و لایسنس من» — ۷۰٪ عرض صفحه روی دسکتاپ، ۹۲٪ روی باریک */}
+            <div data-testid="license-gate-card" className="bg-[#020617]/95 backdrop-blur-2xl p-6 md:p-8 rounded-[2rem] md:rounded-[3rem] w-[92vw] md:w-[70vw] shadow-[0_0_100px_rgba(0,0,0,0.5)] border border-white/10 relative z-10 my-6 max-h-[92vh] overflow-y-auto">
                 <div className="flex flex-col items-center mb-6">
                     <div className="relative mb-6 group">
                         <div className="absolute inset-0 bg-blue-500 blur-[40px] opacity-10"></div>
@@ -164,28 +165,40 @@ const LicenseGate = ({ status, onActivated }) => {
                     <p className="text-gray-500 text-[10px] mt-2 uppercase tracking-[0.4em] font-bold">H&Y Warehouse Licensing</p>
                 </div>
 
-                {status && status.trialExpired && (
-                    <div className="mb-4 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs text-center leading-relaxed">
-                        مهلت استفادهٔ آزمایشی این برنامه به پایان رسیده است. برای ادامه، لایسنس تهیه کنید.
-                    </div>
-                )}
-                {status && status.message && (
-                    <p className="mb-4 text-sm text-gray-300 text-center leading-relaxed">{status.message}</p>
-                )}
-
-                {moduleRows.length > 0 && (
-                    <div className="mb-2 space-y-1.5">
-                        {moduleRows.map((mod) => (
-                            <div key={mod.module} className="flex items-center justify-between text-xs bg-white/[0.03] border border-white/5 rounded-xl px-3 py-2">
-                                <span className="font-bold text-gray-300">{mod.label}</span>
-                                <span className={mod.active ? 'text-emerald-300 font-bold' : 'text-red-300 font-bold'}>{mod.planLabel}</span>
+                {/* روی نمایشگر پهن دو ستون؛ روی باریک همان تک‌ستونی قبلی */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
+                    <div className="min-w-0 space-y-3" data-gate-column="info">
+                        {status && status.trialExpired && (
+                            <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs md:text-right text-center leading-relaxed">
+                                مهلت استفادهٔ آزمایشی این برنامه به پایان رسیده است. برای ادامه، لایسنس تهیه کنید.
                             </div>
-                        ))}
+                        )}
+                        {status && status.message && (
+                            <p className="text-sm text-gray-300 md:text-right text-center leading-relaxed">{status.message}</p>
+                        )}
+                        {moduleRows.length > 0 && (
+                            <div className="space-y-1.5">
+                                {moduleRows.map((mod) => (
+                                    <div key={mod.module} className="flex items-center justify-between text-xs bg-white/[0.03] border border-white/5 rounded-xl px-3 py-2">
+                                        <span className="font-bold text-gray-300">{mod.label}</span>
+                                        <span className={mod.active ? 'text-emerald-300 font-bold' : 'text-red-300 font-bold'}>{mod.planLabel}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
-                )}
 
-                <LicenseActivateBox status={status} onActivated={onActivated} />
-                <LicenseContactLines status={status} />
+                    <div className="min-w-0 flex flex-col gap-3" data-gate-column="activation">
+                        <p className="text-xs font-black text-amber-300">خرید یا تمدید لایسنس</p>
+                        <p className="text-xs text-gray-400 leading-relaxed">
+                            برای خرید یا تمدید، «کد شناسایی سیستم» زیر را کپی کنید و برای فروشنده بفرستید؛ کلید CLIC1 دریافتی را در کادر زیر بچسبانید و «فعال‌سازی لایسنس» را بزنید:
+                        </p>
+                        <LicenseActivateBox status={status} onActivated={onActivated} />
+                        <div className="mt-auto pt-1">
+                            <LicenseContactLines status={status} />
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     );

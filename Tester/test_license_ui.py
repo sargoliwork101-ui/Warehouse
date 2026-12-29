@@ -140,6 +140,68 @@ class AccountModalWidthTest(unittest.TestCase):
         self.assertIn('ui_account_modal_layout OK', proc.stdout)
 
 
+class LicenseGateWidthTest(unittest.TestCase):
+    """۰.۱۸۱ — دروازهٔ فعال‌سازی لایسنس (اولین صفحهٔ برنامه) هم مثل مودال «حساب و لایسنس من»:
+
+    عرض ۷۰٪ روی نمایشگر پهن و ۹۲٪ روی باریک، و چیدمان دوستونی از `md` به بالا.
+    درخواست صاحب پروژه: «این چرا هنوز یک ستون‌ست و ۷۰ درصد عرض برنامه نیست؟» →
+    «درستش کن و مشابه بقیه قسمت‌ها کن».
+    """
+
+    def _gate_block(self) -> str:
+        source = _read(LICENSE_JSX)
+        start = source.index('const LicenseGate =')
+        end = source.index('const ModuleLockedPage =')
+        return source[start:end]
+
+    def test_gate_is_70_percent_of_page_width_on_desktop(self):
+        block = self._gate_block()
+        self.assertIn('md:w-[70vw]', block,
+                      'دروازهٔ لایسنس باید روی دسکتاپ ۷۰ درصد عرض صفحه باشد (مثل مودال حساب)')
+        self.assertNotIn('max-w-md', block,
+                         'سقف عرض باریک قبلی (max-w-md) باید از دروازه برداشته شود')
+
+    def test_gate_keeps_mobile_fallback_and_scroll(self):
+        block = self._gate_block()
+        self.assertIn('w-[92vw]', block, 'روی نمایشگر باریک باید ۹۲vw بماند تا خوانا باشد')
+        self.assertIn('max-h-[92vh]', block, 'سقف ارتفاع باید حفظ شود تا محتوای بلند صفحه را نشکند')
+        self.assertIn('overflow-y-auto', block, 'اسکرول عمودی محتوای بلند باید حفظ شود')
+
+    def test_gate_is_two_columns_on_desktop(self):
+        block = self._gate_block()
+        self.assertIn('grid-cols-1 md:grid-cols-2', block,
+                      'بخش‌های دروازه باید روی نمایشگر پهن دوستونی و روی باریک تک‌ستونی باشند')
+        self.assertEqual(block.count('data-gate-column='), 2,
+                         'دروازه باید دقیقاً دو ستون مشخص داشته باشد')
+        info_index = block.index('data-gate-column="info"')
+        activation_index = block.index('data-gate-column="activation"')
+        self.assertLess(info_index, activation_index,
+                        'ستون وضعیت/مهلت باید اول (سمت راست در RTL) باشد')
+        self.assertLess(info_index, block.index('مهلت استفادهٔ آزمایشی'))
+        self.assertLess(activation_index, block.index('<LicenseActivateBox'))
+        self.assertLess(block.index('<LicenseActivateBox'), block.index('<LicenseContactLines'))
+
+    def test_compiled_gate_carries_new_layout(self):
+        self.assertTrue(LICENSE_COMPILED.exists(), 'خروجی کامپایل license.js باید موجود باشد')
+        compiled = _read(LICENSE_COMPILED)
+        self.assertIn('data-gate-column', compiled,
+                      'خروجی precompiled هم باید دو ستون دروازه را داشته باشد (node installer/build_jsx.js)')
+        self.assertIn('md:w-[70vw]', compiled, 'خروجی precompiled هم باید عرض ۷۰٪ را داشته باشد')
+
+    def test_gate_layout_measured_in_real_chromium(self):
+        """اندازه‌گیری واقعی با Chromium: عرض ۷۰٪/۹۲٪ و دوستونی/تک‌ستونی (قانون ۱۵)."""
+        if os.environ.get('RUN_PRINT_BROWSER_TEST') != '1':
+            self.skipTest('optional real Chromium test')
+        if shutil.which('node') is None or not (ROOT / 'node_modules' / 'puppeteer-core').is_dir():
+            self.skipTest('puppeteer-core نصب نیست (npm install --no-save puppeteer-core @sparticuz/chromium)')
+        proc = subprocess.run(
+            ['node', str(ROOT / 'Tester' / 'ui_license_gate_layout.js')],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=180,
+        )
+        self.assertEqual(proc.returncode, 0, f'خروجی: {proc.stdout}\n{proc.stderr}')
+        self.assertIn('ui_license_gate_layout OK', proc.stdout)
+
+
 @unittest.skipIf(shutil.which('node') is None, 'Node.js نصب نیست')
 class LicenseGateRenderTest(unittest.TestCase):
     def test_license_components_render_in_jsdom(self):

@@ -1,5 +1,7 @@
 # تاریخچه تغییرات static/compiled
 
+- ۰.۱۸۱ — ۲۰۲۶-۱۲-۲۸ — بازسازی `core/license.js` پس از عرض ۷۰٪ و چیدمان دوستونی صفحهٔ فعال‌سازی لایسنس (`node installer/build_jsx.js --check` تازه است).
+
 - ۰.۱۸۰ — ۲۰۲۶-۱۲-۲۸ — بازسازی `entry/logic.js`، `entry/page.js`، `entry/parts.js` و `core/user-guide.js` پس از انتقال «پیشنهاد ادغام» به جستجوی دقیق سروری و به‌روزرسانی راهنمای کاربر (`node installer/build_jsx.js --check` تازه است).
 
 - ۰.۱۷۹ — ۲۰۲۶-۱۲-۲۸ — بازسازی `entry/logic.js`، `entry/page.js` و `core/user-guide.js` پس از اصلاح دامنهٔ هشدار قطعهٔ مشابه و به‌روزرسانی راهنمای کاربر.
