@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.184 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.185 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -276,7 +276,8 @@ def init_db():
             conversion_rate DOUBLE DEFAULT 0,
             part_profit DOUBLE DEFAULT 0,
             total_price_usd DOUBLE DEFAULT 0,
-            total_parts_count INT DEFAULT 0
+            total_parts_count INT DEFAULT 0,
+            production_count INT DEFAULT 1
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
 
         # ۸. ایجاد جدول لیست قطعات پروژه (BOM)

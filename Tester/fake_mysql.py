@@ -204,7 +204,8 @@ CREATE TABLE projects (
     conversion_rate REAL DEFAULT 0,
     part_profit REAL DEFAULT 0,
     total_price_usd REAL DEFAULT 0,
-    total_parts_count INTEGER DEFAULT 0
+    total_parts_count INTEGER DEFAULT 0,
+    production_count INTEGER DEFAULT 1
 );
 CREATE TABLE project_bom (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

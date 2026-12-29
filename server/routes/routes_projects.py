@@ -37,10 +37,22 @@ def register_projects_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            # تغییر کوئری برای گرفتن تعداد قطعات در هر پروژه
+            # [۰.۱۸۵] علاوه بر عکس ذخیره‌شده، مبلغ «لحظه‌ای» هم حساب می‌شود تا کارت پروژه
+            # با مبلغ داخل پروژه یکی باشد: (قیمت فعلی قطعات + هزینه‌های جانبی) × تعداد تولید.
+            # قیمت هر قطعه همان است که در صفحهٔ پروژه استفاده می‌شود: toman_price / usd_rate
             query = """
                 SELECT p.*, 
-                (SELECT COUNT(*) FROM project_bom WHERE project_id = p.id) as bom_count 
+                (SELECT COUNT(*) FROM project_bom WHERE project_id = p.id) as bom_count,
+                COALESCE((
+                    SELECT SUM(b.quantity * (CASE WHEN pa.usd_rate > 0
+                                                  THEN pa.toman_price / pa.usd_rate
+                                                  ELSE pa.toman_price END))
+                    FROM project_bom b JOIN parts pa ON pa.id = b.part_id
+                    WHERE b.project_id = p.id
+                ), 0) as bom_usd_live,
+                COALESCE((
+                    SELECT SUM(c.cost) FROM project_costs c WHERE c.project_id = p.id
+                ), 0) as costs_usd_live
                 FROM projects p 
                 ORDER BY last_modified DESC
             """
@@ -49,6 +61,12 @@ def register_projects_routes(app, server_state):
             for r in rows:
                 if r.get('last_modified'): r['last_modified'] = str(r['last_modified'])
                 if r.get('created_at'): r['created_at'] = str(r['created_at'])
+                production_count = int(r.get('production_count') or 1)
+                r['production_count'] = production_count
+                unit_usd_live = float(r.get('bom_usd_live') or 0) + float(r.get('costs_usd_live') or 0)
+                r['total_price_usd_live'] = round(unit_usd_live * production_count, 6)
+                r.pop('bom_usd_live', None)
+                r.pop('costs_usd_live', None)
             return jsonify(rows)
         finally:
             cursor.close(); conn.close()
@@ -163,6 +181,11 @@ def register_projects_routes(app, server_state):
             p_profit = d.get('part_profit', 0)
             total_usd = d.get('total_price_usd', 0)
             total_count = d.get('total_count', 0)
+            # [۰.۱۸۵] تعداد تولید هم ذخیره می‌شود تا با باز کردن دوبارهٔ پروژه از دست نرود
+            try:
+                production_count = max(1, int(d.get('production_count') or 1))
+            except (TypeError, ValueError):
+                production_count = 1
 
             conn = database.get_db_connection()
             cursor = conn.cursor()
@@ -190,10 +213,11 @@ def register_projects_routes(app, server_state):
                         conversion_rate=%s, 
                         part_profit=%s, 
                         total_price_usd=%s, 
-                        total_parts_count=%s 
+                        total_parts_count=%s, 
+                        production_count=%s 
                     WHERE id=%s
                 """
-                cursor.execute(update_sql, (conv_rate, p_profit, total_usd, total_count, p_id))
+                cursor.execute(update_sql, (conv_rate, p_profit, total_usd, total_count, production_count, p_id))
 
                 conn.commit()
                 return jsonify({"success": True})

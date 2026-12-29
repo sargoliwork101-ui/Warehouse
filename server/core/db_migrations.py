@@ -233,11 +233,52 @@ def _migration_004_parts_type_val_index(conn, is_mysql: bool) -> None:
     )
 
 
+def _migration_005_projects_production_count(conn, is_mysql: bool) -> None:
+    """ستون «تعداد تولید» برای پروژه‌ها (۰.۱۸۵).
+
+    چرا: مبلغ نهایی پروژه = (قطعات + هزینه‌های جانبی) × تعداد تولید. این تعداد تا امروز
+    فقط در حالت صفحه ذخیره می‌شد و با بستن پروژه فراموش می‌شد؛ در نتیجه مبلغ کارت پروژه
+    (که عکسِ ذخیره‌شده است) با مبلغ لحظه‌ای داخل پروژه یکی نمی‌شد. حالا هم ذخیره می‌شود و
+    هم برای پروژه‌های قدیمی از نسبت `total_parts_count` به مجموع تعداد BOM بازسازی می‌شود.
+    """
+    ensure_column_safe(conn, "projects", "production_count", "INT DEFAULT 1", is_mysql=is_mysql)
+
+    # بازسازی پروژه‌های قدیمی: تعداد تولید = مجموع قطعات کل ÷ مجموع تعداد ردیف‌های BOM
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT p.id, p.total_parts_count, "
+            "(SELECT SUM(b.quantity) FROM project_bom b WHERE b.project_id = p.id) AS bom_qty "
+            "FROM projects p"
+        )
+        rows = cursor.fetchall()
+        updates = []
+        for row in rows:
+            if isinstance(row, dict):
+                project_id, total_count, bom_qty = row["id"], row["total_parts_count"], row["bom_qty"]
+            else:
+                project_id, total_count, bom_qty = row[0], row[1], row[2]
+            total_count = int(total_count or 0)
+            bom_qty = int(bom_qty or 0)
+            count = max(1, round(total_count / bom_qty)) if bom_qty > 0 and total_count > 0 else 1
+            updates.append((count, project_id))
+        if updates:
+            write_cur = conn.cursor()
+            try:
+                write_cur.executemany("UPDATE projects SET production_count = %s WHERE id = %s", updates)
+                conn.commit()
+            finally:
+                write_cur.close()
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
     ("003_parts_dedup_hash", _migration_003_parts_dedup_hash),
     ("004_parts_type_val_index", _migration_004_parts_type_val_index),
+    ("005_projects_production_count", _migration_005_projects_production_count),
 )
 
 

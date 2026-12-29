@@ -206,7 +206,7 @@ window.useProjectsLogic = (user, serverStatus) => {
                 setPartProfit(data.project.part_profit || 0);
                 
                 setView('editor');
-                setProductionCount(1);
+                setProductionCount(Math.max(1, parseInt(data.project.production_count, 10) || 1)); // ۰.۱۸۵: تعداد تولید ذخیره‌شده
             } else {
                 notify.show('خطا در بارگذاری', 'پاسخ سرور نامعتبر بود. سیستم H&Y را بررسی کنید.', 'error');
             }
@@ -283,6 +283,7 @@ window.useProjectsLogic = (user, serverStatus) => {
                     costs: extraCosts,
                     conversion_rate: parseFloat(conversionRate) || 0,
                     part_profit: parseFloat(partProfit) || 0,
+                    production_count: productionCount,
                     total_price_usd: totalBatchUSD || 0,
                     total_count: totalCount || 0
                 }

@@ -90,7 +90,9 @@ window.renderProjectsList = (logic) => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {filteredProjects.map(p => {
                         const hasBOM = (p.bom_count || 0) > 0;
-                        const usdBase = parseFloat(p.total_price_usd || 0);
+                        // [۰.۱۸۵] مبلغ لحظه‌ای سرور (قیمت فعلی قطعات + هزینه‌های جانبی × تعداد تولید)؛
+                        // اگر سرور قدیمی بود، به عکس ذخیره‌شده برمی‌گردیم.
+                        const usdBase = parseFloat(p.total_price_usd_live != null ? p.total_price_usd_live : (p.total_price_usd || 0));
                         const cRate = parseFloat(p.conversion_rate || 0);
                         const pProfit = parseFloat(p.part_profit || 0);
                         const baseToman = usdBase * liveUsdRate;
