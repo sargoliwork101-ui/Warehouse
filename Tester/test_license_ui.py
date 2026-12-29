@@ -5,6 +5,7 @@
        جعبهٔ بازنشانی رمز مدیر اصلی و رندر واقعی کامپوننت‌ها در jsdom.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -213,6 +214,66 @@ class LicenseGateRenderTest(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, f'خروجی: {proc.stdout}\n{proc.stderr}')
         self.assertIn('ui_license_gate OK', proc.stdout)
+
+
+def _activate_button_block(source: str) -> str:
+    """بلوک دکمهٔ «فعال‌سازی لایسنس» در LicenseActivateBox را برمی‌گرداند."""
+    # در jsx: onSubmit={handleActivate} — در خروجی Babel: onSubmit:handleActivate
+    found = re.search(r'onSubmit\s*[:=]\s*\{?\s*handleActivate', source)
+    assert found is not None, 'دکمهٔ فعال‌سازی (onSubmit={handleActivate}) پیدا نشد'
+    start = found.start()
+    # پایان بلوک: در jsx با </button> و در خروجی Babel با شروع بخش بعدی (اثر انگشت کلید)
+    ends = [pos for pos in (source.find('</button>', start),
+                            source.find('keyFingerprint', start)) if pos != -1]
+    assert ends, 'پایان دکمهٔ فعال‌سازی پیدا نشد'
+    end = min(ends)
+    return source[start:end]
+
+
+@unittest.skipIf(shutil.which('node') is None, 'Node.js نصب نیست')
+class LicenseActivationCrashTest(unittest.TestCase):
+    """۰.۱۸۲ — صفحهٔ خالی بعد از فعال‌سازی لایسنس.
+
+    گزارش صاحب پروژه: «وقتی لایسنس رو وارد کردم صفحه این شکلی شد و وارد نشد» (فقط با
+    بستن/باز کردن دوبارهٔ برنامه درست می‌شد).
+    علت: دکمهٔ فعال‌سازی، آیکون <i data-lucide="key-round"> را در حالت busy با چرخنده
+    عوض می‌کرد؛ Lucide همان <i> را با <svg> جایگزین کرده بود، پس removeChild در React
+    خطای «The node to be removed is not a child of this node» می‌داد و کل صفحه می‌خوابید.
+    قفل: آیکون باید همیشه ساخته شود و چرخنده فقط به‌عنوان گرهٔ خواهر اضافه/حذف شود.
+    """
+
+    def test_activation_button_never_unmounts_the_lucide_icon(self):
+        block = _activate_button_block(_read(LICENSE_JSX))
+        self.assertIn('data-lucide="key-round"', block, 'آیکون کلید باید در دکمهٔ فعال‌سازی بماند')
+        # الگوی باگ ۰.۱۸۱: آیکون داخل شاخهٔ سه‌گانه بود و در حالت busy حذف می‌شد
+        self.assertNotRegex(block, r':\s*<>\s*<i data-lucide',
+                            'آیکون نباید شاخهٔ سه‌گانه باشد (در حالت busy از DOM حذف می‌شود)')
+        self.assertNotRegex(block, r'\?\s*<span className="w-5 h-5[^"]*animate-spin',
+                            'چرخنده نباید جای آیکون را بگیرد')
+        # راه‌حل: آیکون داخل پوششِ همیشه‌حاضر، فقط کلاس پوشش عوض می‌شود
+        self.assertRegex(block, r'<span className=\{busy \?[^>]*>\s*<i data-lucide="key-round"',
+                         'آیکون باید داخل یک span همیشه‌حاضر باشد تا React هرگز آن را برندارد')
+        self.assertIn('{busy &&', block, 'چرخنده باید شرطی و کنار آیکون اضافه شود')
+
+    def test_compiled_output_keeps_the_icon_mounted(self):
+        self.assertTrue(LICENSE_COMPILED.exists(), 'خروجی کامپایل license.js باید موجود باشد')
+        block = _activate_button_block(_read(LICENSE_COMPILED))
+        self.assertIn('key-round', block, 'آیکون کلید باید در خروجی کامپایل هم داخل دکمه بماند')
+        self.assertRegex(block, r'className:\s*busy\s*\?',
+                         'خروجی کامپایل باید نسخهٔ اصلاح‌شده را داشته باشد (بیلد JSX اجرا شود)')
+
+    def test_activation_flow_in_real_chromium(self):
+        if not (ROOT / 'node_modules' / 'puppeteer-core').is_dir() \
+                or not (ROOT / 'node_modules' / '@sparticuz' / 'chromium').is_dir():
+            self.skipTest('puppeteer-core / Chromium آزمون نصب نیست')
+        env = dict(os.environ)
+        env.setdefault('LD_LIBRARY_PATH', '/tmp/al2023-libs/lib')
+        proc = subprocess.run(
+            ['node', str(ROOT / 'Tester' / 'ui_license_activation_flow.js')],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=180, env=env,
+        )
+        self.assertEqual(proc.returncode, 0, f'خروجی: {proc.stdout}\n{proc.stderr}')
+        self.assertIn('ui_license_activation_flow OK', proc.stdout)
 
 
 if __name__ == '__main__':

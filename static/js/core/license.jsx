@@ -128,7 +128,12 @@ const LicenseActivateBox = ({ status, onActivated }) => {
                 </div>
                 <button type="submit" disabled={busy}
                     className="w-full h-12 bg-gradient-to-br from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 rounded-2xl font-black text-white transition-all shadow-xl shadow-blue-900/40 active:scale-95 flex items-center justify-center gap-3 disabled:opacity-60">
-                    {busy ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span> : <><i data-lucide="key-round" className="w-5 h-5"></i> فعال‌سازی لایسنس</>}
+                    {/* ۰.۱۸۲ — آیکون هرگز از درخت حذف نمی‌شود؛ Lucide همان <i> را با <svg>
+                        جایگزین می‌کند و اگر React بعداً آن را بردارد، کل صفحه می‌خوابد. */}
+                    <span className={busy ? 'hidden' : 'flex items-center gap-3'}>
+                        <i data-lucide="key-round" className="w-5 h-5"></i> فعال‌سازی لایسنس
+                    </span>
+                    {busy && <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>}
                 </button>
             </form>
             {status && status.keyFingerprint && (
