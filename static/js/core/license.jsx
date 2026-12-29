@@ -57,6 +57,44 @@ const copyLicenseText = async (text, notify) => {
 };
 
 // ----------------------------------------------------------------------------------------------------
+// [تگ: خلاصهٔ زمان باقی‌مانده] یک جملهٔ کوتاه برای پایین سایدبار (۰.۱۸۳)
+// درخواست صاحب پروژه: «نمی‌خوام اینجوری انقدر شلوغ کاری کنی» — به‌جای فهرست بلند همهٔ بسته‌ها،
+// فقط نزدیک‌ترین سرآمد (کمترین روز باقی‌مانده) کوتاه نوشته می‌شود و کلیکش پنجرهٔ جزئیات را باز می‌کند.
+// رنگ‌ها (دستور صاحب پروژه): ۵ روز یا کمتر زرد، ۱ روز یا کمتر قرمز؛ منقضی هم قرمز.
+// ----------------------------------------------------------------------------------------------------
+const LICENSE_REMAINING_TONES = {
+    ok: 'text-emerald-400',
+    warn: 'text-amber-300',
+    danger: 'text-red-400',
+};
+
+const licenseRemainingSummary = (status, nowMs) => {
+    if (!status || !status.licensed) return null;
+    if (status.isTrial) {
+        const label = status.trialLabel ? ` (${status.trialLabel})` : '';
+        return { text: `نسخهٔ آزمایشی${label}`, tone: LICENSE_REMAINING_TONES.warn, days: null };
+    }
+    const now = typeof nowMs === 'number' ? nowMs : Date.now();
+    const moduleDays = Object.values(status.modules || {})
+        .filter((m) => m && m.active && typeof m.daysRemaining === 'number')
+        .map((m) => m.daysRemaining);
+    const expiresAt = status.license ? status.license.expiresAt : null;
+    const licenseDays = (typeof expiresAt === 'number' && expiresAt > 0)
+        ? Math.ceil((expiresAt * 1000 - now) / 86400000)
+        : null;
+    const candidates = moduleDays.concat(licenseDays === null ? [] : [licenseDays]);
+    if (!candidates.length) {
+        return { text: 'دائمی', tone: LICENSE_REMAINING_TONES.ok, days: null };
+    }
+    const days = Math.min(...candidates);
+    if (days <= 0) return { text: 'منقضی', tone: LICENSE_REMAINING_TONES.danger, days: 0 };
+    let tone = LICENSE_REMAINING_TONES.ok;
+    if (days <= 1) tone = LICENSE_REMAINING_TONES.danger;
+    else if (days <= 5) tone = LICENSE_REMAINING_TONES.warn;
+    return { text: `${days} روز مانده`, tone, days };
+};
+
+// ----------------------------------------------------------------------------------------------------
 // [تگ: اطلاعات تماس فروشنده] همان کانال‌هایی که فروشنده در پنل خودش ذخیره کرده است
 // ----------------------------------------------------------------------------------------------------
 const LicenseContactLines = ({ status }) => {
@@ -419,7 +457,9 @@ const LicenseAccountModal = ({ isOpen, onClose, user, status, onActivated }) => 
 window.WarehouseLicense = {
     fetchLicenseStatus,
     activateLicenseToken,
+    licenseRemainingSummary,
 };
+window.licenseRemainingSummary = licenseRemainingSummary;
 window.LicenseGate = LicenseGate;
 window.ModuleLockedPage = ModuleLockedPage;
 window.LicenseResetBox = LicenseResetBox;

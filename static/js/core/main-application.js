@@ -24,6 +24,11 @@
 // استخراج هوک‌های ضروری از کتابخانه React
 const { useState, useEffect, useCallback, useMemo, useRef } = React;
 
+// نسخهٔ نمایش‌داده‌شده در پایین سایدبار (۰.۱۸۳). درخواست صاحب پروژه: «هر بار ورژن می‌دی عددشو
+// اصلاح کن»؛ تستر Tester/test_sidebar_footer.py این عدد را با هدر همهٔ فایل‌های نسخه‌دار و بج
+// README مقایسه می‌کند، پس اگر در آپدیت بعدی فراموش شود، مجموعهٔ تست قرمز می‌شود.
+const APP_VERSION = '0.183';
+
 // ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت اصلی (App)]
 // این بخش مغز اصلی برنامه است که تمام بخش‌ها را به هم متصل می‌کند.
@@ -150,6 +155,12 @@ const App = () => {
     if (fresh && fresh.modules) setLicenseStatus(fresh);
     else refreshLicenseStatus();
   }, [refreshLicenseStatus]);
+
+  // خلاصهٔ کوتاه زمان باقی‌مانده برای پایین سایدبار (۰.۱۸۳): «۱۲ روز مانده» با رنگ هشدار
+  const licenseRemaining = useMemo(
+    () => (window.licenseRemainingSummary ? window.licenseRemainingSummary(licenseStatus) : null),
+    [licenseStatus],
+  );
 
   // ماژول لایسنس‌دار است؟ تا وضعیت خوانده نشده، خوش‌بینانه باز است تا صفحه چشمک نزند
   const hasLicenseModule = useCallback((key) => {
@@ -331,16 +342,15 @@ const App = () => {
           </nav>
 
             <div className="p-6 border-t border-white/5 bg-black/40 shrink-0">
-              {licenseStatus && licenseStatus.licensed && (
+              {licenseRemaining && (
                 <button type="button" onClick={() => setShowAccountModal(true)}
-                  className={`w-full cursor-pointer hover:opacity-80 transition-opacity text-[10px] text-center font-bold mb-1.5 ${licenseStatus.isTrial ? 'text-amber-300' : 'text-emerald-400'}`}
-                  title={licenseStatus.license ? licenseStatus.license.planLabel : ''}>
-                  {licenseStatus.isTrial
-                    ? `نسخهٔ آزمایشی${licenseStatus.trialLabel ? ` (${licenseStatus.trialLabel})` : ''}`
-                    : (licenseStatus.license ? licenseStatus.license.planLabel : 'دارای لایسنس')}
+                  title="مشاهدهٔ جزئیات اشتراک"
+                  data-license-remaining={licenseRemaining.days === null ? '' : licenseRemaining.days}
+                  className={`w-full cursor-pointer hover:opacity-80 transition-opacity text-[10px] text-center font-bold mb-1.5 ${licenseRemaining.tone}`}>
+                  {licenseRemaining.text}
                 </button>
               )}
-              <p className="text-[10px] text-gray-400 text-center font-bold tracking-widest uppercase">H&Y Warehouse v1.0</p>
+              <p className="text-[10px] text-gray-400 text-center font-bold tracking-widest uppercase" data-app-version={APP_VERSION}>H&Y Warehouse v{APP_VERSION}</p>
             </div>
           </aside>
 
