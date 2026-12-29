@@ -291,6 +291,40 @@ def _migration_006_projects_code(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_007_project_components(conn, is_mysql: bool) -> None:
+    """جدول زیرپروژه‌ها (۰.۱۸۸).
+
+    چرا: هر پروژه باید بتواند چند پروژهٔ کوچک‌تر را با تعداد در خود داشته باشد و بهای هر عدد
+    از خود آن زیرپروژه خوانده شود. جدول تازه و افزودنی است؛ هیچ ستونی به جدول‌های موجود اضافه
+    نمی‌شود تا BOM فعلی و گزارش‌های موجود دست‌نخورده بمانند.
+    """
+    cursor = conn.cursor()
+    try:
+        if is_mysql:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS project_components ("
+                "id INT AUTO_INCREMENT PRIMARY KEY, "
+                "project_id INT NOT NULL, child_id INT NOT NULL, "
+                "quantity INT DEFAULT 1, sort_order INT DEFAULT 0, "
+                "UNIQUE KEY uniq_project_child (project_id, child_id), "
+                "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE, "
+                "FOREIGN KEY (child_id) REFERENCES projects(id) ON DELETE CASCADE"
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+        else:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS project_components ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "project_id INTEGER NOT NULL, child_id INTEGER NOT NULL, "
+                "quantity INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0, "
+                "UNIQUE (project_id, child_id), "
+                "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE, "
+                "FOREIGN KEY (child_id) REFERENCES projects(id) ON DELETE CASCADE)"
+            )
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -298,6 +332,7 @@ MIGRATIONS = (
     ("004_parts_type_val_index", _migration_004_parts_type_val_index),
     ("005_projects_production_count", _migration_005_projects_production_count),
     ("006_projects_code", _migration_006_projects_code),
+    ("007_project_components", _migration_007_project_components),
 )
 
 

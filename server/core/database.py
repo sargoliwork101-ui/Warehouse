@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.187 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.188 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -291,6 +291,18 @@ def init_db():
             sort_order INT DEFAULT 0,
             FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
             FOREIGN KEY (part_id) REFERENCES parts(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
+        # ۸.۱ [۰.۱۸۸] زیرپروژه‌های هر پروژه: هر پروژه می‌تواند چند پروژهٔ دیگر را با تعداد در خود داشته باشد
+        cursor.execute('''CREATE TABLE IF NOT EXISTS project_components (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            project_id INT NOT NULL,
+            child_id INT NOT NULL,
+            quantity INT DEFAULT 1,
+            sort_order INT DEFAULT 0,
+            UNIQUE KEY uniq_project_child (project_id, child_id),
+            FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+            FOREIGN KEY (child_id) REFERENCES projects(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
 
         # ۹. ایجاد جدول هزینه‌های جانبی پروژه

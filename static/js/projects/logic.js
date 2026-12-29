@@ -44,6 +44,7 @@ window.useProjectsLogic = (user, serverStatus) => {
     const [activeProject, setActiveProject] = useState(null); 
     const [bomItems, setBomItems] = useState([]); 
     const [extraCosts, setExtraCosts] = useState([]); 
+    const [components, setComponents] = useState([]); // [۰.۱۸۸] زیرپروژه‌های این پروژه
     const [inventory, setInventory] = useState([]); 
     const [searchInventory, setSearchInventory] = useState(""); 
     const [isSaving, setIsSaving] = useState(false); 
@@ -61,9 +62,7 @@ window.useProjectsLogic = (user, serverStatus) => {
     // --- وضعیت برای Drag & Drop ---
     const [draggedIndex, setDraggedIndex] = useState(null); 
 
-    // ================================================================================================
     // [SECTION 3] اثرات جانبی (Side Effects / useEffects)
-    // ================================================================================================
 
     // 1. دریافت نرخ دلار زنده
     const fetchLiveRate = useCallback(async () => {
@@ -135,17 +134,9 @@ window.useProjectsLogic = (user, serverStatus) => {
         return () => clearInterval(timer);
     }, [loadProjects, loadInventory, fetchLiveRate]);
 
-    // ================================================================================================
     // [SECTION 4] هندلرهای Drag & Drop
-    // ================================================================================================
-    const onDragStart = (e, index) => {
-        setDraggedIndex(index);
-        e.dataTransfer.effectAllowed = "move";
-    };
-
-    const onDragOver = (e, index) => {
-        e.preventDefault(); 
-    };
+    const onDragStart = (e, index) => { setDraggedIndex(index); e.dataTransfer.effectAllowed = "move"; };
+    const onDragOver = (e, index) => { e.preventDefault(); };
 
     const onDrop = (e, index) => {
         e.preventDefault();
@@ -160,9 +151,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         setDraggedIndex(null);
     };
 
-    // ================================================================================================
     // [SECTION 5] کامپوننت‌های کمکی داخلی
-    // ================================================================================================
     const SpecBadges = ({ item }) => {
         return (
             <div className="flex flex-wrap gap-1 mt-1">
@@ -174,17 +163,13 @@ window.useProjectsLogic = (user, serverStatus) => {
         );
     };
 
-    // ================================================================================================
     // [SECTION 6] سیستم چاپ
-    // ================================================================================================
     const handlePrintBOM = () => {
         const htmlContent = window.buildBOMPrintHtml({ bomItems, productionCount, activeProject, liveUsdRate, totals });
         window.printHtmlDocument(htmlContent);
     };
 
-    // ================================================================================================
     // [SECTION 7] توابع مدیریت پروژه و عملیات
-    // ================================================================================================
 
     const handleOpenBOM = async (project) => {
         if (!fetchAPI || !project?.id) return;
@@ -197,6 +182,7 @@ window.useProjectsLogic = (user, serverStatus) => {
                 setActiveProject(data.project || project);
                 setBomItems(data.bom || []);
                 setExtraCosts(data.costs || []);
+                setComponents(data.components || []);
                 // بازیابی نرخ تسعیر و سود از دیتابیس
                 setConversionRate(data.project.conversion_rate || 0);
                 setPartProfit(data.project.part_profit || 0);
@@ -283,11 +269,12 @@ window.useProjectsLogic = (user, serverStatus) => {
                     part_profit: parseFloat(partProfit) || 0,
                     production_count: productionCount,
                     total_price_usd: totalBatchUSD || 0,
-                    total_count: totalCount || 0
+                    total_count: totalCount || 0,
+                    components: components.map(c => ({ child_id: c.child_id, quantity: Number(c.quantity) || 1 }))
                 }
             });
 
-            if (ok) {
+            if (ok && data && data.success === true) {
                 notify.show('موفقیت', 'پروژه با موفقیت ذخیره شد.', 'success');
                 await loadProjects(); // رفرش لیست
                 setView('list'); // بازگشت قطعی به لیست
@@ -339,18 +326,24 @@ window.useProjectsLogic = (user, serverStatus) => {
         setBomItems(bomItems.filter(item => item.part_id !== partId));
     };
 
-    const addExtraCost = () => {
-        setExtraCosts([...extraCosts, { description: '', cost: 0 }]);
+    // [۰.۱۸۸] زیرپروژه‌ها: افزودن با کد، ویرایش تعداد و حذف (قیمت از خود پروژه می‌آید)
+    const addComponentByCode = (rawCode) => {
+        const code = (rawCode || '').trim().toUpperCase();
+        if (!code) return;
+        const child = projects.find(p => (p.code || '').toUpperCase() === code);
+        if (!child) return notify.show('پیدا نشد', `پروژه‌ای با کد ${code} نیست؛ کد را بررسی کنید.`, 'error');
+        if (activeProject && child.id === activeProject.id) return notify.show('نامعتبر', 'یک پروژه نمی‌تواند زیرپروژهٔ خودش باشد.', 'error');
+        if (components.some(c => c.child_id === child.id)) return notify.show('تکراری', 'این زیرپروژه قبلاً در همین BOM هست؛ تعدادش را عوض کنید.', 'info');
+        setComponents([...components, { child_id: child.id, code: child.code, name: child.name, quantity: 1, unit_usd: parseFloat(child.unit_cost_usd_live || 0) }]);
     };
+    const updateComponentQty = (childId, qty) => setComponents(components.map(c => c.child_id === childId ? { ...c, quantity: Math.max(1, parseInt(qty) || 1) } : c));
+    const removeComponent = (childId) => setComponents(components.filter(c => c.child_id !== childId));
 
-    const updateExtraCost = (index, field, value) => {
-        const newCosts = [...extraCosts];
-        newCosts[index][field] = value;
-        setExtraCosts(newCosts);
-    };
+    const addExtraCost = () => setExtraCosts([...extraCosts, { description: '', cost: 0 }]);
+
+    const updateExtraCost = (index, field, value) => { const newCosts = [...extraCosts]; newCosts[index][field] = value; setExtraCosts(newCosts); };
 
     // --- تابع کسر موجودی (Deduct) ---
-    
     const handleDeduct = async () => {
         const requestedCount = productionCount;
         const requestedProject = activeProject.name;
@@ -408,7 +401,8 @@ window.useProjectsLogic = (user, serverStatus) => {
         }, 0);
 
         const extraUnitUSD = extraCosts.reduce((sum, item) => sum + (parseFloat(item.cost) || 0), 0);
-        const totalUnitUSD = bomUnitUSD + extraUnitUSD;
+        const subUnitsUSD = components.reduce((sum, c) => sum + ((parseFloat(c.unit_usd) || 0) * (parseInt(c.quantity) || 0)), 0);
+        const totalUnitUSD = bomUnitUSD + extraUnitUSD + subUnitsUSD;
         const unitBaseToman = totalUnitUSD * liveUsdRate;
         const afterConversionToman = unitBaseToman * (1 + (parseFloat(conversionRate) || 0) / 100);
         const finalUnitToman = afterConversionToman * (1 + (parseFloat(partProfit) || 0) / 100);
@@ -419,6 +413,7 @@ window.useProjectsLogic = (user, serverStatus) => {
             usdUnit: bomUnitUSD,
             usdBatch: bomUnitUSD * productionCount, 
             extraUSD: extraUnitUSD,
+            subUnitsUSD,
             variety: bomItems.length,
             totalParts: bomItems.reduce((sum, item) => sum + (parseFloat(item.required_qty) || 0), 0) * productionCount,
             totalProductionUSD: totalUnitUSD * productionCount, 
@@ -427,7 +422,7 @@ window.useProjectsLogic = (user, serverStatus) => {
             profitBatchUSD: totalProfitUSD,
             profitBatchToman: totalProfitToman
         };
-    }, [bomItems, extraCosts, productionCount, conversionRate, partProfit, liveUsdRate]);
+    }, [bomItems, extraCosts, components, productionCount, conversionRate, partProfit, liveUsdRate]);
 
     // فیلتر جستجو
     const filteredInventory = inventory.filter(p => 
@@ -440,9 +435,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         || (p.code || '').toLowerCase().includes(searchTerm.toLowerCase())  // [۰.۱۸۷] جستجو با کد پروژه
     );
 
-    // ================================================================================================
     // [SECTION 9] خروجی نهایی هوک
-    // ================================================================================================
     return {
         view, setView,
         projects, setProjects,
@@ -461,6 +454,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         activeProject, setActiveProject,
         bomItems, setBomItems,
         extraCosts, setExtraCosts,
+        components, setComponents, addComponentByCode, updateComponentQty, removeComponent,
         inventory, setInventory,
         searchInventory, setSearchInventory,
         isSaving, setIsSaving,

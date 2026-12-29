@@ -38,6 +38,8 @@ def translate(sql: str) -> str:
     # SQLite از ایندکس پیشوندی MySQL مثل type(64) پشتیبانی نمی‌کند
     if re.match(r"^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\b", query, flags=re.IGNORECASE):
         query = re.sub(r"\b([A-Za-z_][A-Za-z0-9_]*)\(\d+\)", r"\1", query)
+    # [۰.۱۸۸] کلید یکتای نام‌دار MySQL داخل CREATE TABLE (`UNIQUE KEY name (a, b)`) در SQLite قالب بدون نام دارد
+    query = re.sub(r"UNIQUE\s+KEY\s+`?\w+`?\s*\(", "UNIQUE (", query, flags=re.IGNORECASE)
     # SQLite نسخهٔ پایتون ۳.۱۱ تابع CONCAT ندارد؛ با || جایگزین می‌شود
     query = re.sub(r"CONCAT\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)", r"(\1 || \2)", query)
     return query
@@ -213,6 +215,14 @@ CREATE TABLE project_bom (
     project_id INTEGER, part_id INTEGER, quantity INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0,
     FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
     FOREIGN KEY (part_id) REFERENCES parts(id) ON DELETE CASCADE
+);
+CREATE TABLE project_components (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL, child_id INTEGER NOT NULL,
+    quantity INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0,
+    UNIQUE (project_id, child_id),
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    FOREIGN KEY (child_id) REFERENCES projects(id) ON DELETE CASCADE
 );
 CREATE TABLE project_costs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

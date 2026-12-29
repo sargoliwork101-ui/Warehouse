@@ -22,6 +22,8 @@ window.renderProjectsBOM = (logic) => {
         activeProject,
         bomItems, setBomItems,
         extraCosts, setExtraCosts,
+        components, addComponentByCode, updateComponentQty, removeComponent,
+        projects,
         searchInventory, setSearchInventory,
         isSaving,
         productionCount, setProductionCount,
@@ -53,6 +55,11 @@ window.renderProjectsBOM = (logic) => {
     } = logic;
     // [۰.۱۸۶] تا نرخ دلار واقعی نرسد هیچ مبلغ تومانی نشان داده نمی‌شود (نه صفر، نه عدد ساختگی).
     const rateReady = parseFloat(liveUsdRate) > 0;
+    // [۰.۱۸۸] در همان کادر جستجو، کد پروژه هم پیدا می‌شود تا به‌عنوان زیرپروژه اضافه شود
+    const searchCode = (searchInventory || '').trim().toUpperCase();
+    const projectMatches = searchCode ? (projects || []).filter(p => (p.code || '').toUpperCase().includes(searchCode)
+        && (!activeProject || p.id !== activeProject.id)
+        && !(components || []).some(c => c.child_id === p.id)).slice(0, 5) : [];
 
     return (
         <div className={`flex-1 p-8 pb-20 overflow-y-auto custom-scroll text-right ${(!manualUsd.selection || manualUsd.selection.kind === 'site') && (manualUsd.selection ? manualUsd.selection.status : usdDisplay.status) === 'offline' ? 'usd-warning-background' : ''}`} dir="rtl">
@@ -106,6 +113,25 @@ window.renderProjectsBOM = (logic) => {
                                 {/* دراپ‌داون نتایج جستجو */}
                                 {searchInventory && (
                                     <div className="absolute top-full mt-2 left-0 right-0 glass-panel rounded-xl border border-white/10 shadow-2xl z-50 p-2 overflow-hidden bg-[#1e293b]">
+                                        {projectMatches.length > 0 && (
+                                            <div className="mb-1 border-b border-white/10 pb-1">
+                                                <div className="px-2 py-1 text-[9px] font-black text-indigo-300">پروژه‌ها (به‌عنوان زیرپروژه)</div>
+                                                {projectMatches.map(pr => (
+                                                    <div key={`search-prj-${pr.id}`} onClick={() => { addComponentByCode(pr.code); setSearchInventory(''); }}
+                                                         className="p-3 hover:bg-indigo-500/20 rounded-lg cursor-pointer flex justify-between items-center transition-colors">
+                                                        <div className="flex flex-col text-right flex-1">
+                                                            <span className="text-xs font-bold text-white">{pr.name}</span>
+                                                            <div className="flex gap-2 items-center mt-1">
+                                                                <span className="text-[9px] font-mono text-indigo-300">{pr.code}</span>
+                                                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-200 font-bold">زیرپروژه</span>
+                                                                <span className="text-[9px] font-mono text-gray-400">${parseFloat(pr.unit_cost_usd_live || 0).toFixed(2)} / عدد</span>
+                                                            </div>
+                                                        </div>
+                                                        <i data-lucide="layers" className="w-4 h-4 text-nexus-primary"></i>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
                                         {filteredInventory.length > 0 ? filteredInventory.map(p => (
                                             <div key={`search-item-${p.id}`} onClick={() => addPartToBOM(p)} className="p-3 hover:bg-nexus-primary/20 rounded-lg cursor-pointer flex justify-between items-center border-b border-white/5 last:border-0 transition-colors">
                                                 <div className="flex flex-col text-right flex-1">
@@ -194,9 +220,47 @@ window.renderProjectsBOM = (logic) => {
                                             </tr>
                                         );
                                     })}
-                                    {bomItems.length === 0 && (
+                                    {(components || []).map(c => {
+                                        const unitUsd = parseFloat(c.unit_usd) || 0;
+                                        const qty = parseInt(c.quantity) || 0;
+                                        return (
+                                            <tr key={`component-${c.child_id}`} className="bg-indigo-500/5 border-r-2 border-indigo-500 font-medium">
+                                                <td className="p-4 text-indigo-400"><i data-lucide="layers" className="w-4 h-4"></i></td>
+                                                <td className="p-4 font-mono text-[10px] text-indigo-300">{c.code || '—'}</td>
+                                                <td className="p-4 text-right">
+                                                    <div className="font-bold text-white text-base leading-none">{c.name || 'زیرپروژه'}</div>
+                                                    <div className="flex gap-1 mt-1">
+                                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-200 font-bold whitespace-nowrap">زیرپروژه</span>
+                                                        <span className="text-[9px] text-gray-400 whitespace-nowrap">قیمت از خود پروژه</span>
+                                                    </div>
+                                                </td>
+                                                <td className="p-4 text-center text-gray-400">عدد</td>
+                                                <td className="p-4 text-center">
+                                                    <input
+                                                        type="number" min="1" data-component-qty={c.child_id}
+                                                        className="w-14 bg-black/40 border border-white/10 rounded-lg py-1 text-center text-white font-black outline-none focus:border-nexus-primary transition-all"
+                                                        value={c.quantity} onChange={(e) => updateComponentQty(c.child_id, e.target.value)}
+                                                    />
+                                                </td>
+                                                <td className="p-4 text-center text-gray-600">—</td>
+                                                <td className="p-4 text-center font-mono text-[11px] text-blue-300 font-bold">
+                                                    ${unitUsd.toFixed(6)}
+                                                </td>
+                                                <td className="p-4 text-center font-mono text-[11px] text-indigo-300 font-bold">
+                                                    ${(unitUsd * qty).toFixed(6)}
+                                                </td>
+                                                <td className="p-4 text-center font-black text-emerald-400 text-base">
+                                                    {rateReady ? Math.round(unitUsd * qty * liveUsdRate).toLocaleString() : '—'}
+                                                </td>
+                                                <td className="p-4 text-center">
+                                                    <button onClick={() => removeComponent(c.child_id)} className="p-2 text-gray-500 hover:text-red-400 transition-colors"><i data-lucide="trash" className="w-4 h-4"></i></button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {bomItems.length === 0 && (components || []).length === 0 && (
                                         <tr>
-                                            <td colSpan="10" className="p-12 text-center text-gray-600 italic">لیست قطعات پروژه خالی است. از بخش جستجو قطعات مورد نیاز را اضافه کنید.</td>
+                                            <td colSpan="10" className="p-12 text-center text-gray-600 italic">لیست قطعات پروژه خالی است. از بخش جستجو قطعه یا کد پروژه را اضافه کنید.</td>
                                         </tr>
                                     )}
                                 </tbody>
@@ -262,6 +326,11 @@ window.renderProjectsBOM = (logic) => {
                             <div className="flex justify-between items-center text-sm">
                                 <span className="text-gray-400">مجموع هزینه قطعات (پارت):</span>
                                 <span className="text-white font-mono font-bold">${totals.usdBatch.toFixed(6)}</span>
+                            </div>
+
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-gray-400">هزینه زیرپروژه‌ها (پارت):</span>
+                                <span className="text-indigo-300 font-mono font-bold">${(totals.subUnitsUSD * productionCount).toFixed(6)}</span>
                             </div>
 
                             <div className="flex justify-between items-center text-sm">

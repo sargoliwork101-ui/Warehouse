@@ -16,6 +16,7 @@ from server.core.purchase_excel import build_purchase_xlsx
 
 import server.core.database as database
 from server.core.project_codes import resolve_project_code
+from server.core.project_rollup import compute_project_costs, validate_components
 from server.routes.routes_common import current_username, get_current_jalali_date
 
 
@@ -42,38 +43,28 @@ def register_projects_routes(app, server_state):
             # با مبلغ داخل پروژه یکی باشد: (قیمت فعلی قطعات + هزینه‌های جانبی) × تعداد تولید.
             # [۰.۱۸۶] دو عدد «یک عدد محصول» هم برگردانده می‌شود: parts_usd_live و unit_cost_usd_live.
             # قیمت هر قطعه همان است که در صفحهٔ پروژه استفاده می‌شود: toman_price / usd_rate
-            query = """
-                SELECT p.*, 
-                (SELECT COUNT(*) FROM project_bom WHERE project_id = p.id) as bom_count,
-                COALESCE((
-                    SELECT SUM(b.quantity * (CASE WHEN pa.usd_rate > 0
-                                                  THEN pa.toman_price / pa.usd_rate
-                                                  ELSE pa.toman_price END))
-                    FROM project_bom b JOIN parts pa ON pa.id = b.part_id
-                    WHERE b.project_id = p.id
-                ), 0) as bom_usd_live,
-                COALESCE((
-                    SELECT SUM(c.cost) FROM project_costs c WHERE c.project_id = p.id
-                ), 0) as costs_usd_live
-                FROM projects p 
+            # [۰.۱۸۸] بهای هر عدد حالا زیرپروژه‌ها را هم شامل می‌شود (از خود همان پروژه‌ها خوانده می‌شود).
+            cursor.execute("""
+                SELECT p.*,
+                (SELECT COUNT(*) FROM project_bom WHERE project_id = p.id) as bom_count
+                FROM projects p
                 ORDER BY last_modified DESC
-            """
-            cursor.execute(query)
+            """)
             rows = cursor.fetchall()
+            live_costs = compute_project_costs(cursor)
             for r in rows:
                 if r.get('last_modified'): r['last_modified'] = str(r['last_modified'])
                 if r.get('created_at'): r['created_at'] = str(r['created_at'])
                 production_count = int(r.get('production_count') or 1)
                 r['production_count'] = production_count
-                # [۰.۱۸۶] کارت دو هزینهٔ «یک عدد محصول» را نشان می‌دهد: قطعات، و تمام‌شده (قطعات + جانبی).
-                # این دو عدد در تعداد تولید ضرب نمی‌شوند؛ total_price_usd_live مثل قبل جمع پارت است.
-                parts_usd_live = round(float(r.get('bom_usd_live') or 0), 6)
-                unit_cost_usd_live = round(parts_usd_live + float(r.get('costs_usd_live') or 0), 6)
-                r['parts_usd_live'] = parts_usd_live
-                r['unit_cost_usd_live'] = unit_cost_usd_live
-                r['total_price_usd_live'] = round(unit_cost_usd_live * production_count, 6)
-                r.pop('bom_usd_live', None)
-                r.pop('costs_usd_live', None)
+                # [۰.۱۸۶] کارت دو هزینهٔ «یک عدد محصول» را می‌دهد: قطعات، و تمام‌شده (با جانبی و زیرپروژه).
+                # این دو در تعداد تولید ضرب نمی‌شوند؛ total_price_usd_live مثل قبل جمع پارت است.
+                live = live_costs.get(int(r['id']), {})
+                r['parts_usd_live'] = round(float(live.get('parts_usd', 0.0)), 6)
+                r['costs_usd_live'] = round(float(live.get('costs_usd', 0.0)), 6)
+                r['subprojects_usd_live'] = round(float(live.get('subprojects_usd', 0.0)), 6)
+                r['unit_cost_usd_live'] = round(float(live.get('unit_usd', 0.0)), 6)
+                r['total_price_usd_live'] = round(r['unit_cost_usd_live'] * production_count, 6)
             return jsonify(rows)
         finally:
             cursor.close(); conn.close()
@@ -182,7 +173,34 @@ def register_projects_routes(app, server_state):
                 for key, val in item.items():
                     if type(val).__name__ == 'Decimal': item[key] = float(val)
 
-            return jsonify({"project": project, "bom": bom_list, "costs": costs_list})
+            # [۰.۱۸۸] ردیف‌های زیرپروژه با قیمت هر عدد از خود همان پروژه
+            cursor.execute(
+                "SELECT project_id, child_id, quantity FROM project_components WHERE project_id=%s ORDER BY sort_order",
+                (id,),
+            )
+            component_rows = cursor.fetchall() or []
+            live_costs = compute_project_costs(cursor)
+            cursor.execute("SELECT id, code, name FROM projects")
+            project_lookup = {}
+            for row in (cursor.fetchall() or []):
+                project_lookup[int(row["id"])] = row
+            components = []
+            for row in component_rows:
+                child_id = int(row["child_id"])
+                child = project_lookup.get(child_id, {})
+                unit_usd = float(live_costs.get(child_id, {}).get("unit_usd", 0.0))
+                quantity = int(row["quantity"] or 0)
+                components.append({
+                    "child_id": child_id,
+                    "code": child.get("code") or "",
+                    "name": child.get("name") or "",
+                    "quantity": quantity,
+                    "unit_usd": round(unit_usd, 6),
+                    "total_usd": round(unit_usd * quantity, 6),
+                })
+
+            return jsonify({"project": project, "bom": bom_list, "costs": costs_list,
+                            "components": components})
         finally:
             cursor.close(); conn.close()
 
@@ -218,6 +236,19 @@ def register_projects_routes(app, server_state):
                     for idx, item in enumerate(bom_items):
                         bom_values.append((p_id, item['part_id'], item['required_qty'], idx))
                     cursor.executemany("INSERT INTO project_bom (project_id, part_id, quantity, sort_order) VALUES (%s, %s, %s, %s)", bom_values)
+
+                # [۰.۱۸۸] زیرپروژه‌ها: اول اعتبارسنجی (خودپروژه، تکرار، حلقه، عدد مثبت) بعد جایگزینی
+                if 'components' in d:
+                    clean_components, components_error = validate_components(cursor, p_id, d.get('components') or [])
+                    if components_error:
+                        conn.rollback()
+                        return jsonify({"success": False, "error": components_error}), 400
+                    cursor.execute("DELETE FROM project_components WHERE project_id=%s", (p_id,))
+                    if clean_components:
+                        cursor.executemany(
+                            "INSERT INTO project_components (project_id, child_id, quantity, sort_order) VALUES (%s, %s, %s, %s)",
+                            [(p_id, child_id, quantity, idx) for idx, (child_id, quantity) in enumerate(clean_components)],
+                        )
 
                 # بروزرسانی هزینه‌ها
                 cursor.execute("DELETE FROM project_costs WHERE project_id=%s", (p_id,))
