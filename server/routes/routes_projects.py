@@ -39,6 +39,7 @@ def register_projects_routes(app, server_state):
         try:
             # [۰.۱۸۵] علاوه بر عکس ذخیره‌شده، مبلغ «لحظه‌ای» هم حساب می‌شود تا کارت پروژه
             # با مبلغ داخل پروژه یکی باشد: (قیمت فعلی قطعات + هزینه‌های جانبی) × تعداد تولید.
+            # [۰.۱۸۶] دو عدد «یک عدد محصول» هم برگردانده می‌شود: parts_usd_live و unit_cost_usd_live.
             # قیمت هر قطعه همان است که در صفحهٔ پروژه استفاده می‌شود: toman_price / usd_rate
             query = """
                 SELECT p.*, 
@@ -63,8 +64,13 @@ def register_projects_routes(app, server_state):
                 if r.get('created_at'): r['created_at'] = str(r['created_at'])
                 production_count = int(r.get('production_count') or 1)
                 r['production_count'] = production_count
-                unit_usd_live = float(r.get('bom_usd_live') or 0) + float(r.get('costs_usd_live') or 0)
-                r['total_price_usd_live'] = round(unit_usd_live * production_count, 6)
+                # [۰.۱۸۶] کارت دو هزینهٔ «یک عدد محصول» را نشان می‌دهد: قطعات، و تمام‌شده (قطعات + جانبی).
+                # این دو عدد در تعداد تولید ضرب نمی‌شوند؛ total_price_usd_live مثل قبل جمع پارت است.
+                parts_usd_live = round(float(r.get('bom_usd_live') or 0), 6)
+                unit_cost_usd_live = round(parts_usd_live + float(r.get('costs_usd_live') or 0), 6)
+                r['parts_usd_live'] = parts_usd_live
+                r['unit_cost_usd_live'] = unit_cost_usd_live
+                r['total_price_usd_live'] = round(unit_cost_usd_live * production_count, 6)
                 r.pop('bom_usd_live', None)
                 r.pop('costs_usd_live', None)
             return jsonify(rows)

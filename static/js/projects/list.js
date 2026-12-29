@@ -90,13 +90,17 @@ window.renderProjectsList = (logic) => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {filteredProjects.map(p => {
                         const hasBOM = (p.bom_count || 0) > 0;
-                        // [۰.۱۸۵] مبلغ لحظه‌ای سرور (قیمت فعلی قطعات + هزینه‌های جانبی × تعداد تولید)؛
-                        // اگر سرور قدیمی بود، به عکس ذخیره‌شده برمی‌گردیم.
-                        const usdBase = parseFloat(p.total_price_usd_live != null ? p.total_price_usd_live : (p.total_price_usd || 0));
+                        // [۰.۱۸۶] دو هزینهٔ «یک عدد محصول» از سرور: قطعات، و تمام‌شده (قطعات + جانبی).
+                        // پشتیبان: اگر سرور قدیمی بود، از جمع پارت ÷ تعداد تولید حساب می‌شود.
+                        const prodCount = Math.max(1, parseInt(p.production_count, 10) || 1);
+                        const batchUsd = parseFloat(p.total_price_usd_live != null ? p.total_price_usd_live : (p.total_price_usd || 0));
+                        const unitPartsUsd = parseFloat(p.parts_usd_live != null ? p.parts_usd_live : 0);
+                        const unitCostUsd = parseFloat(p.unit_cost_usd_live != null ? p.unit_cost_usd_live : (batchUsd / prodCount));
                         const cRate = parseFloat(p.conversion_rate || 0);
                         const pProfit = parseFloat(p.part_profit || 0);
-                        const baseToman = usdBase * liveUsdRate;
-                        const finalPriceToman = baseToman * (1 + cRate / 100) * (1 + pProfit / 100);
+                        // عدد تومانی فقط با نرخ دلار واقعی؛ تا آن لحظه هیچ عددی نشان داده نمی‌شود.
+                        const rateReady = parseFloat(liveUsdRate) > 0;
+                        const finalUnitToman = rateReady ? unitCostUsd * liveUsdRate * (1 + cRate / 100) * (1 + pProfit / 100) : null;
 
                         return (
                             <div key={p.id} onClick={() => handleOpenBOM(p)} className="glass-panel p-5 rounded-[2rem] border border-white/5 hover:border-nexus-primary/40 transition-all group flex flex-col h-[280px] shadow-xl overflow-hidden relative cursor-pointer">
@@ -134,14 +138,25 @@ window.renderProjectsList = (logic) => {
                                     </div>
 
                                     {hasBOM ? (
-                                        <div className="flex flex-col items-end">
-                                            <div className="flex items-baseline gap-1">
-                                                <span className="text-xl font-black text-emerald-400 tracking-tight">{Math.round(finalPriceToman).toLocaleString()}</span>
-                                                <span className="text-[9px] text-emerald-500/70 font-bold">تومان</span>
+                                        <div className="flex flex-col items-end gap-1 min-w-[150px]">
+                                            <div className="w-full flex items-center justify-between gap-3 text-[9px]">
+                                                <span className="text-gray-500 font-bold">قطعات (یک عدد)</span>
+                                                <span className="text-gray-300 font-mono font-bold" dir="ltr">${unitPartsUsd.toFixed(2)}</span>
                                             </div>
-                                            <div className="text-[9px] text-gray-500 font-mono mt-0.5">
-                                                (Base: ${usdBase.toFixed(2)})
+                                            <div className="w-full flex items-center justify-between gap-3 text-[9px]">
+                                                <span className="text-gray-500 font-bold">تمام‌شده (یک عدد)</span>
+                                                <span className="text-emerald-400 font-mono font-bold" dir="ltr">${unitCostUsd.toFixed(2)}</span>
                                             </div>
+                                            {finalUnitToman != null ? (
+                                                <div className="flex items-baseline gap-1">
+                                                    <span className="text-xl font-black text-emerald-400 tracking-tight">{Math.round(finalUnitToman).toLocaleString()}</span>
+                                                    <span className="text-[9px] text-emerald-500/70 font-bold">تومان</span>
+                                                </div>
+                                            ) : (
+                                                <div className="text-[9px] text-gray-500 font-bold">
+                                                    در انتظار نرخ دلار…
+                                                </div>
+                                            )}
                                         </div>
                                     ) : (
                                         <div className="flex items-center gap-1 py-1 px-2 rounded-lg bg-amber-500/10 border border-amber-500/10">

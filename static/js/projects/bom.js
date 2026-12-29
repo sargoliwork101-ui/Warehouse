@@ -51,6 +51,8 @@ window.renderProjectsBOM = (logic) => {
         filteredProjects,
         toShamsi
     } = logic;
+    // [۰.۱۸۶] تا نرخ دلار واقعی نرسد هیچ مبلغ تومانی نشان داده نمی‌شود (نه صفر، نه عدد ساختگی).
+    const rateReady = parseFloat(liveUsdRate) > 0;
 
     return (
         <div className={`flex-1 p-8 pb-20 overflow-y-auto custom-scroll text-right ${(!manualUsd.selection || manualUsd.selection.kind === 'site') && (manualUsd.selection ? manualUsd.selection.status : usdDisplay.status) === 'offline' ? 'usd-warning-background' : ''}`} dir="rtl">
@@ -295,31 +297,41 @@ window.renderProjectsBOM = (logic) => {
                                 </div>
                                 <div className="flex justify-between items-center text-xs">
                                     <span className="text-gray-400">سود کل پارت (تومان):</span>
-                                    <span className="text-emerald-400 font-black">{Math.round(totals.profitBatchToman).toLocaleString()} تومان</span>
+                                    <span className="text-emerald-400 font-black">{rateReady ? `${Math.round(totals.profitBatchToman).toLocaleString()} تومان` : 'در انتظار نرخ دلار…'}</span>
                                 </div>
                             </div>
 
                             <div className="pt-6 border-t border-white/10 space-y-4">
-                                <div>
-                                    <div className="text-[10px] text-gray-500 font-black uppercase mb-1 tracking-widest">قیمت نهایی تولید (هر واحد)</div>
-                                    <div className="text-4xl font-black text-white leading-tight">
-                                        {Math.round(totals.unitFinalToman).toLocaleString()}
-                                        <span className="text-xs font-normal text-gray-500 mr-2">تومان</span>
+                                {rateReady ? (
+                                    <>
+                                        <div>
+                                            <div className="text-[10px] text-gray-500 font-black uppercase mb-1 tracking-widest">قیمت نهایی تولید (هر واحد)</div>
+                                            <div className="text-4xl font-black text-white leading-tight">
+                                                {Math.round(totals.unitFinalToman).toLocaleString()}
+                                                <span className="text-xs font-normal text-gray-500 mr-2">تومان</span>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] text-nexus-accent font-black uppercase mb-1 tracking-widest">قیمت نهایی تولید (کل پارت)</div>
+                                            <div className="text-5xl font-black text-white leading-tight bg-nexus-primary/10 p-3 rounded-2xl border border-nexus-primary/20 shadow-inner">
+                                                {Math.round(totals.totalProductionToman).toLocaleString()}
+                                                <span className="text-xs font-normal text-gray-500 mr-2 text-right">تومان</span>
+                                            </div>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="text-sm text-gray-500 font-bold">
+                                        در انتظار نرخ دلار…
                                     </div>
-                                </div>
-                                <div>
-                                    <div className="text-[10px] text-nexus-accent font-black uppercase mb-1 tracking-widest">قیمت نهایی تولید (کل پارت)</div>
-                                    <div className="text-5xl font-black text-white leading-tight bg-nexus-primary/10 p-3 rounded-2xl border border-nexus-primary/20 shadow-inner">
-                                        {Math.round(totals.totalProductionToman).toLocaleString()}
-                                        <span className="text-xs font-normal text-gray-500 mr-2 text-right">تومان</span>
-                                    </div>
-                                </div>
+                                )}
                             </div>
                             
                             <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 flex gap-3 items-start">
                                 <i data-lucide="alert-circle" className="w-5 h-5 text-blue-400 shrink-0 mt-0.5"></i>
                                 <div className="text-[10px] text-blue-200/70 leading-relaxed font-medium">
-                                    محاسبه نهایی بر اساس نرخ دلار جاری سیستم (${liveUsdRate.toLocaleString()} تومان) و ضرایب دقیق تعیین شده در سیستم H&Y انجام شده است.
+                                    {rateReady
+                                        ? `محاسبه نهایی بر اساس نرخ دلار جاری سیستم (${liveUsdRate.toLocaleString()} تومان) و ضرایب دقیق تعیین شده در سیستم H&Y انجام شده است.`
+                                        : 'محاسبه نهایی به‌محض دریافت نرخ دلار انجام و نمایش داده می‌شود؛ تا آن لحظه هیچ مبلغ تومانی ساختگی نشان داده نمی‌شود.'}
                                 </div>
                             </div>
 

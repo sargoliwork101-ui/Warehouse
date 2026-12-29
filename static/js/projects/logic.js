@@ -29,17 +29,17 @@ window.useProjectsLogic = (user, serverStatus) => {
     const [projects, setProjects] = useState([]); 
     const [searchTerm, setSearchTerm] = useState(""); 
     const [loading, setLoading] = useState(true); 
-    const [baseLiveUsdRate, setLiveUsdRate] = useState(100);
+    // [۰.۱۸۶] نرخ ساختگی ۱۰۰ حذف شد؛ تا نرخ واقعی نرسد ۰ است و مبلغ تومانی نمایش داده نمی‌شود.
+    const [lastUsd] = useState(() => (window.readLastUsdInfo ? window.readLastUsdInfo() : null));
+    const [baseLiveUsdRate, setLiveUsdRate] = useState(0);
     const manualUsd = window.useManualUsd(price => setLiveUsdRate(price));
-    const liveUsdRate = manualUsd.selection ? manualUsd.selection.price : baseLiveUsdRate;
+    const liveUsdRate = manualUsd.selection ? manualUsd.selection.price
+        : (baseLiveUsdRate > 0 ? baseLiveUsdRate : ((lastUsd && lastUsd.price) || 0));
     // وضعیت نرخ دلار برای نشان کنار قیمت (تیک سبز / دایرهٔ گردان / ضربدر قرمز)
     const [usdStatus, setUsdStatus] = useState('init');
     const [usdErrorCode, setUsdErrorCode] = useState('');
     const [usdUpdatedAt, setUsdUpdatedAt] = useState(0);
     const [usdLoading, setUsdLoading] = useState(true);
-    // آخرین نرخ ذخیره‌شده در مرورگر: صفحه بلافاصله با همان عدد بالا می‌آید
-    const [lastUsd] = useState(() => (window.readLastUsdInfo ? window.readLastUsdInfo() : null));
-    
     // --- وضعیت‌های مربوط به فرم و مودال ---
     const [isModalOpen, setIsModalOpen] = useState(false); 
     const [projectForm, setProjectForm] = useState({ id: null, name: '', description: '' }); 
@@ -415,7 +415,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         const afterConversionToman = unitBaseToman * (1 + (parseFloat(conversionRate) || 0) / 100);
         const finalUnitToman = afterConversionToman * (1 + (parseFloat(partProfit) || 0) / 100);
         const totalProfitToman = (finalUnitToman - afterConversionToman) * productionCount;
-        const totalProfitUSD = totalProfitToman / liveUsdRate;
+        const totalProfitUSD = liveUsdRate > 0 ? totalProfitToman / liveUsdRate : 0;
 
         return { 
             usdUnit: bomUnitUSD,

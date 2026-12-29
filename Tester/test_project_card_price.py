@@ -162,10 +162,13 @@ class ProjectCardFrontendTest(unittest.TestCase):
     """کارت باید مبلغ لحظه‌ای را نشان دهد و صفحهٔ پروژه تعداد تولید را نگه دارد."""
 
     def test_card_uses_live_price_from_server(self):
+        # [۰.۱۸۶] کارت حالا دو عدد «یک عدد محصول» را از سرور می‌خواند (parts / unit_cost) و
+        # جمع پارت لحظه‌ای (total_price_usd_live) پشتیبان محاسبه است؛ عکس ذخیره‌شده مبنای نمایش نیست.
         code = (ROOT / 'static' / 'js' / 'projects' / 'list.js').read_text(encoding='utf-8')
         self.assertIn('total_price_usd_live', code, 'کارت پروژه باید مبلغ لحظه‌ای سرور را بخواند')
-        block = code[code.index('const usdBase'):code.index('const usdBase') + 220]
+        block = code[code.index('const batchUsd'):code.index('const batchUsd') + 400]
         self.assertIn('total_price_usd_live', block, 'مبنای کارت باید مبلغ لحظه‌ای باشد')
+        self.assertIn('unit_cost_usd_live', block, 'هزینهٔ تمام‌شدهٔ هر عدد هم باید از سرور بیاید')
 
     def test_project_page_sends_and_restores_production_count(self):
         logic = (ROOT / 'static' / 'js' / 'projects' / 'logic.js').read_text(encoding='utf-8')
