@@ -52,6 +52,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
     const [projectReason, setProjectReason] = useState("");
     const [globalConfig, setGlobalConfig] = useState(null);
     const [shortages, setShortages] = useState([]);
+    // [۰.۱۹۱] انبار برداشت: موجودی هر انبار جداست، پس برداشت از یک انبار مشخص انجام می‌شود.
+    const [warehouses, setWarehouses] = useState([]);
+    const [warehouseId, setWarehouseId] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const submitting = React.useRef(false);
     
@@ -68,12 +71,18 @@ const WithdrawPage = ({ user, serverStatus }) => {
     // ------------------------------------------------------------------------------------------------
     const loadParts = useCallback(async () => {
         try {
-            const [partsRes, configRes] = await Promise.all([
+            const [partsRes, configRes, whRes] = await Promise.all([
                 fetchAPI('/parts'),
-                fetchAPI('/settings/config')
+                fetchAPI('/settings/config'),
+                fetchAPI('/warehouses')
             ]);
             if (partsRes.ok) setPartsList(partsRes.data);
             if (configRes.ok) setGlobalConfig(configRes.data);
+            if (whRes.ok && Array.isArray(whRes.data)) {
+                setWarehouses(whRes.data);
+                const preferred = whRes.data.find(w => w.is_default) || whRes.data[0];
+                setWarehouseId(prev => prev || (preferred ? String(preferred.id) : ""));
+            }
         } catch (e) { console.error(e); }
     }, []);
 
@@ -226,7 +235,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
 
                 const { ok, data } = await fetchAPI('/withdraw', { 
                     method: 'POST', 
-                    body: { items: cart, project: projectReason, username: user.username } 
+                    body: { items: cart, project: projectReason, username: user.username, warehouse_id: warehouseId || null } 
                 });
                 
                 if (ok && data && data.success === true) {
@@ -276,6 +285,17 @@ const WithdrawPage = ({ user, serverStatus }) => {
                     </h2>
                     <div className="flex items-center gap-2">
                         <window.PartsCompareToggleButton testId="withdraw-compare-toggle" pressed={compare.compareMode} count={compare.compareParts.length} onToggle={compare.toggleCompareMode} />
+                        <select
+                            value={warehouseId}
+                            onChange={e => { setWarehouseId(e.target.value); setCart([]); setShortages([]); }}
+                            title="انبار برداشت"
+                            className="nexus-input px-2 py-1 text-xs cursor-pointer"
+                            dir="rtl"
+                        >
+                            {warehouses.filter(w => w.is_active).map(w => (
+                                <option key={`wd-wh-${w.id}`} value={w.id}>{w.name}</option>
+                            ))}
+                        </select>
                         <div className="text-xs text-gray-400 font-mono bg-white/5 px-3 py-1 rounded-full">
                             {partsList.length} قطعه در انبار
                         </div>

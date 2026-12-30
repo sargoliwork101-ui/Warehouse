@@ -25,7 +25,9 @@ import mysql.connector  # noqa: E402
 import server.routes.routes as routes  # noqa: E402
 import server.core.usd_sources as services  # noqa: E402
 from server.core.auth_utils import hash_password  # noqa: E402
-from server.core.config import DEFAULT_COMPONENT_CONFIG  # noqa: E402
+from server.core.config import DEFAULT_COMPONENT_CONFIG
+from server.core import warehouse_stock
+from server.core import warehouses as warehouse_core  # noqa: E402
 from fake_mysql import FakeConnection, FakeMySQLError, create_schema  # noqa: E402
 
 
@@ -55,6 +57,15 @@ class TestServer:
             ("پروژهٔ نمونه", "برای تست باز شدن BOM", 60, 10),
         )
         self.db.commit()
+        # [۰.۱۹۱] موجودی قطعهٔ نمونه مثل مهاجرت واقعی باید سند افتتاحیه در انبار پیش‌فرض داشته باشد،
+        # وگرنه برداشت از انبار موجودی صفر می‌بیند.
+        stock_cursor = self.db.cursor(dictionary=True)
+        try:
+            warehouse_core.ensure_default_warehouse(stock_cursor)
+            warehouse_stock.opening_balances(stock_cursor)
+            self.db.commit()
+        finally:
+            stock_cursor.close()
 
         # مقادیر واقعی نگه داشته می‌شوند تا بعد از تست برگردند
         self._real_db_getter = database.get_db_connection

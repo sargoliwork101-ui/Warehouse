@@ -28,8 +28,9 @@ class ProjectSafeDeductTest(FlowBase):
     def test_deduction_after_restock_succeeds(self):
         self.save_bom(required=10)
         self.assertEqual(self.post('/api/projects/deduct', {'project_id': self.project_id, 'count': 11}).get_json()['status'], 'shortage')
-        self.db.raw.execute('UPDATE parts SET quantity = 110 WHERE id = ?', (self.part_id,))
-        self.db.commit()
+        # [۰.۱۹۱] شارژ موجودی باید از مسیر واقعی (ثبت ورود) باشد تا سند انباری هم ساخته شود؛
+        # نوشتن مستقیم روی parts.quantity دیگر موجودی انبار را بالا نمی‌برد.
+        self.add_part(qty=10, reason='تأمین مجدد')
         self.assertTrue(self.post('/api/projects/deduct', {'project_id': self.project_id, 'count': 11}).get_json()['success'])
         self.assertEqual(self.stock(self.part_id), 0)
 

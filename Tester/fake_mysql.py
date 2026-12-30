@@ -237,6 +237,7 @@ CREATE TABLE part_stock (
     part_id INTEGER NOT NULL,
     warehouse_id INTEGER NOT NULL,
     quantity INTEGER NOT NULL DEFAULT 0,
+    location TEXT DEFAULT '',
     UNIQUE (part_id, warehouse_id),
     FOREIGN KEY (part_id) REFERENCES parts(id) ON DELETE CASCADE,
     FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE
@@ -247,6 +248,8 @@ CREATE TABLE stock_moves (
     warehouse_id INTEGER,
     kind TEXT NOT NULL,
     quantity INTEGER NOT NULL,
+    reference TEXT DEFAULT '',
+    log_id INTEGER,
     note TEXT,
     username TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP

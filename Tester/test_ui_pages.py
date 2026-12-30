@@ -43,6 +43,24 @@ class UiPagesTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.stop()
 
+    def setUp(self):
+        # [۰.۱۹۱] هر سناریوی مرورگری از موجودی معلوم شروع شود: قطعهٔ نمونه ۱۰۰ عدد
+        # در انبار پیش‌فرض. بدون این کار، تست‌های قبلی موجودی را کم می‌کنند و سناریوی
+        # «کسری» به‌جای هشدار، برداشت موفق می‌گیرد (وابستگی به ترتیب اجرا).
+        db = type(self).server.db
+        row = db.raw.execute(
+            "SELECT id FROM parts WHERE part_code='RES000000001'").fetchone()
+        if row:
+            part_id = row[0]
+            db.raw.execute("UPDATE parts SET quantity=100 WHERE id=?", (part_id,))
+            db.raw.execute("DELETE FROM part_stock WHERE part_id=?", (part_id,))
+            db.raw.execute(
+                "INSERT INTO part_stock (part_id, warehouse_id, quantity) "
+                "VALUES (?, (SELECT id FROM warehouses WHERE is_default=1), 100)",
+                (part_id,),
+            )
+            db.commit()
+
     def _report(self, script: str, *args) -> dict:
         result = subprocess.run(
             ["node", os.path.join(HERE, script), self.server.url, *args],

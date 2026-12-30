@@ -27,7 +27,8 @@ from server.core.parts_query import (
     parse_include_counts,
     parse_pagination,
 )
-from server.core.warehouses import resolve_entry_warehouse
+import server.core.warehouse_stock as warehouse_stock
+from server.core.warehouses import ensure_default_warehouse, resolve_entry_warehouse
 from server.routes.routes_common import current_username, get_current_jalali_date
 
 _PART_WRITE_COLUMNS = (
@@ -400,12 +401,30 @@ def register_parts_routes(app, server_state):
 
                 cursor.execute(log_sql, log_params)
                 log_id = cursor.lastrowid
+
+                # [۰.۱۹۱] حرکت موجودی در انبار انتخاب‌شده، وصل به همان سند تاریخچه
+                stock_kind = 'in' if qty_change > 0 else ('out' if qty_change < 0 else 'edit')
+                _, stock_error, stock_status = warehouse_stock.apply_change(
+                    cursor, rid, warehouse_id, qty_change, stock_kind,
+                    reference=inv_num or (payload.get('part_code') or ''),
+                    username=username, note=op,
+                    location=payload.get('storage_location') or '',
+                    created_at=current_timestamp, log_id=log_id,
+                )
+                if stock_error:
+                    conn.rollback()
+                    return jsonify({"success": False, "error": stock_error}), stock_status
+                warehouse_stock.sync_total(cursor, rid)
                 conn.commit()
 
                 # [۰.۱۸۴] سند تایید واقعی: همان ردیفی که همین حالا در دیتابیس ذخیره شد
                 cursor.execute("SELECT id, part_code, quantity FROM parts WHERE id = %s", (rid,))
                 saved = cursor.fetchone() or {}
                 quantity_after = int(saved.get('quantity') or 0)
+                warehouse_quantity = warehouse_stock.quantity_in(cursor, rid, warehouse_id)
+                cursor.execute("SELECT name FROM warehouses WHERE id = %s", (warehouse_id,))
+                warehouse_row = cursor.fetchone() or {}
+                warehouse_name = (warehouse_row.get('name') if isinstance(warehouse_row, dict) else None) or ''
                 return jsonify({
                     "success": True,
                     "action": action,
@@ -417,6 +436,11 @@ def register_parts_routes(app, server_state):
                     "quantity_before": quantity_before,
                     "quantity_added": qty_change,
                     "quantity_after": quantity_after,
+                    "warehouse": {
+                        "id": warehouse_id,
+                        "name": warehouse_name,
+                        "quantity": warehouse_quantity,
+                    },
                     "log_id": log_id,
                 })
             except Exception:
@@ -468,8 +492,18 @@ def register_parts_routes(app, server_state):
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
-                # قفل ردیف‌ها به ترتیب ثابت تا بررسی و ثبت، یک تراکنش واحد باشند.
                 conn.start_transaction()
+                # [۰.۱۹۱] برداشت از یک انبار مشخص؛ بدون انبار، انبار پیش‌فرض استفاده می‌شود.
+                warehouse_id, warehouse_error, warehouse_status = resolve_entry_warehouse(
+                    cursor, data.get("warehouse_id"), ""
+                )
+                if warehouse_error:
+                    conn.rollback()
+                    return jsonify({"success": False, "error": warehouse_error}), warehouse_status
+                cursor.execute("SELECT name FROM warehouses WHERE id = %s", (warehouse_id,))
+                name_row = cursor.fetchone() or {}
+                warehouse_name = (name_row.get('name') if isinstance(name_row, dict) else None) or ''
+                # قفل ردیف‌ها به ترتیب ثابت تا بررسی و ثبت، یک تراکنش واحد باشند.
                 locked = {}
                 for part_id in sorted(totals):
                     cursor.execute("SELECT * FROM parts WHERE id = %s FOR UPDATE", (part_id,))
@@ -480,14 +514,18 @@ def register_parts_routes(app, server_state):
                     locked[part_id] = part
                 shortages = []
                 for part_id, part in locked.items():
-                    available = part['quantity'] or 0
+                    # موجودی همان انبار ملاک است، نه جمع کل انبارها
+                    available = warehouse_stock.quantity_in(cursor, part_id, warehouse_id)
                     required = totals[part_id]
                     if available < required:
                         shortages.append({"id": part_id, "val": part['val'], "part_code": part['part_code'],
-                                          "required": required, "in_stock": available, "missing": required - available})
+                                          "required": required, "in_stock": available,
+                                          "missing": required - available, "warehouse": warehouse_name})
                 if shortages:
                     conn.rollback()
-                    return jsonify({"error": "موجودی برخی قطعات کافی نیست", "status": "shortage", "shortages": shortages}), 400
+                    return jsonify({"error": f"موجودی برخی قطعات در انبار «{warehouse_name}» کافی نیست",
+                                    "status": "shortage", "shortages": shortages,
+                                    "warehouse": {"id": warehouse_id, "name": warehouse_name}}), 400
 
                 for part_id, part in locked.items():
                     qty = totals[part_id]
@@ -500,9 +538,6 @@ def register_parts_routes(app, server_state):
 
                     # ترکیب توضیحات کاربر با گزارش سیستم
                     final_edit_reason = f"{user_note} | {change_report}" if user_note else change_report
-
-                    # کسر موجودی از دیتابیس
-                    cursor.execute("UPDATE parts SET quantity = %s, last_modified_by = %s WHERE id = %s", (new_qty, username, part_id))
 
                     # ثبت لاگ کامل
                     log_sql = """INSERT INTO purchase_log (
@@ -523,6 +558,17 @@ def register_parts_routes(app, server_state):
                         current_timestamp,  # زمان دقیق
                         part['list5'], part['list6'], part['list7'], part['list8'], part['list9'], part['list10']
                     ))
+                    # [۰.۱۹۱] کسر از انبار انتخاب‌شده، وصل به همین سند تاریخچه + بازمحاسبهٔ جمع کل
+                    _, stock_error, stock_status = warehouse_stock.apply_change(
+                        cursor, part_id, warehouse_id, -qty, 'out',
+                        reference=project_name, username=username, note=final_edit_reason,
+                        created_at=current_timestamp, log_id=cursor.lastrowid,
+                    )
+                    if stock_error:
+                        conn.rollback()
+                        return jsonify({"error": stock_error}), stock_status
+                    cursor.execute("UPDATE parts SET last_modified_by = %s WHERE id = %s", (username, part_id))
+                    new_qty = warehouse_stock.sync_total(cursor, part_id)
                 conn.commit()
                 return jsonify({"success": True})
             except Exception:
@@ -800,7 +846,22 @@ def register_parts_routes(app, server_state):
                 if part and (part['quantity'] or 0) - log['quantity_added'] < 0:
                     conn.rollback()
                     return jsonify({"ok": False, "error": "حذف این گزارش موجودی قطعه را منفی می‌کند؛ ابتدا برداشت‌های مرتبط را بررسی کنید."}), 400
-                cursor.execute("UPDATE parts SET quantity = quantity - %s WHERE id = %s", (log['quantity_added'], log['part_id']))
+                # [۰.۱۹۱] واگردانی در همان انباری که سند در آن ثبت شده بود
+                move_warehouse, logged_quantity = warehouse_stock.log_moves(cursor, log_id)
+                actor = current_username()
+                if move_warehouse and logged_quantity:
+                    _, stock_error, stock_status = warehouse_stock.apply_change(
+                        cursor, log['part_id'], move_warehouse, -logged_quantity, 'reversal',
+                        reference=f"log:{log_id}", username=actor, note='حذف سند تاریخچه',
+                        created_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    )
+                    if stock_error:
+                        conn.rollback()
+                        return jsonify({"ok": False, "error": stock_error}), stock_status
+                    warehouse_stock.sync_total(cursor, log['part_id'])
+                else:
+                    # سندهای قدیمی (پیش از چند انباره شدن) سند انباری ندارند
+                    cursor.execute("UPDATE parts SET quantity = quantity - %s WHERE id = %s", (log['quantity_added'], log['part_id']))
                 cursor.execute("DELETE FROM purchase_log WHERE log_id = %s", (log_id,))
                 conn.commit()
                 return jsonify({"ok": True})
@@ -843,7 +904,20 @@ def register_parts_routes(app, server_state):
                 if part and (part['quantity'] or 0) + diff < 0:
                     conn.rollback()
                     return jsonify({"ok": False, "error": "این تغییر موجودی قطعه را منفی می‌کند؛ ابتدا برداشت‌های مرتبط را بررسی کنید."}), 400
-                cursor.execute("UPDATE parts SET quantity = quantity + %s WHERE id = %s", (diff, old_log['part_id']))
+                # [۰.۱۹۱] اختلاف در همان انباری که سند در آن ثبت شده بود اعمال می‌شود
+                move_warehouse, _ = warehouse_stock.log_moves(cursor, log_id)
+                if move_warehouse and diff:
+                    _, stock_error, stock_status = warehouse_stock.apply_change(
+                        cursor, old_log['part_id'], move_warehouse, diff, 'adjust',
+                        reference=f"log:{log_id}", username=current_username(), note='اصلاح سند تاریخچه',
+                        created_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    )
+                    if stock_error:
+                        conn.rollback()
+                        return jsonify({"ok": False, "error": stock_error}), stock_status
+                    warehouse_stock.sync_total(cursor, old_log['part_id'])
+                elif diff:
+                    cursor.execute("UPDATE parts SET quantity = quantity + %s WHERE id = %s", (diff, old_log['part_id']))
                 cursor.execute(
                     "UPDATE purchase_log SET quantity_added = %s, reason = %s, edit_reason = %s WHERE log_id = %s",
                     (new_qty, new_reason, edit_note, log_id)

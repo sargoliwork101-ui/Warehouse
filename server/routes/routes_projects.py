@@ -12,6 +12,7 @@
 
 import time
 from flask import jsonify, request, send_file
+import server.core.warehouse_stock as warehouse_stock
 from server.core.purchase_excel import build_purchase_xlsx
 
 import server.core.database as database
@@ -438,11 +439,20 @@ def register_projects_routes(app, server_state):
                 for part_id, it in locked.items():
                     deduct = totals[part_id]
                     if deduct > 0:
-                        cursor.execute("UPDATE parts SET quantity = quantity - %s WHERE id = %s", (deduct, part_id))
                         # تبدیل قیمت به float برای ثبت در لاگ
                         price = float(it['toman_price']) if it['toman_price'] else 0
                         log_sql = """INSERT INTO purchase_log (part_id, val, quantity_added, unit_price, operation_type, username, reason, part_code, package, storage_location, timestamp) VALUES (%s, %s, %s, %s, 'EXIT (Project)', %s, %s, %s, %s, %s, NOW())"""
                         cursor.execute(log_sql, (it['id'], it['val'], -deduct, price, user, f"پروژه: {project_name}", it['part_code'], it['package'], it['storage_location']))
+                        # [۰.۱۹۱] کسر از انبار پیش‌فرض، وصل به همین سند تاریخچه
+                        _, stock_error, stock_status = warehouse_stock.apply_change(
+                            cursor, part_id, warehouse_stock.default_warehouse_id(cursor), -deduct, 'out',
+                            reference=f"پروژه: {project_name}", username=user, note='مصرف پروژه',
+                            log_id=cursor.lastrowid,
+                        )
+                        if stock_error:
+                            conn.rollback()
+                            return jsonify({"success": False, "error": stock_error}), stock_status
+                        warehouse_stock.sync_total(cursor, part_id)
                 conn.commit()
                 return jsonify({"success": True})
             except Exception:

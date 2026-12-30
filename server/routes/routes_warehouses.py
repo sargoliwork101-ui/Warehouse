@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.190
+# نسخه: 0.191
 # فایل: server/routes/routes_warehouses.py
 #
 # توضیحات کلی فایل:
@@ -11,6 +11,7 @@
 from flask import jsonify, request
 
 import server.core.database as database
+from server.core import warehouse_stock
 from server.core import warehouses as warehouse_core
 
 
@@ -23,6 +24,21 @@ def register_warehouse_routes(app, server_state):
             warehouse_core.ensure_default_warehouse(cursor)
             conn.commit()
             return jsonify(warehouse_core.list_warehouses(cursor))
+        finally:
+            cursor.close(); conn.close()
+
+    @app.route('/api/parts/<int:part_id>/stock', methods=['GET'])
+    def part_stock_breakdown(part_id: int):
+        """جمع کل و تفکیک موجودی یک قطعه در انبارها (برای کلیک روی عدد موجودی)."""
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            warehouse_core.ensure_default_warehouse(cursor)
+            conn.commit()
+            cursor.execute("SELECT id FROM parts WHERE id=%s", (part_id,))
+            if not cursor.fetchone():
+                return jsonify({"error": "قطعه یافت نشد."}), 404
+            return jsonify(warehouse_stock.breakdown(cursor, part_id))
         finally:
             cursor.close(); conn.close()
 

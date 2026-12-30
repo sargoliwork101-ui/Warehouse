@@ -205,24 +205,27 @@ const describeSaveResult = (data) => {
     const code = part.part_code;
     const before = typeof data.quantity_before === 'number' ? data.quantity_before : null;
     const after = typeof data.quantity_after === 'number' ? data.quantity_after : part.quantity;
+    // [۰.۱۹۱] موجودی همان انبار هم در پیام بیاید، چون جمع کل با موجودی یک انبار یکی نیست.
+    const inWarehouse = (data.warehouse && typeof data.warehouse.quantity === 'number')
+        ? ` — انبار «${data.warehouse.name || ''}»: ${data.warehouse.quantity} عدد` : '';
     if (data.action === 'merge') {
         return {
             title: 'به قطعهٔ موجود اضافه شد',
-            message: `روی قطعهٔ ${code} ادغام شد؛ موجودی از ${before} به ${after} رسید — قطعهٔ جدید ساخته نشد.`,
+            message: `روی قطعهٔ ${code} ادغام شد؛ موجودی از ${before} به ${after} رسید — قطعهٔ جدید ساخته نشد.${inWarehouse}`,
             type: 'warning',
         };
     }
     if (data.action === 'refill') {
         return {
             title: 'موجودی افزایش یافت',
-            message: `کد ${code} — موجودی از ${before} به ${after}.`,
+            message: `کد ${code} — موجودی از ${before} به ${after}.${inWarehouse}`,
             type: 'success',
         };
     }
     if (data.action === 'update') {
-        return { title: 'ذخیره شد', message: `کد ${code} — موجودی ${after}.`, type: 'success' };
+        return { title: 'ذخیره شد', message: `کد ${code} — موجودی ${after}.${inWarehouse}`, type: 'success' };
     }
-    return { title: 'ثبت شد', message: `قطعه با کد ${code} ثبت شد؛ موجودی: ${after}.`, type: 'success' };
+    return { title: 'ثبت شد', message: `قطعه با کد ${code} ثبت شد؛ موجودی: ${after}.${inWarehouse}`, type: 'success' };
 };
 
 // ----------------------------------------------------------------------------------------------------

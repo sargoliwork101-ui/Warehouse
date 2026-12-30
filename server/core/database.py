@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.190 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.191 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -327,6 +327,8 @@ def init_db():
             project_id INT NOT NULL,
             kind VARCHAR(16) NOT NULL,
             quantity INT NOT NULL,
+            reference VARCHAR(128) DEFAULT '',
+            log_id INT,
             note VARCHAR(255),
             username VARCHAR(64),
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -357,6 +359,7 @@ def init_db():
             part_id INT NOT NULL,
             warehouse_id INT NOT NULL,
             quantity INT NOT NULL DEFAULT 0,
+            location VARCHAR(64) DEFAULT '',
             UNIQUE KEY uniq_part_warehouse (part_id, warehouse_id),
             FOREIGN KEY (part_id) REFERENCES parts(id) ON DELETE CASCADE,
             FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE

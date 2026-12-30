@@ -423,7 +423,7 @@ const EntryPage = (props) => {
                                                     <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">
                                                         {p.part_description ? <span title={p.part_description} className="block truncate">{p.part_description}</span> : <span className="text-gray-600">—</span>}
                                                     </div>
-                                                    <div data-label="تعداد" className="col-span-1 text-center"><span className={`px-2 py-0.5 rounded text-xs font-bold ${p.quantity < p.min_quantity ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}>{p.quantity}</span></div>
+                                                    <div data-label="تعداد" className="col-span-1 text-center"><window.StockBreakdown partId={p.id} quantity={p.quantity} isLow={p.quantity < p.min_quantity} /></div>
                                                     <div data-label="قیمت واحد" className="col-span-2 text-center text-xs text-amber-400 ltr font-mono">{(p.toman_price || 0).toLocaleString()} <span className="text-[10px]">تومان</span></div>
                                                     <div data-label="قیمت دلاری" className="col-span-1 text-center text-xs text-sky-400 font-mono">
                                                         <span dir="ltr" className="inline-flex items-center justify-center gap-1">

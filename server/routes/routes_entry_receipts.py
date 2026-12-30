@@ -7,6 +7,7 @@ import re
 import uuid
 from datetime import datetime, date, timedelta
 from flask import g, jsonify, request
+import server.core.warehouse_stock as warehouse_stock
 import server.core.database as database
 from server.routes.routes_common import current_username, gregorian_to_jalali
 
@@ -134,6 +135,16 @@ def register_entry_receipts_routes(app, server_state):
                 cursor.execute('''INSERT INTO purchase_log (part_id, val, quantity_added, unit_price, vendor_name, purchase_date, reason, edit_reason, operation_type, username, watt, tolerance, package, type, storage_location, tech, usd_rate, invoice_number, part_code, timestamp, list5, list6, list7, list8, list9, list10)
                                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)''',
                                (item['part_id'], part['val'], item['qty'], item['price'], item['vendor_name'], item['date'], item['reason'], 'ورود گروهی', 'ENTRY (Refill)', username, part['watt'], part['tolerance'], part['package'], part['type'], part['storage_location'], part['tech'], item['usd_rate'], item['invoice_number'], part['part_code'], now, *[part.get('list'+str(i)) for i in range(5,11)]))
+                # [۰.۱۹۱] حرکت موجودی: ورودِ برگه در انبار پیش‌فرض، وصل به همین سند تاریخچه
+                _, stock_error, stock_status = warehouse_stock.apply_change(
+                    cursor, item['part_id'], warehouse_stock.default_warehouse_id(cursor), item['qty'], 'in',
+                    reference=item['invoice_number'] or '', username=username, note='ورود گروهی',
+                    created_at=now, log_id=cursor.lastrowid,
+                )
+                if stock_error:
+                    conn.rollback()
+                    return jsonify({'error': stock_error, 'part_id': item['part_id'], 'not_committed': True}), stock_status
+                warehouse_stock.sync_total(cursor, item['part_id'])
                 receipt['items'].append({'part_id': item['part_id'], 'val': part['val'], 'part_code': part['part_code'], 'package': part['package'], 'type': part['type'], 'watt': part['watt'], 'tolerance': part['tolerance'], 'tech': part['tech'], 'storage_location': part['storage_location'], 'qty': item['qty']})
             cursor.execute('UPDATE entry_receipts SET receipt_json=%s WHERE request_id=%s', (json.dumps(receipt, ensure_ascii=False), request_id))
             conn.commit()

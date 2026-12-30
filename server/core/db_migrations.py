@@ -15,6 +15,8 @@ import logging
 import re
 from typing import Any
 
+from server.core.warehouse_stock import opening_balances
+
 logger = logging.getLogger(__name__)
 
 _IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
@@ -478,7 +480,7 @@ def _migration_009_warehouses(conn, is_mysql: bool) -> None:
                     (default_id, clean, order),
                 )
 
-        cursor.execute("SELECT pem.id AS part_id, p.quantity AS quantity FROM parts p "
+        cursor.execute("SELECT p.id AS part_id, p.quantity AS quantity FROM parts p "
                        "LEFT JOIN part_stock pem ON pem.part_id = p.id AND pem.warehouse_id = %s "
                        "WHERE pem.id IS NULL", (default_id,))
         for part in (cursor.fetchall() or []):
@@ -493,6 +495,25 @@ def _migration_009_warehouses(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_010_warehouse_stock(conn, is_mysql: bool) -> None:
+    """موجودی هر انبار (۰.۱۹۱).
+
+    چرا: در نسخهٔ ۰.۱۹۰ جدول‌های انبار ساخته شد ولی عددها دست نخوردند. این مهاجرت
+    ستون‌های لازم برای سند کامل (`stock_moves.reference`) و آدرس هر قلم در هر انبار
+    (`part_stock.location`) را اضافه می‌کند و موجودی قبلی هر قطعه را یک‌بار به شکل
+    «سند افتتاحیه» در انبار پیش‌فرض می‌نشاند تا از این پس جمع اسناد = موجودی کل باشد.
+    """
+    ensure_column_safe(conn, "stock_moves", "reference", "VARCHAR(128) DEFAULT ''", is_mysql=is_mysql)
+    ensure_column_safe(conn, "part_stock", "location", "VARCHAR(64) DEFAULT ''", is_mysql=is_mysql)
+    ensure_column_safe(conn, "stock_moves", "log_id", "INT", is_mysql=is_mysql)
+    cursor = conn.cursor()
+    try:
+        opening_balances(cursor)
+        conn.commit()
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -503,6 +524,7 @@ MIGRATIONS = (
     ("007_project_components", _migration_007_project_components),
     ("008_product_stock", _migration_008_product_stock),
     ("009_warehouses", _migration_009_warehouses),
+    ("010_warehouse_stock", _migration_010_warehouse_stock),
 )
 
 
