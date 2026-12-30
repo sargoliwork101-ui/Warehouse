@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.201
+// نسخه: 0.202
 // فایل: code-editor.js
 // تهیه‌کننده: ------
 // توضیحات کلی فایل:
@@ -13,20 +13,26 @@
 const PART_CODE_DIGITS = 9;
 
 // جدا کردن سه حرف و نه رقم از هر شکلی که در فرم نشسته باشد (کد کامل ذخیره‌شده، فقط رقم‌ها، یا خالی)
+// [۰.۲۰۱] حین تایپ، رقم‌ها کم و زیاد می‌شوند؛ پس هر چیزی که «سه حرف + صفر تا نه رقم» باشد
+// ویرایش‌پذیر است (وگرنه با پاک کردن یک رقم، کادر قفل می‌شد). فقط کدهای نامتعارف
+// (حرف/علامت اضافه، مثل کدهای دستی قدیمی) خواندنی می‌مانند تا با یک ویرایش بی‌ربط عوض نشوند.
 const splitPartCode = (value) => {
     const raw = String(value === null || value === undefined ? '' : value).replace(/[\s\-_.]/g, '').toUpperCase();
-    if (/^[A-Z]{3}[0-9]{9}$/.test(raw)) return { letters: raw.slice(0, 3), digits: raw.slice(3), standard: true };
-    if (/^[0-9]{9}$/.test(raw)) return { letters: '', digits: raw, standard: true };
     if (!raw) return { letters: '', digits: '', standard: true };
+    if (/^[0-9]{1,9}$/.test(raw)) return { letters: '', digits: raw, standard: true };
+    const matched = /^([A-Z]{3})([0-9]{0,9})$/.exec(raw);
+    if (matched) return { letters: matched[1], digits: matched[2], standard: true };
     return { letters: '', digits: '', standard: false };
 };
 
 // پیش‌نمایش کد کامل (فرم و خلاصهٔ ثبت): ۹ رقم دست کاربر + سه حرف دستهٔ قطعه.
 const partCodePreview = (p, globalConfig) => {
-    const raw = (p && p.part_code ? String(p.part_code).trim().toUpperCase() : '');
+    const raw = (p && p.part_code ? String(p.part_code).trim().toUpperCase().replace(/[\s\-_.]/g, '') : '');
     const config = (p && p.type && globalConfig) ? globalConfig[p.type] : null;
     const prefix = (config && config.prefix) || 'PRT';
-    if (/^[0-9]{9}$/.test(raw)) return `${prefix}${raw}`;
+    const digits = /^([A-Z]{3})?([0-9]{9})$/.exec(raw);
+    // قطعهٔ ذخیره‌شده کد خودش را نگه می‌دارد؛ قطعهٔ تازه پیشوندش را از دسته می‌گیرد.
+    if (digits) return (p && p.id && raw.length === 12) ? raw : `${prefix}${digits[2]}`;
     if (raw) return raw;
     if (!p || !p.id) return 'کد پس از ذخیره ساخته می‌شود';
     return `${prefix}${String(p.id).padStart(9, '0')}`;

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# نسخه: 0.201
+# نسخه: 0.202
 """
 قواعد کد قطعه در فرم ورود/ویرایش (۰.۲۰۱)
 
@@ -91,6 +91,16 @@ def resolve_part_code(cursor, raw: Any, prefix: Any, part_id: Any = None,
     - `None` برای کد یعنی «دست نزن» (ساخت خودکار در ثبت، حفظ کد قبلی در ویرایش).
     - حروف کد همیشه از سیستم می‌آید: در ویرایش پیشوند خودِ قطعه، در ثبت پیشوند دسته.
     """
+    try:
+        submitted = normalize_part_code(raw)
+        existing = normalize_part_code(old_code)
+    except ValueError:
+        return None, "کد قطعه باید متن باشد.", 400
+    # [۰.۲۰۱] همان کد قبلی که بی‌تغییر برگشته است: دست نزن، حتی اگر قالبش قدیمی باشد
+    # (وگرنه ویرایش بی‌ربط یک قطعهٔ با کد نامتعارف با خطای قالب رد می‌شد).
+    if submitted and existing and submitted == existing:
+        return None, None, 200
+
     digits, error = extract_digits(raw)
     if error:
         return None, error, 400

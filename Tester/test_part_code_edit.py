@@ -16,6 +16,7 @@
 ۵. تعداد رقم غیر از ۹ (یا حرف داخل رقم‌ها) با ۴۰۰ رد می‌شود.
 """
 import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -161,6 +162,23 @@ class PartCodeApiTest(FlowBase):
         self.assertTrue(any(code.endswith("444444444") for code in codes),
                         f"کد قبلی باید دست‌نخورده بماند: {codes}")
 
+    def test_legacy_code_sent_back_unchanged_is_not_rejected(self):
+        # فرم ویرایش کد فعلی را برمی‌گرداند؛ اگر قالبش قدیمی باشد نباید ویرایش بی‌ربط را ببندد.
+        self.assertEqual(self.add_part().status_code, 200)
+        part = self.only_part()
+        self.db.raw.execute("UPDATE parts SET part_code = ? WHERE id = ?", ("OLD-1", part["id"]))
+        self.db.commit()
+        response = self.post("/api/save", {
+            "id": part["id"], "val": part["val"], "watt": part["watt"], "tol": part["tolerance"],
+            "pkg": part["package"], "type": part["type"], "date": "2026-12-09",
+            "qty": part["quantity"] + 1, "price": "1000", "reason": "شارژ", "min_qty": 5,
+            "vendor_name": "فروشنده", "location": "کشوی A1", "tech": "Thin", "usd_rate": "100000",
+            "part_code": "OLD-1",
+        })
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual(self.only_part()["part_code"], "OLD-1",
+                         "کد قدیمیِ برگشته نباید عوض شود")
+
     def test_legacy_code_outside_format_is_kept_when_not_touched(self):
         self.assertEqual(self.add_part().status_code, 200)
         part = self.only_part()
@@ -244,10 +262,40 @@ class PartCodeFrontendTest(unittest.TestCase):
                       'پیام خطای کد باید مستقل از پیام ستاره‌دارها باشد')
         self.assertIn('window.partCodePreview', logic,
                       'پیش‌نمایش کد باید از ماژول کد بیاید تا این فایل زیر سقف خط بماند')
-        self.assertIn('/^[0-9]{9}$/.test(raw)', editor,
+        self.assertIn('/^([A-Z]{3})?([0-9]{9})$/.exec(raw)', editor,
                       'پیش‌نمایش کد باید ۹ رقم تنها را با پیشوند کامل کند')
         self.assertIn('isPartCodeValid', editor,
                       'اعتبارسنجی رقم‌ها باید در ماژول کد باشد')
+
+    def test_deleting_one_digit_keeps_the_box_editable(self):
+        """ایراد ۰.۲۰۱: با پاک کردن یک رقم، کد «نامتعارف» حساب می‌شد و کادر قفل می‌شد."""
+        script = r"""
+        const assert = require('assert');
+        const fs = require('fs');
+        const vm = require('vm');
+        const context = { window: {}, React: {} };
+        vm.createContext(context);
+        vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context);
+        const split = context.window.splitPartCode;
+        const full = split('CAP000000068');
+        assert.strictEqual(full.standard, true);
+        assert.strictEqual(full.letters, 'CAP');
+        assert.strictEqual(full.digits, '000000068');
+        // همان چیزی که با پاک کردن یک رقم در کادر ذخیره می‌شود
+        const partial = split('CAP00000006');
+        assert.strictEqual(partial.standard, true, 'حذف یک رقم نباید کادر را قفل کند');
+        assert.strictEqual(partial.digits, '00000006');
+        assert.strictEqual(split('CAP').standard, true, 'خالی کردن همهٔ رقم‌ها هم باید مجاز باشد');
+        assert.strictEqual(split('CAP').digits, '');
+        assert.strictEqual(split('000000068').standard, true);
+        const legacy = split('OLD1');
+        assert.strictEqual(legacy.standard, true, 'سه حرف + رقم هم قابل ویرایش است');
+        assert.strictEqual(split('OLD-1x').standard, false, 'کد نامتعارف باید خواندنی بماند');
+        """
+        compiled = ROOT.joinpath('static', 'compiled', 'entry', 'code-editor.js')
+        result = subprocess.run(('node', '-e', script, str(compiled)),
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_new_script_is_loaded_before_page_and_offline_ready(self):
         html = self.read('index.html')

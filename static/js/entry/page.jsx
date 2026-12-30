@@ -173,8 +173,9 @@ const EntryPage = (props) => {
     }, [isFormOpen, showSummary, requestCloseOverlay]);
 
     // [۰.۲۰۱] کد قطعه: سه حرف از دستهٔ قطعه (در ویرایش، پیشوند خودِ همان قطعه) و نه رقم دست کاربر.
-    const codeRaw = String(formData.part_code || '').trim().toUpperCase();
-    const codePrefix = (formData.id && /^[A-Z]{3}[0-9]{9}$/.test(codeRaw))
+    const codeRaw = String(formData.part_code || '').replace(/[\s\-_.]/g, '').toUpperCase();
+    // در ویرایش، پیشوند خودِ همان قطعه قفل می‌شود؛ حتی وقتی کاربر وسط تایپ یک رقم را پاک کرده باشد.
+    const codePrefix = (formData.id && /^[A-Z]{3}/.test(codeRaw))
         ? codeRaw.slice(0, 3)
         : ((currentConfig && currentConfig.prefix) || 'PRT');
 
