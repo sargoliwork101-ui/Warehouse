@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.189
+# نسخه: 0.190
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -30,6 +30,7 @@ from server.routes.routes_parts import register_parts_routes
 from server.routes.routes_entry_receipts import register_entry_receipts_routes
 from server.routes.routes_projects import register_projects_routes
 from server.routes.routes_admin import register_admin_routes
+from server.routes.routes_warehouses import register_warehouse_routes
 from server.routes.routes_backup import register_backup_routes
 from server.routes.routes_print_settings import register_print_settings_routes
 from server.core.cors_policy import install_cors
@@ -66,5 +67,6 @@ def register_routes(app, server_state):
     register_entry_receipts_routes(app, server_state)
     register_projects_routes(app, server_state)
     register_admin_routes(app, server_state)
+    register_warehouse_routes(app, server_state)
     register_backup_routes(app, server_state)
     register_print_settings_routes(app, server_state)

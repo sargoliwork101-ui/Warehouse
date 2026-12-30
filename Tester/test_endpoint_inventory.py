@@ -65,6 +65,12 @@ EXPECTED = [
     ("/api/projects/<int:project_id>/stock_in", ('POST',), "product_stock_in"),
     ("/api/projects/<int:project_id>/stock_moves", ('GET',), "product_stock_moves"),
     ("/api/products/stock", ('GET',), "products_stock"),
+    ("/api/warehouses", ('GET',), "list_warehouses"),
+    ("/api/warehouses/save", ('POST',), "save_warehouse"),
+    ("/api/warehouses/toggle", ('POST',), "toggle_warehouse"),
+    ("/api/warehouses/<int:warehouse_id>/locations", ('GET',), "warehouse_locations"),
+    ("/api/warehouses/<int:warehouse_id>/locations/save", ('POST',), "add_warehouse_location"),
+    ("/api/warehouses/<int:warehouse_id>/locations/delete", ('POST',), "delete_warehouse_location"),
     ("/api/projects/purchase-xlsx", ('POST',), "purchase_xlsx"),
     ("/api/projects", ('GET',), "get_projects"),
     ("/api/projects/save", ('POST',), "save_project"),
@@ -115,7 +121,7 @@ class EndpointInventoryTest(unittest.TestCase):
         self.assertEqual(duplicates, [], f"نام تابع تکراری: {duplicates}")
 
     def test_route_count_is_stable(self):
-        self.assertEqual(len(current_routes()), 59)
+        self.assertEqual(len(current_routes()), 65)
 
     def test_routes_py_is_only_wiring(self):
         """routes.py باید فقط سیم‌کشی باشد؛ هیچ اندپوینتی داخلش تعریف نشود."""

@@ -369,6 +369,130 @@ def _migration_008_product_stock(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_009_warehouses(conn, is_mysql: bool) -> None:
+    """دادهٔ پایهٔ انبارها (۰.۱۹۰).
+
+    چرا: آدرس نگهداری همهٔ قطعات در یک فهرست مشترک (`component_config.General.locations`) بود و
+    هیچ انباری تعریف نشده بود؛ پس نه چند انبار ممکن بود، نه آدرس مخصوص هر انبار. این مهاجرت
+    جدول‌های انبار، آدرس‌های هر انبار، موجودی هر قلم در هر انبار و سند حرکات را می‌سازد، یک انبار
+    پیش‌فرض «انبار اصلی» می‌سازد، آدرس‌های فعلی را به آن منتقل می‌کند و موجودی فعلی قطعات را در
+    همان انبار می‌نشاند. همه‌چیز افزودنی است و هیچ ستون یا عددی از جدول‌های موجود عوض نمی‌شود.
+    """
+    cursor = conn.cursor(dictionary=True)
+    try:
+        if is_mysql:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS warehouses ("
+                "id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(64) NOT NULL, note VARCHAR(255), "
+                "is_default TINYINT DEFAULT 0, is_active TINYINT DEFAULT 1, "
+                "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS warehouse_locations ("
+                "id INT AUTO_INCREMENT PRIMARY KEY, warehouse_id INT NOT NULL, name VARCHAR(64) NOT NULL, "
+                "sort_order INT DEFAULT 0, UNIQUE KEY uniq_warehouse_location (warehouse_id, name), "
+                "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE"
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS part_stock ("
+                "id INT AUTO_INCREMENT PRIMARY KEY, part_id INT NOT NULL, warehouse_id INT NOT NULL, "
+                "quantity INT NOT NULL DEFAULT 0, UNIQUE KEY uniq_part_warehouse (part_id, warehouse_id), "
+                "FOREIGN KEY (part_id) REFERENCES parts(id) ON DELETE CASCADE, "
+                "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE"
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS stock_moves ("
+                "id INT AUTO_INCREMENT PRIMARY KEY, part_id INT, warehouse_id INT, "
+                "kind VARCHAR(16) NOT NULL, quantity INT NOT NULL, note VARCHAR(255), "
+                "username VARCHAR(64), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+        else:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS warehouses ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, note TEXT, "
+                "is_default INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, "
+                "created_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+            )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS warehouse_locations ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, warehouse_id INTEGER NOT NULL, "
+                "name TEXT NOT NULL, sort_order INTEGER DEFAULT 0, UNIQUE (warehouse_id, name), "
+                "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE)"
+            )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS part_stock ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, part_id INTEGER NOT NULL, "
+                "warehouse_id INTEGER NOT NULL, quantity INTEGER NOT NULL DEFAULT 0, "
+                "UNIQUE (part_id, warehouse_id), "
+                "FOREIGN KEY (part_id) REFERENCES parts(id) ON DELETE CASCADE, "
+                "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE)"
+            )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS stock_moves ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, part_id INTEGER, warehouse_id INTEGER, "
+                "kind TEXT NOT NULL, quantity INTEGER NOT NULL, note TEXT, username TEXT, "
+                "created_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+            )
+
+        # --- دادهٔ اولیه: یک انبار پیش‌فرض، آدرس‌های فعلی و موجودی فعلی قطعات
+        # نکته: برخی تست‌ها اتصال ساختگی دارند که نتیجهٔ SELECT برنمی‌گرداند؛ در آن حالت
+        # فقط DDL انجام می‌شود و ساخت انبار پیش‌فرض به زمان اجرا (ensure_default_warehouse) می‌ماند.
+        cursor.execute("SELECT COUNT(*) AS total FROM warehouses")
+        count_row = cursor.fetchone()
+        if not count_row or int((count_row or {}).get("total", 0) or 0) == 0:
+            cursor.execute(
+                "INSERT INTO warehouses (name, note, is_default, is_active) VALUES (%s, %s, 1, 1)",
+                ("انبار اصلی", "انبار پیش‌فرض برنامه"),
+            )
+        cursor.execute("SELECT id FROM warehouses WHERE is_default=1")
+        row = cursor.fetchone()
+        if not row:
+            cursor.execute("SELECT id FROM warehouses ORDER BY id")
+            row = cursor.fetchone()
+        if not row:
+            return
+        default_id = int(row["id"])
+        cursor.execute("UPDATE warehouses SET is_default=1 WHERE id=%s", (default_id,))
+
+        cursor.execute("SELECT value FROM app_config WHERE `key`='component_config'")
+        config_row = cursor.fetchone()
+        addresses = []
+        if config_row and config_row.get("value"):
+            try:
+                import json
+                config = json.loads(config_row["value"])
+                addresses = (config.get("General") or {}).get("locations") or []
+            except (ValueError, AttributeError):
+                addresses = []
+        cursor.execute("SELECT COUNT(*) AS total FROM warehouse_locations WHERE warehouse_id=%s", (default_id,))
+        if int((cursor.fetchone() or {}).get("total", 0) or 0) == 0:
+            for order, name in enumerate(addresses):
+                clean = " ".join(str(name or "").split())[:64]
+                if not clean:
+                    continue
+                cursor.execute(
+                    "INSERT INTO warehouse_locations (warehouse_id, name, sort_order) VALUES (%s, %s, %s)",
+                    (default_id, clean, order),
+                )
+
+        cursor.execute("SELECT pem.id AS part_id, p.quantity AS quantity FROM parts p "
+                       "LEFT JOIN part_stock pem ON pem.part_id = p.id AND pem.warehouse_id = %s "
+                       "WHERE pem.id IS NULL", (default_id,))
+        for part in (cursor.fetchall() or []):
+            # ردیف‌های بدون شناسه (دادهٔ قدیمی/آزمایشی) موجودی ندارند و نادیده گرفته می‌شوند.
+            if part.get("part_id") is None:
+                continue
+            cursor.execute(
+                "INSERT INTO part_stock (part_id, warehouse_id, quantity) VALUES (%s, %s, %s)",
+                (int(part["part_id"]), default_id, int(part["quantity"] or 0)),
+            )
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -378,6 +502,7 @@ MIGRATIONS = (
     ("006_projects_code", _migration_006_projects_code),
     ("007_project_components", _migration_007_project_components),
     ("008_product_stock", _migration_008_product_stock),
+    ("009_warehouses", _migration_009_warehouses),
 )
 
 

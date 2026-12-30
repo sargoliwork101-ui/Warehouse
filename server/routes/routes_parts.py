@@ -27,6 +27,7 @@ from server.core.parts_query import (
     parse_include_counts,
     parse_pagination,
 )
+from server.core.warehouses import resolve_entry_warehouse
 from server.routes.routes_common import current_username, get_current_jalali_date
 
 _PART_WRITE_COLUMNS = (
@@ -238,6 +239,13 @@ def register_parts_routes(app, server_state):
             cursor = conn.cursor(dictionary=True)
             try:
                 conn.start_transaction()
+                # [۰.۱۹۰] انبار ورود و آدرسش: اگر انبار مشخص نشود انبار پیش‌فرض استفاده می‌شود
+                warehouse_id, warehouse_error, warehouse_status = resolve_entry_warehouse(
+                    cursor, d.get("warehouse_id"), d.get("location")
+                )
+                if warehouse_error:
+                    conn.rollback()
+                    return jsonify({"success": False, "error": warehouse_error}), warehouse_status
                 # بررسی و قفل قطعه پیش از محاسبه تغییرات
                 if part_id:
                     cursor.execute("SELECT id FROM parts WHERE id = %s FOR UPDATE", (part_id,))

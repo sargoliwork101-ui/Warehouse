@@ -63,6 +63,7 @@ const EntryPage = (props) => {
         linkInput, setLinkInput, duplicates, showDuplicateWarning, mergeCandidates, showMergeSuggestions, mergeResult,
         filteredParts, entrySearch, loadData, categoryOptions,
         vendorOptions, locationOptions, currentConfig,
+        warehouses: warehouseOptions, warehouseId, setWarehouseId,
         handleChange, preventNonNumeric, handleAddLink, handleRemoveLink,
         handleSubmit, handleFinalSubmit, handleEdit, handleCopy, handleDelete,
         resetForm, getLabel, isVisible,
@@ -254,6 +255,20 @@ const EntryPage = (props) => {
                                 <NexusInput label="قیمت دلار (تومان) *" value={formData.usd_rate} onChange={e => handleChange('usd_rate', e.target.value)} disabled={!serverStatus} error={errors.usd_rate} className="flex-1" />
                             </div>
                             <div className="flex gap-3">
+                                <div className="flex flex-col flex-1">
+                                    <label className="text-xs mb-1 block font-medium text-gray-400">انبار</label>
+                                    <select
+                                        value={warehouseId || ''}
+                                        onChange={e => { const next = e.target.value; setWarehouseId(next); handleChange('location', ''); }}
+                                        disabled={!serverStatus || !warehouseOptions || warehouseOptions.length === 0}
+                                        className="nexus-input w-full px-3 py-2 text-sm appearance-none cursor-pointer"
+                                        dir="rtl"
+                                    >
+                                        {(warehouseOptions || []).filter(w => w.is_active).map(w => (
+                                            <option key={`entry-wh-${w.id}`} value={w.id}>{w.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
                                 <NexusSelect label={getLabel('location', 'آدرس نگهداری')} value={formData.location} onChange={e => handleChange('location', e.target.value)} options={locationOptions} disabled={!serverStatus} error={errors.location} className="flex-1" />
                                 <NexusSelect label="نام فروشنده *" value={formData.vendor_name} onChange={e => handleChange('vendor_name', e.target.value)} options={vendorOptions} disabled={!serverStatus} error={errors.vendor_name} className="flex-1" />
                             </div>

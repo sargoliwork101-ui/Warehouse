@@ -84,6 +84,9 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
         setRenameModal, setAddCategoryModal, setDeleteCategoryModal, setDeleteItemModal // برای بستن دستی
     } = window.useAdminManagementLogic({ globalConfig, onConfigUpdate });
     const [previewOpen, setPreviewOpen] = useState(false);
+    // [۰.۱۹۰] دو بخش جدا: دسته‌بندی‌ها و انبارها (آدرس‌های هر انبار)
+    const [activeSection, setActiveSection] = useState('categories');
+    const notify = window.useNotify ? window.useNotify() : { show: () => {} };
     useEscapeClose(previewOpen, () => setPreviewOpen(false));
 
     // ------------------------------------------------------------------------------------------------
@@ -205,11 +208,17 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
             />
             
             {/* هدر صفحه */}
-            <header className="h-16 flex justify-between items-center shrink-0">
-                <h2 className="text-2xl font-bold text-white">مدیریت لیست‌ها و دسته‌بندی‌ها</h2>
-                <button onClick={handleSave} className="bg-nexus-success hover:bg-emerald-600 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-lg transition"><i data-lucide="save" className="w-4 h-4"></i> ذخیره همه تغییرات</button>
+            <header className="h-16 flex justify-between items-center shrink-0 gap-4">
+                <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl p-1">
+                    <button onClick={() => setActiveSection('categories')} className={`px-4 py-2 rounded-lg text-sm font-bold transition ${activeSection === 'categories' ? 'bg-nexus-primary text-white' : 'text-gray-400 hover:text-white'}`}>دسته‌بندی‌ها</button>
+                    <button onClick={() => setActiveSection('warehouses')} className={`px-4 py-2 rounded-lg text-sm font-bold transition ${activeSection === 'warehouses' ? 'bg-nexus-primary text-white' : 'text-gray-400 hover:text-white'}`}>انبارها</button>
+                </div>
+                {activeSection === 'categories' && (
+                    <button onClick={handleSave} className="bg-nexus-success hover:bg-emerald-600 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-lg transition"><i data-lucide="save" className="w-4 h-4"></i> ذخیره همه تغییرات</button>
+                )}
             </header>
 
+            {activeSection === 'categories' && (
             <div className="flex-1 grid grid-cols-12 gap-6 min-h-0">
                 {/* ---------------------------------------------------------------------------------- */}
                 {/* [تگ: سایدبار دسته‌ها]                                                            */}
@@ -364,6 +373,12 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                     )}
                 </div>
             </div>
+            )}
+            {activeSection === 'warehouses' && (
+                <div className="flex-1 min-h-0">
+                    <window.AdminWarehouses notify={notify} />
+                </div>
+            )}
         </div>
     );
 };

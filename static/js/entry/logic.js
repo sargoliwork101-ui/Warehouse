@@ -41,6 +41,8 @@ const getPartCode = (p, globalConfig) => {
 
 const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [], onSaved }) => {
     const [formData, setFormData] = useState(() => createEmptyEntryForm());
+    // [۰.۱۹۰] انبار ورود: اول انبار، بعد آدرس. بدون انتخاب کاربر، انبار پیش‌فرض می‌آید.
+    const [warehouses, setWarehouses] = useState([]); const [warehouseId, setWarehouseId] = useState(""); const [warehouseLocations, setWarehouseLocations] = useState([]);
     const currentConfig = (globalConfig?.[formData.type]) ? globalConfig[formData.type] : (globalConfig?.["Resistor"]) || { units: [], paramOptions: [], packages: [], techs: [], icon: 'circle', label: 'Unknown', prefix: 'PRT' };
     const [partsList, setPartsList] = useState([]);
     const [totalPartsCount, setTotalPartsCount] = useState(0);
@@ -227,13 +229,15 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return names;
     }, [contacts, formData.vendor_name]);
 
+    // [۰.۱۹۰] انبار انتخاب‌شده و آدرس‌های مخصوص همان انبار (بدون انتخاب: انبار پیش‌فرض)
+    useEffect(() => { if (typeof fetchAPI !== 'function') return; fetchAPI('/warehouses').then(res => { if (!res.ok || !Array.isArray(res.data)) return; setWarehouses(res.data); const preferred = res.data.find(w => w.is_default) || res.data[0]; setWarehouseId(prev => prev || (preferred ? preferred.id : "")); }).catch(() => {}); }, []);
+    useEffect(() => { if (!warehouseId || typeof fetchAPI !== 'function') { setWarehouseLocations([]); return; } fetchAPI(`/warehouses/${warehouseId}/locations`).then(res => setWarehouseLocations(res.ok && Array.isArray(res.data) ? res.data.map(r => r.name) : [])).catch(() => setWarehouseLocations([])); }, [warehouseId]);
     const locationOptions = useMemo(() => {
-        const generalConfig = globalConfig?.["General"];
-        const rawLocs = generalConfig?.locations;
-        const sharedLocs = Array.isArray(rawLocs) ? [...rawLocs] : [];
-        if (formData.location && !sharedLocs.includes(formData.location)) sharedLocs.push(formData.location);
-        return sharedLocs;
-    }, [globalConfig, formData.location]);
+        const shared = globalConfig?.["General"]?.locations;
+        const options = [...(warehouseLocations.length > 0 ? warehouseLocations : (Array.isArray(shared) ? shared : []))];
+        if (formData.location && !options.includes(formData.location)) options.push(formData.location);
+        return options;
+    }, [globalConfig, formData.location, warehouseLocations]);
 
     useLucide([filteredParts.length, formData.type, duplicates.length, mergeCandidates.length, activeFilterPopup, specConditions.length]);
 
@@ -342,25 +346,21 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             if (!confirmed) return;
             setAllowDuplicateNewPart(true);
         }
-        setShowSummary(true);
-    };
+        setShowSummary(true); };
 
     const resetForm = useCallback((keepType = true) => {
         mergeCacheRef.current.clear();   // بعد از ذخیره، قطعه‌ها عوض شده‌اند و کش قبلی کهنه است
         const nextType = keepType ? formData.type : "Resistor";
         const typeConfig = globalConfig?.[nextType] || globalConfig?.["Resistor"] || {};
         const defUnit = (typeConfig.units && typeConfig.units[0]) || "";
-        setFormData(createEmptyEntryForm(nextType, defUnit));
-        setLinkInput("");
-        setAllowDuplicateNewPart(false);
-        setErrors({});
+        setFormData(createEmptyEntryForm(nextType, defUnit)); setLinkInput(""); setAllowDuplicateNewPart(false); setErrors({});
     }, [formData.type, globalConfig]);
 
     const handleFinalSubmit = async () => {
         let fullVal = formData.val;
         if(formData.unit && formData.unit !== "-") fullVal += formData.unit;
 
-        const payload = { ...formData, force_new_part: allowDuplicateNewPart === true, val: fullVal, qty: Number(formData.qty) || 0, min_qty: Number(formData.min_qty), price: String(formData.price_toman).replace(/,/g, ''), usd_rate: String(formData.usd_rate).replace(/,/g, ''), username: user.username , invoice_number: formData.invoice_number};
+        const payload = { ...formData, warehouse_id: warehouseId || null, force_new_part: allowDuplicateNewPart === true, val: fullVal, qty: Number(formData.qty) || 0, min_qty: Number(formData.min_qty), price: String(formData.price_toman).replace(/,/g, ''), usd_rate: String(formData.usd_rate).replace(/,/g, ''), username: user.username , invoice_number: formData.invoice_number};
         try { 
             const { ok, data } = await fetchAPI('/save', { method: 'POST', body: payload });
             // [۰.۱۸۴] پیام تایید از پاسخ سرور ساخته می‌شود (کد انبار، موجودی قبل/بعد، نوع عملیات)؛
@@ -481,6 +481,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         duplicates, showDuplicateWarning, mergeCandidates, showMergeSuggestions, mergeResult, filteredParts, totalPartsCount, filteredTotal, hasMoreParts, isLoadingMore, loadMoreParts,
         entrySearch, loadData, categoryOptions,
         vendorOptions, locationOptions,
+        warehouses, warehouseId, setWarehouseId,
         currentConfig,
         handleChange, preventNonNumeric,
         handleAddLink, handleRemoveLink,

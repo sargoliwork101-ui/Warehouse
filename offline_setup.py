@@ -25,7 +25,7 @@ SOURCE_FILES = ('warehouse_app.py', 'offline_setup.py', 'reset_users.py',
                 'server/core/purchase_excel.py', 'server/core/print_settings.py',
                 'server/core/db_migrations.py',
                 'server/core/parts_query.py', 'server/core/project_codes.py',
-                'server/core/project_rollup.py', 'server/core/product_stock.py',
+                'server/core/project_rollup.py', 'server/core/product_stock.py', 'server/core/warehouses.py',
                 'server/core/services.py', 'server/core/usd_sources.py',
                 'server/core/license_guard.py', 'server/core/_public_key.py',
                 'server/core/_vendor_config.py',
@@ -33,7 +33,7 @@ SOURCE_FILES = ('warehouse_app.py', 'offline_setup.py', 'reset_users.py',
                 'server/routes/routes.py', 'server/routes/routes_common.py',
                 'server/routes/routes_auth.py', 'server/routes/routes_setup.py', 'server/routes/routes_parts.py',
                 'server/routes/routes_entry_receipts.py', 'server/routes/routes_projects.py',
-                'server/routes/routes_admin.py', 'server/routes/routes_backup.py',
+                'server/routes/routes_admin.py', 'server/routes/routes_warehouses.py', 'server/routes/routes_backup.py',
                 'server/routes/routes_print_settings.py')
 CLEAN_DB_CONFIG = "DB_CONFIG = {'host': '127.0.0.1', 'user': 'root', " \
                   "'database': 'HY', 'port': 3306, 'charset': 'utf8mb4', " \

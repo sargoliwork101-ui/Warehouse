@@ -20,6 +20,7 @@ static/libs/tailwind.js
 static/logo.png
 static/themes.css
 static/compiled/admin/backup.js
+static/compiled/admin/warehouses.js
 static/compiled/admin/logic.js
 static/compiled/admin/main.js
 static/compiled/admin/page.js

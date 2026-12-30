@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.189 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.190 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -333,6 +333,46 @@ def init_db():
             FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
         
+        # ۱۰ [۰.۱۹۰] دادهٔ پایهٔ انبارها: انبار، آدرس‌های هر انبار، و موجودی/سندهای هر قلم در هر انبار
+        cursor.execute('''CREATE TABLE IF NOT EXISTS warehouses (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(64) NOT NULL,
+            note VARCHAR(255),
+            is_default TINYINT DEFAULT 0,
+            is_active TINYINT DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
+        cursor.execute('''CREATE TABLE IF NOT EXISTS warehouse_locations (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            warehouse_id INT NOT NULL,
+            name VARCHAR(64) NOT NULL,
+            sort_order INT DEFAULT 0,
+            UNIQUE KEY uniq_warehouse_location (warehouse_id, name),
+            FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
+        cursor.execute('''CREATE TABLE IF NOT EXISTS part_stock (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            part_id INT NOT NULL,
+            warehouse_id INT NOT NULL,
+            quantity INT NOT NULL DEFAULT 0,
+            UNIQUE KEY uniq_part_warehouse (part_id, warehouse_id),
+            FOREIGN KEY (part_id) REFERENCES parts(id) ON DELETE CASCADE,
+            FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
+        cursor.execute('''CREATE TABLE IF NOT EXISTS stock_moves (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            part_id INT,
+            warehouse_id INT,
+            kind VARCHAR(16) NOT NULL,
+            quantity INT NOT NULL,
+            note VARCHAR(255),
+            username VARCHAR(64),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
         # ----------------------------------------------------------------------
 
         # --- بخش مهاجرت داده‌ها (مدیریت تغییرات در نسخه‌های جدید) ---
