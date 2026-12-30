@@ -81,6 +81,9 @@ const EntryPage = (props) => {
 
     const visibleParts = filteredParts;
 
+    // [۰.۱۹۷] همان کادر جست‌وجو پروژه‌ها را هم پیدا می‌کند؛ ورود محصول از همین صفحه انجام می‌شود.
+    const projectEntry = window.useProjectEntry({ tokens: entrySearchTokens, codeFilter });
+
     // بارگذاری خودکار ۱۰۰ تای بعدی فقط از اسکرول داخلی لیست قطعات داخل کارت.
     useEffect(() => {
         const scroller = listScrollRef.current;
@@ -391,6 +394,7 @@ const EntryPage = (props) => {
 
                                 <div ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1 min-h-0" onScroll={handleListScroll}>
                                 <div className="entry-list-rows p-2 space-y-0.5">
+                                    <window.EntryProjectRows rows={projectEntry.rows} warehouses={warehouseOptions} onReceive={projectEntry.receive} />
                                     {visibleParts.length > 0 ? (
                                         visibleParts.map(p => {
                                             const pCode = getPartCode(p, globalConfig);

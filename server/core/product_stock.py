@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.189
+# نسخه: 0.197
 # فایل: server/core/product_stock.py
 #
 # توضیحات کلی فایل:
@@ -77,11 +77,14 @@ def list_moves(cursor, project_id: int, limit: int = 50) -> list[dict]:
     return moves
 
 
-def add_receipt(cursor, project_id: int, quantity: Any, note: Any, username: str) -> tuple[dict | None, str | None, int]:
+def add_receipt(cursor, project_id: int, quantity: Any, note: Any, username: str,
+                warehouse_name: str = "") -> tuple[dict | None, str | None, int]:
     """ثبت دستی «ورود محصول به انبار».
 
     خروجی: (نتیجه, پیام خطای فارسی, کد وضعیت HTTP). هیچ موجودی خودکاری ساخته نمی‌شود و
     موجودی انبار قطعات (`parts.quantity`) هم دست نمی‌خورد.
+    `warehouse_name` (۰.۱۹۷) در متن سند می‌آید تا در تاریخچه معلوم باشد کالا در کدام
+    انبار تحویل گرفته شد؛ موجودی محصول هنوز کل است (تفکیک انبار در فاز ۲).
     """
     amount = as_positive_int(quantity)
     if amount is None:
@@ -95,7 +98,12 @@ def add_receipt(cursor, project_id: int, quantity: Any, note: Any, username: str
     if not code:
         return None, "این پروژه هنوز کد محصول ندارد؛ اول کد را ثبت کنید تا موجودی‌اش حساب شود.", 400
 
-    clean_note = str(note or "").strip()[:255] or "ورود محصول به انبار"
+    clean_note = str(note or "").strip()[:200]
+    place = str(warehouse_name or "").strip()[:50]
+    if place:
+        clean_note = (f"{clean_note} · انبار: {place}" if clean_note else f"ورود محصول به انبار «{place}»")[:255]
+    if not clean_note:
+        clean_note = "ورود محصول به انبار"
     cursor.execute(
         "INSERT INTO product_moves (project_id, kind, quantity, note, username) VALUES (%s, %s, %s, %s, %s)",
         (project_id, "in", amount, clean_note, str(username or "")[:64]),

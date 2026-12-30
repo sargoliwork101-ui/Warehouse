@@ -33,14 +33,28 @@ def register_projects_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
+            # [۰.۱۹۷] انبار روی سند ثبت می‌شود (موجودی محصول هنوز کل است؛ تفکیک انبار در فاز ۲)
+            warehouse_id, warehouse_error, warehouse_status = resolve_entry_warehouse(
+                cursor, data.get("warehouse_id"), ""
+            )
+            if warehouse_error:
+                conn.rollback()
+                return jsonify({"success": False, "error": warehouse_error}), warehouse_status
+            cursor.execute("SELECT name FROM warehouses WHERE id=%s", (warehouse_id,))
+            warehouse_row = cursor.fetchone() or {}
+            warehouse_name = (warehouse_row.get("name") if isinstance(warehouse_row, dict) else None) or ""
+            # نام انبار فقط وقتی روی سند می‌آید که کاربر خودش انبار را انتخاب کرده باشد؛
+            # ثبت‌های قبلی (بدون انبار) متن سندشان دست‌نخورده می‌ماند.
+            note_warehouse = warehouse_name if data.get("warehouse_id") not in (None, "") else ""
             result, error, status = add_receipt(
-                cursor, project_id, data.get("quantity"), data.get("note"), current_username()
+                cursor, project_id, data.get("quantity"), data.get("note"), current_username(),
+                warehouse_name=note_warehouse,
             )
             if error:
                 conn.rollback()
                 return jsonify({"success": False, "error": error}), status
             conn.commit()
-            return jsonify({"success": True, **result})
+            return jsonify({"success": True, **result, "warehouse": {"id": warehouse_id, "name": warehouse_name}})
         except Exception as exc:  # noqa: BLE001 - پیام فارسی برای کاربر
             try:
                 conn.rollback()
@@ -48,6 +62,43 @@ def register_projects_routes(app, server_state):
                 pass
             print("Product stock error:", exc)
             return jsonify({"success": False, "error": "ثبت ورود محصول انجام نشد؛ دوباره تلاش کنید."}), 500
+        finally:
+            cursor.close(); conn.close()
+
+    @app.route('/api/projects/search', methods=['GET'])
+    def search_projects():
+        """جست‌وجوی پروژه‌ها با نام یا کد، برای ثبت ورود محصول از همان صفحهٔ ورود قطعه."""
+        query = str(request.args.get("q") or "").strip()
+        try:
+            limit = int(request.args.get("limit") or 12)
+        except (TypeError, ValueError):
+            limit = 12
+        limit = max(1, min(limit, 50))
+        if not query:
+            return jsonify([])
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            like = f"%{query}%"
+            cursor.execute(
+                "SELECT p.id, p.name, p.code, COALESCE(ps.quantity, 0) AS quantity "
+                "FROM projects p LEFT JOIN product_stock ps ON ps.project_id = p.id "
+                "WHERE p.name LIKE %s OR UPPER(COALESCE(p.code, '')) LIKE UPPER(%s) "
+                "ORDER BY (UPPER(COALESCE(p.code, '')) = UPPER(%s)) DESC, p.name ASC "
+                "LIMIT %s",
+                (like, like, query, limit),
+            )
+            rows = cursor.fetchall() or []
+            return jsonify([
+                {
+                    "id": int(row["id"]),
+                    "name": row.get("name") or "",
+                    "code": row.get("code") or "",
+                    "has_code": bool(row.get("code")),
+                    "quantity": int(row.get("quantity") or 0),
+                }
+                for row in rows
+            ])
         finally:
             cursor.close(); conn.close()
 

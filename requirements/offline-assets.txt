@@ -48,6 +48,7 @@ static/compiled/entry/logic.js
 static/compiled/entry/page.js
 static/compiled/entry/parts.js
 static/compiled/entry/receipts-print.js
+static/compiled/entry/project-receive.js
 static/compiled/entry/receipts.js
 static/compiled/entry/search-panel.js
 static/compiled/entry/search.js
