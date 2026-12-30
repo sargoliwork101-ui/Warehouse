@@ -18,6 +18,9 @@ class _FakeCursor:
     def __init__(self, state):
         self.state = state
         self._rows = []
+        # [۰.۱۹۵] کورسر واقعی MySQL بعد از INSERT شناسهٔ ردیف را می‌دهد؛ مهاجرت‌های
+        # انبار (۰۱۲) انبار پیش‌فرض را با همین شناسه برمی‌گردانند، پس فیک هم باید داشته باشد.
+        self.lastrowid = 1
 
     def execute(self, sql, params=None):
         self.state["executed"].append(sql)

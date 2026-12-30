@@ -156,6 +156,16 @@ class WarehouseStockApiTest(FlowBase):
     def part_id(self):
         return self.get("/api/parts").get_json()[0]["id"]
 
+    def reconcile(self):
+        """اجرای تراز روی دیتابیس آزمایشی و برگرداندن تعداد قطعه‌های اصلاح‌شده."""
+        cursor = self.db.cursor(dictionary=True)
+        try:
+            fixed = warehouse_stock.reconcile_with_totals(cursor)
+            self.db.commit()
+            return fixed
+        finally:
+            cursor.close()
+
     def part_code(self):
         return self.get("/api/parts").get_json()[0]["part_code"]
 
@@ -213,6 +223,58 @@ class WarehouseStockApiTest(FlowBase):
         response = self.post("/api/withdraw", {"items": [{"id": part, "qty": 21}]})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.stock_of(part, self.default_id()), 20)
+
+    def test_reconcile_moves_legacy_stock_to_main_warehouse(self):
+        """سناریوی صاحب پروژه: قطعه ۱۹ عددی، هیچ ردیف انباری ندارد → همه‌اش در انبار اصلی."""
+        self.add_part(qty=19)
+        part = self.part_id()
+        self.db.raw.execute("DELETE FROM part_stock WHERE part_id=?", (part,))
+        self.db.raw.execute("UPDATE parts SET quantity=19 WHERE id=?", (part,))
+        self.db.commit()
+        self.assertEqual(self.get(f"/api/parts/{part}/stock").get_json()["total"], 0)
+        fixed = self.reconcile()
+        self.assertGreaterEqual(fixed, 1)
+        body = self.get(f"/api/parts/{part}/stock").get_json()
+        self.assertEqual(body["total"], 19)
+        main_row = [w for w in body["warehouses"] if w["is_default"]][0]
+        self.assertEqual(main_row["quantity"], 19)
+        self.assertEqual(self.get("/api/parts").get_json()[0]["quantity"], 19)
+
+    def test_reconcile_is_idempotent(self):
+        self.add_part(qty=7)
+        self.db.raw.execute("DELETE FROM part_stock")
+        self.db.commit()
+        self.reconcile()
+        self.assertEqual(self.reconcile(), 0)
+
+    def test_reconcile_writes_opening_document(self):
+        self.add_part(qty=4)
+        part = self.part_id()
+        self.db.raw.execute("DELETE FROM part_stock WHERE part_id=?", (part,))
+        self.db.raw.execute("UPDATE parts SET quantity=4 WHERE id=?", (part,))
+        self.db.commit()
+        self.reconcile()
+        kinds = [row[0] for row in self.db.raw.execute(
+            "SELECT kind FROM stock_moves WHERE part_id=? ORDER BY id", (part,)).fetchall()]
+        self.assertEqual(kinds[-1], "opening")
+
+    def test_reconcile_trims_extra_warehouse_stock(self):
+        """اگر جمع انبارها از عدد کل بیشتر باشد، مازاد برداشته می‌شود (هیچ عددی منفی نمی‌ماند)."""
+        self.add_part(qty=5)
+        part = self.part_id()
+        self.db.raw.execute("UPDATE parts SET quantity=5 WHERE id=?", (part,))
+        self.db.raw.execute("UPDATE part_stock SET quantity=9 WHERE part_id=?", (part,))
+        self.db.commit()
+        self.reconcile()
+        body = self.get(f"/api/parts/{part}/stock").get_json()
+        self.assertEqual(body["total"], 5)
+        self.assertTrue(all(w["quantity"] >= 0 for w in body["warehouses"]))
+
+    def test_stock_to_main_warehouse_migration_is_registered(self):
+        import server.core.db_migrations as migrations
+        names = [name for name, _ in migrations.MIGRATIONS]
+        self.assertIn("012_stock_to_main_warehouse", names)
+        self.assertEqual(names[-1], "012_stock_to_main_warehouse")
 
     def test_transfer_moves_stock_between_warehouses(self):
         branch = self.create_warehouse("شعبه")
@@ -389,6 +451,13 @@ class WarehouseStockStructureTest(unittest.TestCase):
         self.assertIn("/static/js/projects/deduct-warehouse.js", self.read("index.html"))
         self.assertIn("static/compiled/projects/deduct-warehouse.js",
                       self.read("requirements/offline-assets.txt"))
+
+    def test_breakdown_card_is_cached_and_floating(self):
+        source = self.read("static/js/core/stock-breakdown.js")
+        self.assertIn("__stockBreakdownCache", source)      # باز شدن فوری از حافظه
+        self.assertIn("onMouseEnter={prefetch}", source)     # خواندن از قبل
+        self.assertIn("position: 'fixed'", source)           # جا نگرفتن روی قیمت واحد
+        self.assertNotIn("absolute z-50 mt-1 right-0", source)
 
     def test_warehouse_page_has_transfer_panel(self):
         source = self.read("static/js/admin/warehouses.js")

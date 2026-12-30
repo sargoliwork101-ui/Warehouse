@@ -13,9 +13,10 @@ import hashlib
 import json
 import logging
 import re
+from datetime import datetime
 from typing import Any
 
-from server.core.warehouse_stock import opening_balances
+from server.core.warehouse_stock import opening_balances, reconcile_with_totals
 from server.core.warehouses import import_legacy_addresses
 
 logger = logging.getLogger(__name__)
@@ -540,6 +541,24 @@ def _migration_011_legacy_addresses(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_012_stock_to_main_warehouse(conn, is_mysql: bool) -> None:
+    """موجودی قبلی در «انبار اصلی» (۰.۱۹۵).
+
+    چرا: در برخی نصب‌ها تراز افتتاحیهٔ مهاجرت ۰.۱۹۱ انجام نشده بود و کاربر روی عدد
+    موجودی کلیک می‌کرد و در همهٔ انبارها صفر می‌دید. این مهاجرت یک‌بار همهٔ موجودی
+    قبلی را در انبار اصلی می‌نشاند (با سند `opening`) و اگر جمع انبارها از عدد کل
+    بیشتر بود، مازاد را برمی‌دارد. بعد از این، جمع انبارها همیشه = عدد لیست است.
+    """
+    cursor = conn.cursor()
+    try:
+        fixed = reconcile_with_totals(cursor, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        conn.commit()
+        if fixed:
+            print(f"[MIGRATION] 012_stock_to_main_warehouse: {fixed} part(s) moved into main warehouse")
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -552,6 +571,7 @@ MIGRATIONS = (
     ("009_warehouses", _migration_009_warehouses),
     ("010_warehouse_stock", _migration_010_warehouse_stock),
     ("011_legacy_addresses", _migration_011_legacy_addresses),
+    ("012_stock_to_main_warehouse", _migration_012_stock_to_main_warehouse),
 )
 
 

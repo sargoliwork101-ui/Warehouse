@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.194
+# نسخه: 0.195
 # فایل: server/core/warehouse_stock.py
 #
 # توضیحات کلی فایل:
@@ -224,6 +224,74 @@ def breakdown(cursor, part_id: int) -> dict:
             "location": _value(row, "location") or "",
         })
     return {"part_id": int(part_id), "total": total, "warehouses": warehouses}
+
+
+def _set_quantity(cursor, part_id: int, warehouse_id: int, quantity: int) -> None:
+    """نوشتن موجودی یک انبار (ردیف بساز یا به‌روز کن)."""
+    if _has_row(cursor, part_id, warehouse_id):
+        cursor.execute(
+            "UPDATE part_stock SET quantity=%s WHERE part_id=%s AND warehouse_id=%s",
+            (int(quantity), int(part_id), int(warehouse_id)),
+        )
+    else:
+        cursor.execute(
+            "INSERT INTO part_stock (part_id, warehouse_id, quantity) VALUES (%s, %s, %s)",
+            (int(part_id), int(warehouse_id), int(quantity)),
+        )
+
+
+def _warehouse_order(cursor, default_id: int) -> list[int]:
+    """انبار پیش‌فرض اول، بقیه به ترتیب شناسه."""
+    cursor.execute("SELECT id FROM warehouses ORDER BY id")
+    ids = []
+    for row in (cursor.fetchall() or []):
+        warehouse_id = int(_value(row, "id", 0) or 0)
+        if warehouse_id and warehouse_id != int(default_id):
+            ids.append(warehouse_id)
+    return [int(default_id)] + ids
+
+
+def reconcile_with_totals(cursor, created_at: str = "") -> int:
+    """تراز موجودی: جمع انبارها را با عدد کل هر قطعه یکی می‌کند.
+
+    چرا: تا ۰.۱۹۴ اگر تراز افتتاحیه انجام نشده بود، عدد لیست (جمع قطعه) از تفکیک
+    انبارها می‌افتاد و کاربر «۰ در همهٔ انبارها» می‌دید. این تابع اختلاف را در
+    «انبار اصلی» می‌نشاند و برایش سند `opening` می‌گذارد؛ اگر جمع انبارها بیشتر از
+    عدد کل باشد، از انبار اصلی (و بعد بقیه) کم می‌کند تا هیچ عددی منفی نشود.
+    """
+    default_id = ensure_default_warehouse(cursor)
+    cursor.execute("SELECT id, quantity FROM parts")
+    parts = cursor.fetchall() or []
+    fixed = 0
+    for part in parts:
+        part_id = int(_value(part, "id", 0) or 0)
+        if not part_id:
+            continue
+        target = int(_value(part, "quantity", 1) or 0)
+        difference = target - total_in_stock(cursor, part_id)
+        if difference == 0:
+            continue
+        if difference > 0:
+            current = quantity_in(cursor, part_id, default_id)
+            _set_quantity(cursor, part_id, default_id, current + difference)
+            record_move(cursor, part_id, default_id, difference, "opening",
+                        DEFAULT_WAREHOUSE_NAME, "", "تراز موجودی قبلی در انبار اصلی", created_at)
+            fixed += 1
+            continue
+        remaining = -difference
+        for warehouse_id in _warehouse_order(cursor, default_id):
+            have = quantity_in(cursor, part_id, warehouse_id)
+            take = min(have, remaining)
+            if take <= 0:
+                continue
+            _set_quantity(cursor, part_id, warehouse_id, have - take)
+            record_move(cursor, part_id, warehouse_id, -take, "adjust",
+                        DEFAULT_WAREHOUSE_NAME, "", "تراز منفی موجودی انبارها", created_at)
+            remaining -= take
+            if remaining == 0:
+                break
+        fixed += 1 if remaining == 0 else 0
+    return fixed
 
 
 def opening_balances(cursor, created_at: str = "") -> int:
