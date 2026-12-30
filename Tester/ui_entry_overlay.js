@@ -48,13 +48,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     }
     throw new Error('timeout waiting for: ' + label);
   };
+  // [۰.۲۰۱] کادر کد: سه حرف قفل (از دستهٔ قطعه) + ۹ رقم خالی؛ خالی‌بودن یعنی ساخت خودکار روی سرور.
   const assertPendingCode = (scope) => {
     const label = [...scope.querySelectorAll('span')].find(x => x.textContent.trim() === 'کد ۱۲ کاراکتری:');
     assert(label, 'new-part code label missing');
-    const value = label.nextElementSibling;
-    assert(value, 'new-part code value missing');
-    assert.strictEqual(value.textContent.trim(), 'کد پس از ذخیره ساخته می‌شود', 'new-part code must explain server-side generation');
-    assert.strictEqual(value.getAttribute('dir'), 'rtl', 'Persian pending message must use RTL direction');
+    const badge = label.parentElement;
+    const prefix = badge.querySelector('[data-testid="part-code-prefix"]');
+    const digits = badge.querySelector('[data-testid="part-code-digits"]');
+    assert(prefix, 'locked three-letter prefix missing');
+    assert.strictEqual(prefix.tagName, 'SPAN', 'three-letter prefix must not be an editable box');
+    assert.strictEqual(prefix.textContent.trim(), 'PRT', 'three-letter prefix must come from the part category');
+    assert(digits, 'nine-digit code input missing');
+    assert.strictEqual(digits.tagName, 'INPUT', 'nine digits must be typed by the user');
+    assert.strictEqual(digits.value, '', 'new part must start with empty digits so the server generates the code');
+    assert.strictEqual(digits.getAttribute('placeholder'), '۹ رقم', 'empty digit box must say what to type');
+    assert(badge.textContent.includes('خالی = خودکار'), 'code badge must explain that empty digits means automatic code');
   };
 
   // ۱. ورود و رفتن به صفحه ورود قطعه
@@ -192,7 +200,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   row.dispatchEvent(new w.MouseEvent('dblclick', { bubbles: true }));
   const editOv = await waitFor(() => d.querySelector('[data-testid="entry-form-overlay"]'), 'edit overlay open after double click');
   assert(editOv.textContent.includes('ویرایش قطعه'), 'edit title missing');
-  assert(editOv.textContent.includes('RES000000001'), 'part code preview missing in edit mode');
+  const editPrefix = editOv.querySelector('[data-testid="part-code-prefix"]');
+  const editDigits = editOv.querySelector('[data-testid="part-code-digits"]');
+  assert(editPrefix && editDigits, 'code box missing in edit mode');
+  assert.strictEqual(editPrefix.textContent.trim(), 'RES', 'edit mode must show the part own prefix as locked');
+  assert.strictEqual(editDigits.value, '000000001', 'edit mode must show the existing digits for editing');
+  assert.strictEqual(editDigits.disabled, false, 'digits must be editable in edit mode');
   const editUnit = await checkFullDropdown(editOv, 'واحد', ['R', 'k', 'M']);
   editUnit.inp.blur();
   await wait(250);
@@ -238,9 +251,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert.strictEqual(copyQtyInp.value, '', 'copy form quantity must start empty so stock is not duplicated by accident');
   const copyPriceInp = [...copyOv.querySelectorAll('label')].find(l => l.textContent.includes('قیمت قطعه')).parentElement.querySelector('input');
   assert.strictEqual(copyPriceInp.value, '1,500', 'copy form must carry the source price');
-  const copyVendorSel = [...copyOv.querySelectorAll('label')].find(l => l.textContent.includes('نام فروشنده')).parentElement.querySelector('select');
-  assert(copyVendorSel, 'copy vendor select missing');
-  assert.strictEqual(copyVendorSel.value, 'فروشنده تست', 'copy form must carry the source vendor');
+  // [۰.۲۰۱] نام فروشنده هم کادر جست‌وجوپذیر است (input)، نه لیست کشویی بسته.
+  const copyVendorInp = [...copyOv.querySelectorAll('label')].find(l => l.textContent.includes('نام فروشنده')).parentElement.querySelector('input');
+  assert(copyVendorInp, 'copy vendor field missing');
+  assert.strictEqual(copyVendorInp.value, 'فروشنده تست', 'copy form must carry the source vendor');
   const copyDesc = copyOv.querySelector('[aria-label="توضیحات قطعه"]');
   assert(copyDesc, 'copy description field missing');
   assert.strictEqual(copyDesc.value, 'دقیق و کم‌مصرف', 'copy form must carry the source description');

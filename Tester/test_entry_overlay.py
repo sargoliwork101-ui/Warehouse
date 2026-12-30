@@ -13,6 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / 'static' / 'js' / 'entry' / 'page.jsx'
 LOGIC = ROOT / 'static' / 'js' / 'entry' / 'logic.js'
+CODE_EDITOR = ROOT / 'static' / 'js' / 'entry' / 'code-editor.js'
+# در VM فقط نسخهٔ پیش‌کامپایل‌شده اجرا می‌شود (فایل منبع JSX دارد و node خالی آن را نمی‌خواند).
+CODE_EDITOR_COMPILED = ROOT / 'static' / 'compiled' / 'entry' / 'code-editor.js'
 SEARCH = ROOT / 'static' / 'js' / 'entry' / 'search.js'
 SEARCH_PANEL = ROOT / 'static' / 'js' / 'entry' / 'search-panel.jsx'
 RECEIPTS = ROOT / 'static' / 'js' / 'entry' / 'receipts.jsx'
@@ -191,8 +194,8 @@ class EntryOverlayStructureTest(unittest.TestCase):
                       'در صورت تغییر فرم، بستن نباید بدون تأیید کاربر اطلاعات را پاک کند')
         self.assertIn('entry-overlay-footer', page,
                       'فوتر دکمهٔ ذخیره باید همیشه پایین صفحهٔ ورود ثابت بماند')
-        self.assertIn('getPartCode(formData, globalConfig)', page,
-                      'پیش‌نمایش کد ۱۲ کاراکتری در بالای صفحهٔ ورود باید نمایش داده شود')
+        self.assertIn('<window.PartCodeEditor', page,
+                      'کادر کد ۱۲ کاراکتری (سه حرف قفل + ۹ رقم) باید بالای صفحهٔ ورود باشد')
         self.assertIn('<window.GuideHelp section="entry" label="ورود قطعه" />', page)
         self.assertIn('entry-form-scroll', page,
                       'کلاس اسکرول فرم باید روی بدنهٔ فرم داخل صفحهٔ بازشونده بماند')
@@ -239,9 +242,9 @@ class EntryOverlayStructureTest(unittest.TestCase):
         parts = _read(ROOT / 'static' / 'js' / 'entry' / 'parts.js')
         message = 'کد پس از ذخیره ساخته می‌شود'
         self.assertIn(message, logic)
-        self.assertIn('getPartCode(formData, globalConfig)', page)
+        self.assertIn('<window.PartCodeEditor', page, 'کادر کد تازه باید در فرم باشد')
+        self.assertIn('خالی = خودکار', page, 'فرم باید بگوید رقم خالی یعنی ساخت خودکار')
         self.assertIn('getPartCode(data, globalConfig)', parts)
-        self.assertIn("dir={isCodePending ? 'rtl' : 'ltr'}", page)
         self.assertIn("dir={isCodePending ? 'rtl' : 'ltr'}", parts)
 
         # اجرای تابع واقعی: فرم تازه پیام می‌دهد، ولی کد ذخیره‌شده و حالت قدیمی
@@ -253,6 +256,8 @@ class EntryOverlayStructureTest(unittest.TestCase):
         const context = { window: {}, React: {} };
         vm.createContext(context);
         vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context);
+        // [۰.۲۰۱] جزئیات کد به entry/code-editor.js منتقل شد؛ همان فایل هم در این بستر لود می‌شود.
+        vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
         const getPartCode = context.window.getPartCode;
         const config = { Transistor: { prefix: 'TRA' } };
         assert.strictEqual(getPartCode({ id: null, part_code: '', type: 'Transistor' }, config), 'کد پس از ذخیره ساخته می‌شود');
@@ -260,7 +265,8 @@ class EntryOverlayStructureTest(unittest.TestCase):
         assert.strictEqual(getPartCode({ id: 7, part_code: '', type: 'Transistor' }, config), 'TRA000000007');
         assert.strictEqual(getPartCode({ id: 7, part_code: 'TRA000000007', type: 'Transistor' }, config), 'TRA000000007');
         """
-        result = subprocess.run(('node', '-e', script, str(LOGIC)), capture_output=True, text=True, timeout=15)
+        result = subprocess.run(('node', '-e', script, str(LOGIC), str(CODE_EDITOR_COMPILED)),
+                                capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_logic_keeps_contract_and_provides_empty_form_and_on_saved(self):

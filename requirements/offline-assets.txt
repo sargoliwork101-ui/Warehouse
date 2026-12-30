@@ -45,6 +45,7 @@ static/compiled/core/ui-components.js
 static/compiled/core/usd-status.js
 static/compiled/core/user-guide.js
 static/compiled/entry/logic.js
+static/compiled/entry/code-editor.js
 static/compiled/entry/page.js
 static/compiled/entry/parts.js
 static/compiled/entry/receipts-print.js

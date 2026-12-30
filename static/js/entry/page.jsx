@@ -172,8 +172,11 @@ const EntryPage = (props) => {
         return () => document.removeEventListener('keydown', onKeyDown);
     }, [isFormOpen, showSummary, requestCloseOverlay]);
 
-    const codePreview = getPartCode(formData, globalConfig);
-    const isCodePending = !formData.id && !formData.part_code;
+    // [۰.۲۰۱] کد قطعه: سه حرف از دستهٔ قطعه (در ویرایش، پیشوند خودِ همان قطعه) و نه رقم دست کاربر.
+    const codeRaw = String(formData.part_code || '').trim().toUpperCase();
+    const codePrefix = (formData.id && /^[A-Z]{3}[0-9]{9}$/.test(codeRaw))
+        ? codeRaw.slice(0, 3)
+        : ((currentConfig && currentConfig.prefix) || 'PRT');
 
     const formOverlay = isFormOpen ? ReactDOM.createPortal(
         <div className="entry-overlay-backdrop" onClick={(e) => { if (e.target === e.currentTarget) requestCloseOverlay(); }}>
@@ -188,7 +191,14 @@ const EntryPage = (props) => {
                         </h2>
                         <div className="flex items-center gap-2 bg-nexus-accent/10 border border-nexus-accent/30 rounded-lg px-3 py-1">
                             <span className="text-[10px] text-nexus-accent font-bold">{formData.id ? 'کد اختصاصی:' : 'کد ۱۲ کاراکتری:'}</span>
-                            <span dir={isCodePending ? 'rtl' : 'ltr'} className={`text-xs font-bold text-white ${isCodePending ? 'font-sans' : 'font-mono ltr'}`}>{codePreview}</span>
+                            <window.PartCodeEditor
+                                prefix={codePrefix}
+                                value={formData.part_code}
+                                onChange={(next) => handleChange('part_code', next)}
+                                disabled={!serverStatus}
+                                error={!!errors.part_code}
+                            />
+                            {!formData.id && <span className="hidden md:inline text-[10px] text-gray-400" title="اگر رقم‌ها را خالی بگذارید، برنامه خودش کد بعدی همین دسته را می‌سازد">خالی = خودکار</span>}
                         </div>
                         <window.GuideHelp section="entry" label="ورود قطعه" />
                     </div>
@@ -272,8 +282,9 @@ const EntryPage = (props) => {
                                         ))}
                                     </select>
                                 </div>
-                                <NexusSelect label={getLabel('location', 'آدرس نگهداری')} value={formData.location} onChange={e => handleChange('location', e.target.value)} options={locationOptions} disabled={!serverStatus} error={errors.location} className="flex-1" />
-                                <NexusSelect label="نام فروشنده *" value={formData.vendor_name} onChange={e => handleChange('vendor_name', e.target.value)} options={vendorOptions} disabled={!serverStatus} error={errors.vendor_name} className="flex-1" />
+                                {/* [۰.۲۰۱] آدرس و نام فروشنده با تایپ جست‌وجو می‌شوند تا لیست‌های طولانی هم سریع پیدا شوند. */}
+                                <SearchableDropdown label={getLabel('location', 'آدرس نگهداری')} value={formData.location} onChange={val => handleChange('location', val)} options={locationOptions} disabled={!serverStatus} error={errors.location} placeholder="تایپ کنید: آدرس این انبار..." />
+                                <SearchableDropdown label="نام فروشنده *" value={formData.vendor_name} onChange={val => handleChange('vendor_name', val)} options={vendorOptions} disabled={!serverStatus} error={errors.vendor_name} placeholder="تایپ کنید: نام فروشنده..." />
                             </div>
                             <div className="flex gap-3 items-end">
                                 <div className="flex-1"><PersianDatePicker label="تاریخ خرید/فاکتور" value={formData.date} onChange={date => handleChange('date', date)} /></div>

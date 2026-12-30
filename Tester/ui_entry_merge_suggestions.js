@@ -156,7 +156,7 @@ const SEED_VOLTAGES = ['6.3V', '10V', '16V', '25V', '35V', '50V', '100V', '250V'
   // ۳) پر شدن پکیج/تکنولوژی/محل ⇒ ردیف «آمادهٔ ادغام» و دکمه روشن
   await pickDropdown(ov, 'پکیج', '0603');
   await pickDropdown(ov, 'تکنولوژی', 'Ceramic (MLCC)');
-  setSelectByLabel(ov, 'آدرس نگهداری', 'کشوی A1');
+  await pickDropdown(ov, 'آدرس نگهداری', 'کشوی A1'); // [۰.۲۰۱] آدرس جست‌وجوپذیر شد
   await waitFor(() => mergeButtons(ov).some(b => !b.disabled), 'merge button enabled when ready');
   assert(mergeButtons(ov).every(b => !b.disabled),
     'همهٔ ردیف‌ها باید آماده باشند: ' + rows(ov).map(r => r.textContent).join(' | '));

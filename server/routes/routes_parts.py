@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.200
+# نسخه: 0.201
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -29,6 +29,7 @@ from server.core.parts_query import (
 )
 import server.core.warehouse_stock as warehouse_stock
 from server.core import product_stock as product_stock_core
+from server.core.part_codes import resolve_part_code
 from server.core.warehouses import ensure_default_warehouse, resolve_entry_warehouse
 from server.routes.routes_common import current_username, get_current_jalali_date
 
@@ -249,18 +250,32 @@ def register_parts_routes(app, server_state):
                     conn.rollback()
                     return jsonify({"success": False, "error": warehouse_error}), warehouse_status
                 # بررسی و قفل قطعه پیش از محاسبه تغییرات
+                old_part_code = ""
                 if part_id:
-                    cursor.execute("SELECT id FROM parts WHERE id = %s FOR UPDATE", (part_id,))
-                    if not cursor.fetchone(): part_id = None
+                    cursor.execute("SELECT id, part_code FROM parts WHERE id = %s FOR UPDATE", (part_id,))
+                    locked_row = cursor.fetchone()
+                    if not locked_row: part_id = None
+                    else: old_part_code = locked_row.get("part_code") or ""
 
                 # تعداد منفی در ثبت، ادغام و ویرایش مجاز نیست.
                 if Decimal(str(d.get("qty") or 0)) < 0:
                     conn.rollback()
                     return jsonify({"success": False, "error": "تعداد یا موجودی قطعه نمی‌تواند منفی باشد."}), 400
 
-                # کد قطعهٔ تازه فقط هنگام درج واقعی ساخته می‌شود (پایین، شاخهٔ ثبت جدا)؛
-                # اگر همین‌جا ساخته شود، هر ادغام/شارژ موجودی یک شمارهٔ کد را بی‌دلیل می‌سوزاند.
-                part_code = d.get("part_code", "")
+                # [۰.۲۰۱] کد قطعه: ۹ رقم دست کاربر، سه حرف از دستهٔ قطعه (از این‌جا دستی عوض نمی‌شود).
+                # کد خالی یعنی «دست نزن»: در ثبت خودکار ساخته می‌شود و در ویرایش کد قبلی می‌ماند.
+                cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+                row_cfg = cursor.fetchone()
+                component_config = json.loads(row_cfg['value']) if row_cfg else {}
+                expected_prefix = (component_config.get(d.get("type")) or {}).get("prefix") or "PRT"
+                part_code, code_error, code_status = resolve_part_code(
+                    cursor, d.get("part_code", ""), expected_prefix,
+                    part_id=part_id, old_code=old_part_code,
+                )
+                if code_error:
+                    conn.rollback()
+                    return jsonify({"success": False, "error": code_error}), code_status
+                part_code = part_code or ""
 
                 links = d.get("purchase_links", []); links_json = json.dumps(links[:5]) if isinstance(links, list) else "[]"
 
@@ -371,10 +386,7 @@ def register_parts_routes(app, server_state):
                     else:
                         # کاملاً جدید: حالا که درج واقعی قطعی است، کد تازه از روی آخرین کد همان دسته + ۱ ساخته می‌شود.
                         if not payload.get('part_code'):
-                            cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
-                            row_cfg = cursor.fetchone()
-                            component_config = json.loads(row_cfg['value']) if row_cfg else {}
-                            prefix = component_config.get(payload.get("type"), {}).get("prefix", "PRT")
+                            prefix = (component_config.get(payload.get("type")) or {}).get("prefix", "PRT")
                             payload['part_code'] = next_part_code(cursor, prefix, payload.get("type"))
                         # کاملاً جدید با فهرست صریح ستون‌ها
                         final_edit_report = "ثبت اولیه قطعه"

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# نسخه: 0.200
+# نسخه: 0.201
 """
 قواعد کد پروژه (۰.۱۸۷)
 
@@ -49,8 +49,11 @@ def validate_project_code(raw: Any) -> tuple[str, str | None]:
     return code, None
 
 
-def find_code_owner(cursor, code: str, project_id: Any = None) -> str | None:
-    """اگر کد قبلاً در پروژه‌ها یا قطعات انبار ثبت شده باشد، پیام فارسی مالک را برمی‌گرداند."""
+def find_code_owner(cursor, code: str, project_id: Any = None, part_id: Any = None) -> str | None:
+    """اگر کد قبلاً در پروژه‌ها یا قطعات انبار ثبت شده باشد، پیام فارسی مالک را برمی‌گرداند.
+
+    `project_id` / `part_id` یعنی «این ردیف خودش صاحب کد است و تکراری حساب نمی‌شود» (ویرایش).
+    """
     cursor.execute("SELECT id, name FROM projects WHERE code = %s", (code,))
     row = cursor.fetchone()
     if row:
@@ -63,8 +66,11 @@ def find_code_owner(cursor, code: str, project_id: Any = None) -> str | None:
     cursor.execute("SELECT id, val FROM parts WHERE part_code = %s", (code,))
     row = cursor.fetchone()
     if row:
+        owner_id = row["id"] if isinstance(row, dict) else row[0]
         part_name = row["val"] if isinstance(row, dict) else row[1]
-        return f"این کد قبلاً برای قطعهٔ «{part_name}» در انبار ثبت شده است."
+        same_part = part_id is not None and str(owner_id) == str(part_id)
+        if not same_part:
+            return f"این کد قبلاً برای قطعهٔ «{part_name}» در انبار ثبت شده است."
     return None
 
 

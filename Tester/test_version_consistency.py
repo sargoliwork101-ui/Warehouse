@@ -18,6 +18,8 @@ VERSIONED_FILES = [
     "server/core/auth_utils.py",
     "index.html",
     "installer/warehouse-installer.iss",
+    "server/core/part_codes.py",
+    "static/js/entry/code-editor.js",
 ]
 
 HEADER_RE = re.compile(r"نسخه:\s*([0-9]+\.[0-9]+)")

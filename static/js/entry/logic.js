@@ -30,13 +30,10 @@ const formatEntryUsdPrice = (value, globalConfig) => {
     return Number(value).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 };
 
-const getPartCode = (p, globalConfig) => {
-    if (p && p.part_code) return p.part_code; 
-    if (!p || !p.id) return "کد پس از ذخیره ساخته می‌شود";
-    const prefix = (globalConfig && globalConfig[p.type]?.prefix) || "PRT";
-    const numeric = String(p.id).padStart(9, '0');
-    return `${prefix}${numeric}`;
-};
+// [۰.۲۰۱] جزئیات کد قطعه (۹ رقم دست کاربر + سه حرف دسته) در entry/code-editor.js است تا این فایل کوچک بماند.
+const getPartCode = (p, globalConfig) => (window.partCodePreview
+    ? window.partCodePreview(p, globalConfig)
+    : ((p && p.part_code) || "کد پس از ذخیره ساخته می‌شود"));
 
 
 const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [], onSaved }) => {
@@ -309,6 +306,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         if(formData.qty === "" || Number(formData.qty) < 0) newErrors.qty = true;
         if(formData.min_qty === "" || Number(formData.min_qty) < 0) newErrors.min_qty = true;
         if(!formData.usd_rate) newErrors.usd_rate = true;
+        if (window.isPartCodeValid && !window.isPartCodeValid(formData.part_code)) newErrors.part_code = true;
 
         const locSetting = globalConfig?.["General"]?.fields?.['locations'];
         const isLocRequired = locSetting ? locSetting.required : true;
@@ -331,7 +329,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
         if (Object.keys(newErrors).length > 0) {
             setErrors(newErrors);
-            notify.show('خطای اعتبارسنجی', 'لطفاً فیلدهای ستاره‌دار (الزامی) را پر کنید.', 'error');
+            notify.show('خطای اعتبارسنجی', newErrors.part_code ? window.PART_CODE_ERROR : 'لطفاً فیلدهای ستاره‌دار (الزامی) را پر کنید.', 'error');
             return;
         }
 
