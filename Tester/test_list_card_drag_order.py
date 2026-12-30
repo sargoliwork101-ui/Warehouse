@@ -14,9 +14,9 @@ class ListCardDragOrderTest(unittest.TestCase):
         with open(os.path.join(ROOT, "static", "js", "admin", "logic.js"), encoding="utf-8") as fh:
             src = fh.read()
         self.assertIn("fieldOrder", src)
-        self.assertIn("handleCardDragStart", src)
-        self.assertIn("handleCardDragEnter", src)
-        self.assertIn("handleCardDragEnd", src)
+        # [۰.۱۹۶] کارت‌ها با ماژول مشترک core/drag-sort.js جابه‌جا می‌شوند
+        self.assertIn("window.DragSort.useSortable", src)
+        self.assertIn("dragCardProps", src)
 
     def test_admin_preview_and_entry_page_respect_field_order(self):
         with open(os.path.join(ROOT, "static", "js", "admin", "page.jsx"), encoding="utf-8") as fh:

@@ -31,10 +31,7 @@ window.renderProjectsBOM = (logic) => {
         isDeducting,
         conversionRate, setConversionRate,
         partProfit, setPartProfit,
-        draggedIndex,
-        onDragStart,
-        onDragOver,
-        onDrop,
+        bomDragProps,
         SpecBadges,
         handlePrintBOM,
         handleOpenBOM,
@@ -179,12 +176,7 @@ window.renderProjectsBOM = (logic) => {
                                         return (
                                             <tr 
                                                 key={`bom-item-${item.part_id}`} 
-                                                draggable 
-                                                onDragStart={(e) => onDragStart(e, idx)}
-                                                onDragOver={(e) => onDragOver(e, idx)}
-                                                onDrop={(e) => onDrop(e, idx)}
-                                                /* [اصلاح شد] اتصال کلاس CSS برای درگ و دراپ */
-                                                className={`bom-item-row hover:bg-white/5 cursor-move group font-medium ${draggedIndex === idx ? 'dragging' : ''}`}
+                                                {...bomDragProps(idx)}
                                             >
                                                 <td className="p-4 text-gray-600"><i data-lucide="grip-vertical" className="w-4 h-4 opacity-0 group-hover:opacity-100"></i></td>
                                                 <td className="p-4 font-mono text-[10px] text-nexus-accent">{item.part_code}</td>

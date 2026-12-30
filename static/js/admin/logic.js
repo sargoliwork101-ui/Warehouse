@@ -59,11 +59,12 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     const [deleteItemModal, setDeleteItemModal] = useState({ open: false, listName: '', value: '' }); // جدید: مودال حذف آیتم
     const [inputValue, setInputValue] = useState('');
 
-    // رفرنس‌ها برای مدیریت Drag & Drop
-    const dragItem = useRef();
-    const dragOverItem = useRef();
-    const dragItemIdx = useRef(null);
-    const dragOverItemIdx = useRef(null);
+    // [۰.۱۹۶] Drag & Drop مشترک: آینهٔ وضعیت برای خواندن تازه‌ترین مقدار داخل رویدادها
+    const configRef = useRef(config);
+    const sortedKeysRef = useRef([]);
+    const listKeysRef = useRef([]);
+    const itemListRef = useRef('');
+    useEffect(() => { configRef.current = config; }, [config]);
 
     // هوک‌های سفارشی (فرض بر این است که در محیط موجود هستند)
     const notify = useNotify();
@@ -142,32 +143,24 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     // ------------------------------------------------------------------------------------------------
     // [تگ: منطق Drag & Drop دسته‌ها]
     // ------------------------------------------------------------------------------------------------
-    const handleDragStart = (e, position) => { 
-        dragItem.current = position; 
-        e.target.classList.add('drag-category-active'); 
-    };
-
-    const handleDragEnter = (e, position) => { 
-        dragOverItem.current = position; 
-        const copyListItems = [...sortedKeys]; 
-        const dragItemContent = copyListItems[dragItem.current]; 
-        copyListItems.splice(dragItem.current, 1); 
-        copyListItems.splice(dragOverItem.current, 0, dragItemContent); 
-        dragItem.current = position; 
-        setSortedKeys(copyListItems); 
-    };
-
-    const handleDragEnd = (e) => { 
-        e.target.classList.remove('drag-category-active'); 
-        dragItem.current = null; 
-        dragOverItem.current = null; 
-        
-        const newConfig = { ...config }; 
-        sortedKeys.forEach((key, index) => { 
-            if (newConfig[key]) newConfig[key].priority = sortedKeys.length - index; 
-        }); 
-        setConfig(newConfig); 
-    };
+    // [۰.۱۹۶] ترتیب دسته‌ها با ماژول مشترک core/drag-sort.js (جابه‌جایی زنده + جای‌خالی خط‌چین)
+    const categoryDrag = window.DragSort.useSortable({
+        onMove: (from, to) => {
+            sortedKeysRef.current = window.DragSort.moveItem(sortedKeysRef.current, from, to);
+            setSortedKeys(sortedKeysRef.current);
+        },
+        onEnd: () => {
+            const keys = sortedKeysRef.current;
+            const newConfig = { ...configRef.current };
+            keys.forEach((key, index) => {
+                if (newConfig[key]) newConfig[key].priority = keys.length - index;
+            });
+            configRef.current = newConfig;
+            setConfig(newConfig);
+        },
+    });
+    useEffect(() => { sortedKeysRef.current = sortedKeys; }, [sortedKeys]);
+    const dragCategoryProps = (index, baseClass) => categoryDrag.props(index, baseClass);
 
     // ------------------------------------------------------------------------------------------------
     // [تگ: تغییر تنظیمات فیلد]
@@ -236,31 +229,26 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     // ------------------------------------------------------------------------------------------------
     // [تگ: Drag & Drop آیتم‌های لیست]
     // ------------------------------------------------------------------------------------------------
-    const handleItemDragStart = (e, index) => {
-        dragItemIdx.current = index;
-        e.target.classList.add('drag-item-active');
-    };
-
-    const handleItemDragEnter = (listName, index) => {
-        if (dragItemIdx.current === null || dragItemIdx.current === index) return;
-
-        const newConfig = { ...config };
-        const list = [...newConfig[selectedType][listName]];
-        
-        const draggedItemContent = list[dragItemIdx.current];
-        list.splice(dragItemIdx.current, 1);
-        list.splice(index, 0, draggedItemContent);
-        
-        dragItemIdx.current = index; 
-        newConfig[selectedType][listName] = list;
-        
-        setConfig(newConfig);
-    };
-
-    const handleItemDragEnd = (e) => {
-        e.target.classList.remove('drag-item-active');
-        dragItemIdx.current = null;
-        dragOverItemIdx.current = null;
+    // [۰.۱۹۶] ترتیب آیتم‌های هر لیست با ماژول مشترک؛ نام لیست از خود چیپ گرفته می‌شود.
+    const itemDrag = window.DragSort.useSortable({
+        onMove: (from, to) => {
+            const listName = itemListRef.current;
+            const type = selectedType;
+            if (!type || !listName) return;
+            const current = configRef.current;
+            const rows = (current[type] && current[type][listName]) || [];
+            const next = window.DragSort.moveItem(rows, from, to);
+            const newConfig = { ...current, [type]: { ...current[type], [listName]: next } };
+            configRef.current = newConfig;
+            setConfig(newConfig);
+        },
+    });
+    const dragItemProps = (listName, index, baseClass) => {
+        const props = itemDrag.props(index, baseClass);
+        return {
+            ...props,
+            onDragStart: (event) => { itemListRef.current = listName; props.onDragStart(event); },
+        };
     };
 
     // ------------------------------------------------------------------------------------------------
@@ -385,25 +373,20 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
         ...baseListKeys.filter(k => !savedFieldOrder.includes(k)),
     ];
 
-    const dragCardIdx = React.useRef(null);
-    const handleCardDragStart = (e, index) => {
-        dragCardIdx.current = index;
-        if (e.currentTarget) e.currentTarget.classList.add('opacity-60');
-    };
-    const handleCardDragEnter = (index) => {
-        if (dragCardIdx.current === null || dragCardIdx.current === index || !selectedType) return;
-        const nextOrder = [...listKeys];
-        const [moved] = nextOrder.splice(dragCardIdx.current, 1);
-        nextOrder.splice(index, 0, moved);
-        dragCardIdx.current = index;
-        const newConfig = { ...config };
-        newConfig[selectedType] = { ...newConfig[selectedType], fieldOrder: nextOrder };
-        setConfig(newConfig);
-    };
-    const handleCardDragEnd = (e) => {
-        if (e.currentTarget) e.currentTarget.classList.remove('opacity-60');
-        dragCardIdx.current = null;
-    };
+    // [۰.۱۹۶] ترتیب کارت‌های لیست (fieldOrder) با ماژول مشترک
+    useEffect(() => { listKeysRef.current = listKeys; }, [listKeys]);
+    const cardDrag = window.DragSort.useSortable({
+        onMove: (from, to) => {
+            if (!selectedType) return;
+            const nextOrder = window.DragSort.moveItem(listKeysRef.current, from, to);
+            listKeysRef.current = nextOrder;
+            const current = configRef.current;
+            const newConfig = { ...current, [selectedType]: { ...current[selectedType], fieldOrder: nextOrder } };
+            configRef.current = newConfig;
+            setConfig(newConfig);
+        },
+    });
+    const dragCardProps = (index, baseClass) => cardDrag.props(index, baseClass);
 
     const handlePrefixChange = (val) => {
         if (!selectedType) return;
@@ -439,18 +422,12 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
         setDeleteItemModal, // اضافه شده
 
         // توابع هندلر (Handlers)
-        handleDragStart,
-        handleDragEnter,
-        handleDragEnd,
+        dragCategoryProps,
+        dragItemProps,
+        dragCardProps,
         handleFieldConfigChange,
         handleAddItem,
         handleDeleteItem,
-        handleItemDragStart,
-        handleItemDragEnter,
-        handleItemDragEnd,
-        handleCardDragStart,
-        handleCardDragEnter,
-        handleCardDragEnd,
         handleSave,
         handleDeleteCategory,
         handleRenameSubmit,

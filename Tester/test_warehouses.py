@@ -244,7 +244,9 @@ class WarehouseFrontendTest(unittest.TestCase):
 
     def test_location_chips_can_be_dragged_renamed_and_deleted(self):
         source = self.read("static/js/admin/warehouses.js")
-        self.assertIn("draggable", source)
+        # [۰.۱۹۶] قابلیت کشیدن از ماژول مشترک core/drag-sort.js می‌آید
+        self.assertIn("locationDrag.props", source)
+        self.assertIn("window.DragSort.useSortable", source)
         self.assertIn("locations/reorder", source)
         self.assertIn("grip-vertical", source)
         self.assertIn("pencil", source)

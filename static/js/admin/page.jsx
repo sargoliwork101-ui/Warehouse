@@ -75,10 +75,8 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
         deleteItemModal, // اضافه شده
         // توابع
         setSelectedType, setNewItems, setInputValue,
-        handleDragStart, handleDragEnter, handleDragEnd,
+        dragCategoryProps, dragItemProps, dragCardProps,
         handleFieldConfigChange, handleAddItem, handleDeleteItem,
-        handleItemDragStart, handleItemDragEnter, handleItemDragEnd,
-        handleCardDragStart, handleCardDragEnter, handleCardDragEnd,
         handleSave, handleDeleteCategory, handleRenameSubmit, handleAddCategorySubmit, handlePrefixChange,
         openRenameModal, openAddCategoryModal, confirmDeleteCategory, confirmDeleteItem,
         setRenameModal, setAddCategoryModal, setDeleteCategoryModal, setDeleteItemModal // برای بستن دستی
@@ -227,7 +225,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                     <div className="p-4 bg-white/5 border-b border-white/5 flex justify-between items-center"><span className="text-sm font-bold text-gray-300">ترتیب دسته‌ها</span><button onClick={openAddCategoryModal} className="text-xs bg-nexus-primary hover:bg-indigo-600 text-white px-2 py-1 rounded transition flex items-center gap-1"><i data-lucide="plus" className="w-3 h-3"></i> افزودن</button></div>
                     <div className="flex-1 overflow-y-auto custom-scroll p-2 space-y-1.5">
                         {sortedKeys.map((key, index) => (
-                            <div key={key} draggable onDragStart={(e) => handleDragStart(e, index)} onDragEnter={(e) => handleDragEnter(e, index)} onDragEnd={handleDragEnd} onClick={() => setSelectedType(key)} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl cursor-pointer transition-all border min-w-0 ${selectedType === key ? 'bg-nexus-primary/20 border-nexus-primary text-white' : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'}`}>
+                            <div key={key} {...dragCategoryProps(index, `flex items-center justify-between gap-2 p-2.5 rounded-xl cursor-pointer transition-all border min-w-0 ${selectedType === key ? 'bg-nexus-primary/20 border-nexus-primary text-white' : 'bg-white/5 border-transparent text-gray-400 hover:bg-white/10'}`)} onClick={() => setSelectedType(key)}>
                                 <div className="flex items-center gap-2 min-w-0 flex-1"><div className="cursor-grab text-gray-600 hover:text-gray-400 p-0.5 shrink-0"><i data-lucide="grip-vertical" className="w-4 h-4"></i></div><span className="font-bold text-sm truncate min-w-0 flex-1" title={config[key].label}>{config[key].label}</span></div>
                                 {key !== 'General' && <div className="flex items-center gap-0.5 shrink-0"><button onClick={(e) => { e.stopPropagation(); openRenameModal('category', key, key); }} className="text-blue-400 p-1 shrink-0"><i data-lucide="pencil" className="w-3.5 h-3.5"></i></button><button onClick={(e) => { e.stopPropagation(); handleDeleteCategory(key); }} className="text-red-400 p-1 shrink-0"><i data-lucide="trash-2" className="w-3.5 h-3.5"></i></button></div>}
                             </div>
@@ -285,12 +283,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                     return (
                                         <div
                                             key={listName}
-                                            draggable
-                                            onDragStart={(e) => handleCardDragStart(e, cardIndex)}
-                                            onDragEnter={() => handleCardDragEnter(cardIndex)}
-                                            onDragEnd={handleCardDragEnd}
-                                            onDragOver={(e) => e.preventDefault()}
-                                            className="bg-slate-900/50 p-4 rounded-xl border border-white/5 hover:border-white/10 transition group/card"
+                                            {...dragCardProps(cardIndex, "bg-slate-900/50 p-4 rounded-xl border border-white/5 hover:border-white/10 transition group/card")}
                                         >
                                             {/* هدر کارت: تنظیمات نام و دکمه‌های وضعیت */}
                                             <div className="flex flex-col gap-2 mb-4 border-b border-white/5 pb-3">
@@ -345,11 +338,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                                 {(config[selectedType][listName] || []).map((item, idx) => (
                                                     <div 
                                                         key={`${selectedType}-${listName}-${item}-${idx}`}
-                                                        draggable
-                                                        onDragStart={(e) => handleItemDragStart(e, idx)}
-                                                        onDragEnter={() => handleItemDragEnter(listName, idx)}
-                                                        onDragEnd={handleItemDragEnd}
-                                                        className="flex items-center gap-2 bg-white/5 pl-1 pr-2.5 py-1.5 rounded-lg border border-white/5 group hover:bg-white/10 transition"
+                                                        {...dragItemProps(listName, idx, "flex items-center gap-2 bg-white/5 pl-1 pr-2.5 py-1.5 rounded-lg border border-white/5 group hover:bg-white/10 transition")}
                                                     >
                                                         <div className="text-gray-700 group-hover:text-gray-400 transition-colors cursor-grab pointer-events-none">
                                                             <i data-lucide="grip-vertical" className="w-3.5 h-3.5"></i>

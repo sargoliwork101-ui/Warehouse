@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.195
+// نسخه: 0.196
 // فایل: admin/warehouses.js
 //
 // توضیحات کلی فایل:
@@ -21,7 +21,7 @@ window.AdminWarehouses = ({ notify }) => {
     const [transfer, setTransfer] = useState({ code: '', from: '', to: '', qty: '', note: '' });
     const [renameTarget, setRenameTarget] = useState(null);   // {id, name}
     const [renameValue, setRenameValue] = useState('');
-    const dragFrom = React.useRef(null);
+    const locationsRef = React.useRef([]);
 
     const selected = warehouses.find(w => w.id === selectedId) || null;
     const show = (title, message, type) => { if (notify && notify.show) notify.show(title, message, type); };
@@ -114,14 +114,10 @@ window.AdminWarehouses = ({ notify }) => {
         else show('تغییر نام نشد', (data && data.error) || 'خطای نامشخص', 'error');
     };
 
-    const moveLocation = async (fromIndex, toIndex) => {
-        if (fromIndex === null || fromIndex === toIndex) return;
-        const next = [...locations];
-        const [moved] = next.splice(fromIndex, 1);
-        next.splice(toIndex, 0, moved);
-        setLocations(next);
+    const saveLocationOrder = async (rows) => {
+        if (!selectedId) return;
         const { ok, data } = await window.fetchAPI(`/warehouses/${selectedId}/locations/reorder`, {
-            method: 'POST', body: { order: next.map(row => row.id) }
+            method: 'POST', body: { order: rows.map(row => row.id) }
         });
         if (!ok || !data || !data.success) {
             show('ترتیب ذخیره نشد', (data && data.error) || 'خطای نامشخص', 'error');
@@ -129,9 +125,16 @@ window.AdminWarehouses = ({ notify }) => {
         }
     };
 
-    const onDragStart = (event, index) => { dragFrom.current = index; event.target.classList.add('drag-item-active'); };
-    const onDragEnter = (index) => { if (dragFrom.current === null || dragFrom.current === index) return; moveLocation(dragFrom.current, index); dragFrom.current = index; };
-    const onDragEnd = (event) => { event.target.classList.remove('drag-item-active'); dragFrom.current = null; };
+    // [۰.۱۹۶] چیدمان آدرس‌ها با ماژول مشترک core/drag-sort.js: قلمِ کشیده‌شده فوراً در جای
+    // واقعی خودش می‌نشیند (جای‌خالی خط‌چین) و ترتیب فقط یک‌بار، در پایان کشیدن، ذخیره می‌شود.
+    React.useEffect(() => { locationsRef.current = locations; }, [locations]);
+    const locationDrag = window.DragSort.useSortable({
+        onMove: (from, to) => {
+            locationsRef.current = window.DragSort.moveItem(locationsRef.current, from, to);
+            setLocations(locationsRef.current);
+        },
+        onEnd: () => saveLocationOrder(locationsRef.current),
+    });
 
     // [۰.۱۹۴] انتقال بین انبارها: دو سند (خروج از مبدأ، ورود به مقصد) و جمع کل ثابت می‌ماند.
     const runTransfer = async () => {
@@ -253,16 +256,12 @@ window.AdminWarehouses = ({ notify }) => {
                                 <button onClick={addLocation} className="px-4 py-2 rounded-xl bg-nexus-primary hover:bg-indigo-600 text-white text-xs font-bold">افزودن آدرس</button>
                             </div>
                         )}
-                        <div className="flex flex-wrap gap-2" onDragOver={e => e.preventDefault()}>
+                        <div className={locationDrag.listClassName('flex flex-wrap gap-2')} onDragOver={e => e.preventDefault()}>
                             {selectedId && locations.length === 0 && <span className="text-[11px] text-gray-500">هنوز آدرسی برای این انبار ثبت نشده است.</span>}
                             {locations.map((loc, idx) => (
                                 <div
                                     key={`loc-${loc.id}`}
-                                    draggable
-                                    onDragStart={e => onDragStart(e, idx)}
-                                    onDragEnter={() => onDragEnter(idx)}
-                                    onDragEnd={onDragEnd}
-                                    className="flex items-center gap-1.5 text-[11px] text-gray-200 bg-white/5 border border-white/10 rounded-lg pl-1 pr-2.5 py-1 group hover:bg-white/10 transition"
+                                    {...locationDrag.props(idx, "flex items-center gap-1.5 text-[11px] text-gray-200 bg-white/5 border border-white/10 rounded-lg pl-1 pr-2.5 py-1 group hover:bg-white/10 transition")}
                                 >
                                     <span className="text-gray-600 group-hover:text-gray-400 cursor-grab"><i data-lucide="grip-vertical" className="w-3 h-3"></i></span>
                                     <i data-lucide="map-pin" className="w-3 h-3 text-orange-300"></i>

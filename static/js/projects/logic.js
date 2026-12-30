@@ -134,22 +134,12 @@ window.useProjectsLogic = (user, serverStatus) => {
         return () => clearInterval(timer);
     }, [loadProjects, loadInventory, fetchLiveRate]);
 
-    // [SECTION 4] هندلرهای Drag & Drop
-    const onDragStart = (e, index) => { setDraggedIndex(index); e.dataTransfer.effectAllowed = "move"; };
-    const onDragOver = (e, index) => { e.preventDefault(); };
-
-    const onDrop = (e, index) => {
-        e.preventDefault();
-        if (draggedIndex === null || draggedIndex === index) return;
-        
-        const newItems = [...bomItems];
-        const itemToMove = newItems[draggedIndex];
-        newItems.splice(draggedIndex, 1);
-        newItems.splice(index, 0, itemToMove);
-        
-        setBomItems(newItems);
-        setDraggedIndex(null);
-    };
+    // [SECTION 4] هندلرهای Drag & Drop — [۰.۱۹۶] با ماژول مشترک core/drag-sort.js
+    // ردیفِ کشیده‌شده همان لحظه در جای واقعی خودش می‌نشیند، پس معلوم است کجا ذخیره می‌شود.
+    const bomDrag = window.DragSort.useSortable({
+        onMove: (from, to) => setBomItems(prev => window.DragSort.moveItem(prev, from, to)),
+    });
+    const bomDragProps = (index) => bomDrag.props(index, "bom-item-row hover:bg-white/5 cursor-move group font-medium");
 
     // [SECTION 5] کامپوننت‌های کمکی داخلی
     const SpecBadges = ({ item }) => {
@@ -468,14 +458,11 @@ window.useProjectsLogic = (user, serverStatus) => {
         isDeducting, setIsDeducting,
         conversionRate, setConversionRate,
         partProfit, setPartProfit,
-        draggedIndex, setDraggedIndex,
+        draggedIndex, setDraggedIndex, bomDragProps,
         
         fetchLiveRate,
         loadProjects,
         loadInventory,
-        onDragStart,
-        onDragOver,
-        onDrop,
         SpecBadges,
         handlePrintBOM,
         handleOpenBOM,
