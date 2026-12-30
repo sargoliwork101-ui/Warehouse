@@ -156,6 +156,9 @@ class WarehouseStockApiTest(FlowBase):
     def part_id(self):
         return self.get("/api/parts").get_json()[0]["id"]
 
+    def part_code(self):
+        return self.get("/api/parts").get_json()[0]["part_code"]
+
     def stock_of(self, part_id, warehouse_id):
         data = self.get(f"/api/parts/{part_id}/stock").get_json()
         return next(row["quantity"] for row in data["warehouses"] if row["id"] == warehouse_id)
@@ -210,6 +213,66 @@ class WarehouseStockApiTest(FlowBase):
         response = self.post("/api/withdraw", {"items": [{"id": part, "qty": 21}]})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.stock_of(part, self.default_id()), 20)
+
+    def test_transfer_moves_stock_between_warehouses(self):
+        branch = self.create_warehouse("شعبه")
+        self.add_part(qty=20)
+        part = self.part_id()
+        response = self.post('/api/warehouses/transfer', {
+            'part_code': self.part_code(), 'from_warehouse_id': self.default_id(),
+            'to_warehouse_id': branch, 'quantity': 8, 'note': 'جابه‌جایی',
+        })
+        body = response.get_json()
+        self.assertEqual(response.status_code, 200, body)
+        self.assertTrue(body['success'])
+        self.assertEqual(body['from']['quantity'], 12)
+        self.assertEqual(body['to']['quantity'], 8)
+        self.assertEqual(body['total'], 20)
+        self.assertEqual(self.stock_of(part, branch), 8)
+        # جمع کل عوض نمی‌شود، فقط جای موجودی
+        self.assertEqual(self.get('/api/parts').get_json()[0]['quantity'], 20)
+
+    def test_transfer_writes_two_documents(self):
+        branch = self.create_warehouse("شعبه")
+        self.add_part(qty=20)
+        part = self.part_id()
+        self.post('/api/warehouses/transfer', {
+            'part_id': part, 'from_warehouse_id': self.default_id(),
+            'to_warehouse_id': branch, 'quantity': 5,
+        })
+        kinds = [row[0] for row in self.db.raw.execute(
+            "SELECT kind FROM stock_moves WHERE part_id=? ORDER BY id", (part,)).fetchall()]
+        self.assertEqual(kinds[-2:], ['transfer_out', 'transfer_in'])
+
+    def test_transfer_more_than_source_is_rejected(self):
+        branch = self.create_warehouse("شعبه")
+        self.add_part(qty=20)
+        part = self.part_id()
+        response = self.post('/api/warehouses/transfer', {
+            'part_code': self.part_code(), 'from_warehouse_id': self.default_id(),
+            'to_warehouse_id': branch, 'quantity': 21,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('موجودی', response.get_json()['error'])
+        self.assertEqual(self.stock_of(part, self.default_id()), 20)
+        self.assertEqual(self.stock_of(part, branch), 0)
+
+    def test_transfer_to_same_warehouse_is_rejected(self):
+        self.add_part(qty=20)
+        response = self.post('/api/warehouses/transfer', {
+            'part_code': self.part_code(), 'from_warehouse_id': self.default_id(),
+            'to_warehouse_id': self.default_id(), 'quantity': 1,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('متفاوت', response.get_json()['error'])
+
+    def test_transfer_unknown_code_is_404(self):
+        branch = self.create_warehouse("شعبه")
+        response = self.post('/api/warehouses/transfer', {
+            'part_code': 'ZZZ999999999', 'from_warehouse_id': self.default_id(),
+            'to_warehouse_id': branch, 'quantity': 1,
+        })
+        self.assertEqual(response.status_code, 404)
 
     def test_stock_breakdown_endpoint(self):
         branch = self.create_warehouse("شعبه")
@@ -326,6 +389,11 @@ class WarehouseStockStructureTest(unittest.TestCase):
         self.assertIn("/static/js/projects/deduct-warehouse.js", self.read("index.html"))
         self.assertIn("static/compiled/projects/deduct-warehouse.js",
                       self.read("requirements/offline-assets.txt"))
+
+    def test_warehouse_page_has_transfer_panel(self):
+        source = self.read("static/js/admin/warehouses.js")
+        self.assertIn("/warehouses/transfer", source)
+        self.assertIn("انتقال بین انبارها", source)
 
     def test_withdraw_page_sends_warehouse(self):
         source = self.read("static/js/withdraw/page.js")

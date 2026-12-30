@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.193
+# نسخه: 0.194
 # فایل: server/core/warehouse_stock.py
 #
 # توضیحات کلی فایل:
@@ -117,6 +117,63 @@ def apply_change(cursor, part_id: int, warehouse_id: int, quantity: int, kind: s
         )
     record_move(cursor, part_id, warehouse_id, delta, kind, reference, username, note, created_at, log_id)
     return new_quantity, None, 200
+
+
+def find_part_by_code(cursor, part_code: str):
+    """پیدا کردن قطعه با کد انبار (همان کدی که کاربر تایپ می‌کند)."""
+    code = str(part_code or "").strip().upper()
+    if not code:
+        return None
+    cursor.execute("SELECT id, part_code, val FROM parts WHERE UPPER(part_code)=%s", (code,))
+    row = cursor.fetchone()
+    if not row:
+        return None
+    return {
+        "id": int(_value(row, "id", 0)),
+        "part_code": _value(row, "part_code", 1) or "",
+        "val": _value(row, "val", 2) or "",
+    }
+
+
+def transfer(cursor, part_id: int, from_warehouse: int, to_warehouse: int, quantity: int,
+             reference: str = "", username: str = "", note: str = "",
+             created_at: str = "") -> tuple[dict | None, str | None, int]:
+    """انتقال موجودی بین دو انبار: دو سند (خروج از مبدأ، ورود به مقصد) در یک تراکنش.
+
+    جمع کل قطعه عوض نمی‌شود؛ فقط جای موجودی تغییر می‌کند.
+    """
+    try:
+        source = int(from_warehouse)
+        target = int(to_warehouse)
+        qty = int(quantity)
+    except (TypeError, ValueError):
+        return None, "اطلاعات انتقال نامعتبر است.", 400
+    if source == target:
+        return None, "انبار مبدأ و مقصد باید متفاوت باشند.", 400
+    if qty <= 0:
+        return None, "تعداد انتقال باید عدد صحیح و مثبت باشد.", 400
+
+    available = quantity_in(cursor, part_id, source)
+    if available < qty:
+        return None, (
+            f"موجودی این قطعه در انبار مبدأ {available} عدد است؛ انتقال {qty} عدد ممکن نیست."
+        ), 400
+
+    for warehouse_id, delta, kind in ((source, -qty, "transfer_out"), (target, qty, "transfer_in")):
+        _, error, status = apply_change(
+            cursor, part_id, warehouse_id, delta, kind,
+            reference=reference, username=username, note=note, created_at=created_at,
+        )
+        if error:
+            return None, error, status
+    sync_total(cursor, part_id)
+    return {
+        "part_id": int(part_id),
+        "quantity": qty,
+        "from": {"id": source, "quantity": quantity_in(cursor, part_id, source)},
+        "to": {"id": target, "quantity": quantity_in(cursor, part_id, target)},
+        "total": total_in_stock(cursor, part_id),
+    }, None, 200
 
 
 def total_in_stock(cursor, part_id: int) -> int:

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.193
+// نسخه: 0.194
 // فایل: admin/warehouses.js
 //
 // توضیحات کلی فایل:
@@ -18,6 +18,7 @@ window.AdminWarehouses = ({ notify }) => {
     const [newLocation, setNewLocation] = useState('');
     const [saving, setSaving] = useState(false);
     // [۰.۱۹۲] ویرایش و جابه‌جایی آدرس‌ها: ترتیب همین فهرست، ترتیب فهرست آبشاری فرم‌هاست.
+    const [transfer, setTransfer] = useState({ code: '', from: '', to: '', qty: '', note: '' });
     const [renameTarget, setRenameTarget] = useState(null);   // {id, name}
     const [renameValue, setRenameValue] = useState('');
     const dragFrom = React.useRef(null);
@@ -131,6 +132,25 @@ window.AdminWarehouses = ({ notify }) => {
     const onDragStart = (event, index) => { dragFrom.current = index; event.target.classList.add('drag-item-active'); };
     const onDragEnter = (index) => { if (dragFrom.current === null || dragFrom.current === index) return; moveLocation(dragFrom.current, index); dragFrom.current = index; };
     const onDragEnd = (event) => { event.target.classList.remove('drag-item-active'); dragFrom.current = null; };
+
+    // [۰.۱۹۴] انتقال بین انبارها: دو سند (خروج از مبدأ، ورود به مقصد) و جمع کل ثابت می‌ماند.
+    const runTransfer = async () => {
+        const qty = Number(transfer.qty);
+        if (!transfer.code.trim()) return show('خطا', 'کد قطعه را وارد کنید.', 'error');
+        if (!transfer.from || !transfer.to) return show('خطا', 'انبار مبدأ و مقصد را انتخاب کنید.', 'error');
+        if (transfer.from === transfer.to) return show('خطا', 'انبار مبدأ و مقصد باید متفاوت باشند.', 'error');
+        if (!Number.isInteger(qty) || qty <= 0) return show('خطا', 'تعداد انتقال باید عدد صحیح و مثبت باشد.', 'error');
+        const { ok, data } = await window.fetchAPI('/warehouses/transfer', {
+            method: 'POST',
+            body: { part_code: transfer.code.trim(), from_warehouse_id: Number(transfer.from), to_warehouse_id: Number(transfer.to), quantity: qty, note: transfer.note }
+        });
+        if (ok && data && data.success) {
+            show('انتقال انجام شد', `${data.part.part_code} — ${data.quantity} عدد از «${data.from.name}» به «${data.to.name}»؛ مبدأ ${data.from.quantity}، مقصد ${data.to.quantity}، جمع کل ${data.total}.`, 'success');
+            setTransfer({ ...transfer, qty: '' });
+        } else {
+            show('انتقال انجام نشد', (data && data.error) || 'خطای نامشخص', 'error');
+        }
+    };
 
     const startNew = () => {
         setSelectedId(null);
@@ -253,6 +273,33 @@ window.AdminWarehouses = ({ notify }) => {
                                     </span>
                                 </div>
                             ))}
+                        </div>
+                    </div>
+
+                    {/* [۰.۱۹۴] انتقال بین انبارها */}
+                    <div className="border-t border-white/5 pt-4">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="text-sm font-bold text-gray-300">انتقال بین انبارها</span>
+                            <span className="text-[10px] text-gray-500">جمع کل تغییر نمی‌کند، فقط جای موجودی</span>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
+                            <input value={transfer.code} onChange={e => setTransfer({ ...transfer, code: e.target.value })} placeholder="کد قطعه (مثلاً RES000000001)" dir="ltr"
+                                   className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-nexus-primary md:col-span-2" />
+                            <select value={transfer.from} onChange={e => setTransfer({ ...transfer, from: e.target.value })} className="nexus-input px-2 py-2 text-xs cursor-pointer">
+                                <option value="">از انبار…</option>
+                                {warehouses.filter(w => w.is_active).map(w => <option key={`tr-from-${w.id}`} value={w.id}>{w.name}</option>)}
+                            </select>
+                            <select value={transfer.to} onChange={e => setTransfer({ ...transfer, to: e.target.value })} className="nexus-input px-2 py-2 text-xs cursor-pointer">
+                                <option value="">به انبار…</option>
+                                {warehouses.filter(w => w.is_active).map(w => <option key={`tr-to-${w.id}`} value={w.id}>{w.name}</option>)}
+                            </select>
+                            <input value={transfer.qty} onChange={e => setTransfer({ ...transfer, qty: e.target.value })} placeholder="تعداد" inputMode="numeric" dir="ltr"
+                                   className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-nexus-primary" />
+                            <input value={transfer.note} onChange={e => setTransfer({ ...transfer, note: e.target.value })} placeholder="توضیح (اختیاری)"
+                                   className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-nexus-primary md:col-span-2" />
+                            <button onClick={runTransfer} className="bg-nexus-primary hover:bg-indigo-600 text-white px-3 py-2 rounded-lg font-bold text-xs flex items-center justify-center gap-1">
+                                <i data-lucide="arrow-left-right" className="w-4 h-4"></i> انتقال
+                            </button>
                         </div>
                     </div>
                 </div>
