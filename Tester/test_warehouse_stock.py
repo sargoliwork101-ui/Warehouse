@@ -274,7 +274,8 @@ class WarehouseStockApiTest(FlowBase):
         import server.core.db_migrations as migrations
         names = [name for name, _ in migrations.MIGRATIONS]
         self.assertIn("012_stock_to_main_warehouse", names)
-        self.assertEqual(names[-1], "012_stock_to_main_warehouse")
+        # [۰.۱۹۸] مهاجرت جدیدتر (تفکیک انبار محصول) بعد از این ثبت شده است؛ قفل روی «ثبت‌شدن» است
+        self.assertIn("013_product_stock_warehouse", names)
 
     def test_transfer_moves_stock_between_warehouses(self):
         branch = self.create_warehouse("شعبه")

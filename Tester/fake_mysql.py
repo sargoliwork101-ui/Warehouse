@@ -260,9 +260,18 @@ CREATE TABLE product_stock (
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
 );
+CREATE TABLE product_stock_warehouse (
+    project_id INTEGER NOT NULL,
+    warehouse_id INTEGER NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (project_id, warehouse_id),
+    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE
+);
 CREATE TABLE product_moves (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id INTEGER NOT NULL,
+    warehouse_id INTEGER,
     kind TEXT NOT NULL,
     quantity INTEGER NOT NULL,
     note TEXT,

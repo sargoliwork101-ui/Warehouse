@@ -141,10 +141,13 @@ class EntryProjectsStructureTest(unittest.TestCase):
         self.assertIn('static/compiled/entry/project-receive.js',
                       self.read('requirements/offline-assets.txt'))
 
-    def test_phase_one_keeps_single_product_total(self):
+    def test_product_total_stays_one_number_in_lists(self):
+        """[۰.۱۹۸] با آمدن تفکیک انبار، عدد کل محصول هنوز یک عدد است و لیست همان را می‌خواند."""
         source = self.read('server/core/product_stock.py')
-        self.assertIn('product_stock', source)
-        self.assertNotIn('warehouse_id', source, 'تفکیک انبار محصول کار فاز ۲ است')
+        self.assertIn('product_stock_warehouse', source)
+        self.assertIn('def sync_total', source)
+        route = self.read('server/routes/routes_projects.py')
+        self.assertIn('load_stock(cursor)', route)
 
 
 if __name__ == '__main__':

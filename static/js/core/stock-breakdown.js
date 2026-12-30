@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.197
+// نسخه: 0.198
 // فایل: core/stock-breakdown.js
 //
 // توضیحات کلی ماژول:
@@ -17,15 +17,19 @@
 //      و با `position: fixed` دقیقاً زیر همان عدد و داخل کادر مرورگر جا می‌گیرد.
 // ====================================================================================================
 
-// حافظهٔ مشترک تفکیک‌ها: { partId: { rows, total, at } }
+// [۰.۱۹۸] همین کارت برای موجودی محصول هم استفاده می‌شود؛ با `endpoint` هر کالا مسیر خودش را
+// می‌دهد (قطعه: /parts/<id>/stock، محصول: /projects/<id>/stock_breakdown).
+// حافظهٔ مشترک تفکیک‌ها: { endpoint: { rows, total, at } }
 const STOCK_BREAKDOWN_CACHE = window.__stockBreakdownCache
     || (window.__stockBreakdownCache = new Map());
 
 const BREAKDOWN_WIDTH = 240;   // px
 const BREAKDOWN_GAP = 6;       // px فاصله از عدد
 
-const StockBreakdown = ({ partId, quantity, isLow = false, className = "" }) => {
-    const cached = STOCK_BREAKDOWN_CACHE.get(partId);
+const StockBreakdown = ({ partId, quantity, isLow = false, className = "", endpoint = "", title = "تفکیک موجودی در انبارها" }) => {
+    const url = endpoint || `/parts/${partId}/stock`;
+    const cacheKey = url;
+    const cached = STOCK_BREAKDOWN_CACHE.get(cacheKey);
     const [open, setOpen] = useState(false);
     const [rows, setRows] = useState(cached ? cached.rows : null);
     const [total, setTotal] = useState(cached ? cached.total : quantity);
@@ -41,10 +45,10 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "" }) => 
         busy.current = true;
         try {
             if (typeof fetchAPI !== 'function') { setFailed(true); return; }
-            const { ok, data } = await fetchAPI(`/parts/${partId}/stock`);
+            const { ok, data } = await fetchAPI(url.replace(/^\/api/, ''));
             if (ok && data && Array.isArray(data.warehouses)) {
                 const nextTotal = typeof data.total === 'number' ? data.total : quantity;
-                STOCK_BREAKDOWN_CACHE.set(partId, { rows: data.warehouses, total: nextTotal, at: Date.now() });
+                STOCK_BREAKDOWN_CACHE.set(cacheKey, { rows: data.warehouses, total: nextTotal, at: Date.now() });
                 setRows(data.warehouses);
                 setTotal(nextTotal);
                 setFailed(false);
@@ -57,7 +61,7 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "" }) => 
     };
 
     const prefetch = () => {
-        if (STOCK_BREAKDOWN_CACHE.has(partId)) return;
+        if (STOCK_BREAKDOWN_CACHE.has(cacheKey)) return;
         load();
     };
 
@@ -66,7 +70,7 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "" }) => 
         const el = btnRef.current;
         if (!el) return;
         const rect = el.getBoundingClientRect();
-        const known = STOCK_BREAKDOWN_CACHE.get(partId);
+        const known = STOCK_BREAKDOWN_CACHE.get(cacheKey);
         const estimated = 58 + (known && Array.isArray(known.rows) ? known.rows.length : 3) * 24;
         let top = rect.bottom + BREAKDOWN_GAP;
         if (top + estimated > window.innerHeight - 8) {
@@ -112,7 +116,7 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "" }) => 
             {!failed && !rows && <div className="text-[10px] text-gray-500 px-1 py-1">در حال خواندن...</div>}
             {rows && rows.length === 0 && <div className="text-[10px] text-gray-500 px-1 py-1">هنوز انباری ثبت نشده است.</div>}
             {rows && rows.map(row => (
-                <div key={`sb-${partId}-${row.id}`} className="flex items-center justify-between gap-2 px-1 py-1 border-t border-white/5 first:border-t-0">
+                <div key={`sb-${cacheKey}-${row.id}`} className="flex items-center justify-between gap-2 px-1 py-1 border-t border-white/5 first:border-t-0">
                     <span className="text-[11px] text-gray-300 truncate">
                         {row.name}
                         {row.location ? <span className="text-[9px] text-orange-300/80"> · {row.location}</span> : null}
@@ -134,10 +138,10 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "" }) => 
             <button
                 ref={btnRef}
                 type="button"
-                onClick={toggle}
+                onClick={(event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); toggle(); }}
                 onMouseEnter={prefetch}
                 onFocus={prefetch}
-                title="تفکیک موجودی در انبارها"
+                title={title}
                 className={`px-2 py-0.5 rounded text-xs font-bold cursor-pointer ${isLow ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}
             >
                 {quantity}

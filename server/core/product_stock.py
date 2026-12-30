@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.197
+# نسخه: 0.198
 # فایل: server/core/product_stock.py
 #
 # توضیحات کلی فایل:
@@ -11,6 +11,8 @@
 # ==============================================================================
 
 from typing import Any
+
+from server.core.warehouses import DEFAULT_WAREHOUSE_NAME, ensure_default_warehouse
 
 # سقف یک رسید؛ عددهای بزرگ‌تر تقریباً همیشه اشتباه تایپی هستند
 MAX_RECEIPT = 1_000_000
@@ -59,32 +61,154 @@ def project_stock(cursor, project_id: int) -> int:
 def list_moves(cursor, project_id: int, limit: int = 50) -> list[dict]:
     """سابقهٔ حرکات یک محصول، جدیدترین اول."""
     cursor.execute(
-        "SELECT id, project_id, kind, quantity, note, username, created_at "
-        "FROM product_moves WHERE project_id=%s ORDER BY id DESC",
+        "SELECT pm.id, pm.project_id, pm.warehouse_id, pm.kind, pm.quantity, pm.note, "
+        "pm.username, pm.created_at, w.name AS warehouse_name "
+        "FROM product_moves pm LEFT JOIN warehouses w ON w.id = pm.warehouse_id "
+        "WHERE pm.project_id=%s ORDER BY pm.id DESC",
         (project_id,),
     )
     rows = cursor.fetchall() or []
     moves = []
     for row in rows[:limit]:
         item = dict(row) if isinstance(row, dict) else {
-            "id": row[0], "project_id": row[1], "kind": row[2], "quantity": row[3],
-            "note": row[4], "username": row[5], "created_at": row[6],
+            "id": row[0], "project_id": row[1], "warehouse_id": row[2], "kind": row[3],
+            "quantity": row[4], "note": row[5], "username": row[6], "created_at": row[7],
         }
         if item.get("created_at") is not None and not isinstance(item["created_at"], str):
             item["created_at"] = str(item["created_at"])
         item["quantity"] = int(item["quantity"] or 0)
+        item["warehouse_name"] = item.get("warehouse_name") or ""
         moves.append(item)
     return moves
 
 
+def _row_value(row: Any, key: str, index: int = 0):
+    if row is None:
+        return None
+    return row.get(key) if isinstance(row, dict) else row[index]
+
+
+def warehouse_quantity(cursor, project_id: int, warehouse_id: int) -> int:
+    """موجودی یک محصول در یک انبار؛ اگر ردیفی نباشد صفر است."""
+    cursor.execute(
+        "SELECT quantity FROM product_stock_warehouse WHERE project_id=%s AND warehouse_id=%s",
+        (int(project_id), int(warehouse_id)),
+    )
+    return int(_row_value(cursor.fetchone(), "quantity") or 0)
+
+
+def _has_warehouse_row(cursor, project_id: int, warehouse_id: int) -> bool:
+    cursor.execute(
+        "SELECT project_id FROM product_stock_warehouse WHERE project_id=%s AND warehouse_id=%s",
+        (int(project_id), int(warehouse_id)),
+    )
+    return cursor.fetchone() is not None
+
+
+def set_warehouse_quantity(cursor, project_id: int, warehouse_id: int, quantity: int) -> None:
+    """نوشتن موجودی یک محصول در یک انبار (ردیف بساز یا به‌روز کن)."""
+    if _has_warehouse_row(cursor, project_id, warehouse_id):
+        cursor.execute(
+            "UPDATE product_stock_warehouse SET quantity=%s WHERE project_id=%s AND warehouse_id=%s",
+            (int(quantity), int(project_id), int(warehouse_id)),
+        )
+    else:
+        cursor.execute(
+            "INSERT INTO product_stock_warehouse (project_id, warehouse_id, quantity) VALUES (%s, %s, %s)",
+            (int(project_id), int(warehouse_id), int(quantity)),
+        )
+
+
+def total_in_warehouses(cursor, project_id: int) -> int:
+    """جمع موجودی محصول در همهٔ انبارها."""
+    cursor.execute(
+        "SELECT quantity FROM product_stock_warehouse WHERE project_id=%s", (int(project_id),)
+    )
+    return sum(int(_row_value(row, "quantity") or 0) for row in (cursor.fetchall() or []))
+
+
+def sync_total(cursor, project_id: int) -> int:
+    """عدد کل محصول (`product_stock`) را از جمع انبارها می‌نویسد.
+
+    این عدد همان چیزی است که فهرست‌ها و کارت پروژه نشان می‌دهند؛ پس همیشه جمع اسناد است،
+    نه یک عدد دستی جدا.
+    """
+    total = total_in_warehouses(cursor, project_id)
+    cursor.execute("SELECT project_id FROM product_stock WHERE project_id=%s", (int(project_id),))
+    if cursor.fetchone() is None:
+        cursor.execute(
+            "INSERT INTO product_stock (project_id, quantity) VALUES (%s, %s)", (int(project_id), total)
+        )
+    else:
+        cursor.execute(
+            "UPDATE product_stock SET quantity=%s WHERE project_id=%s", (total, int(project_id))
+        )
+    return total
+
+
+def breakdown(cursor, project_id: int) -> dict:
+    """موجودی یک محصول در همهٔ انبارها (برای پاپ‌آپ «جمع کل + سهم هر انبار»)."""
+    cursor.execute(
+        "SELECT w.id AS warehouse_id, w.name AS name, w.is_default AS is_default, "
+        "psw.quantity AS quantity "
+        "FROM warehouses w LEFT JOIN product_stock_warehouse psw "
+        "ON psw.warehouse_id = w.id AND psw.project_id = %s "
+        "ORDER BY w.is_default DESC, w.id",
+        (int(project_id),),
+    )
+    warehouses = []
+    total = 0
+    for row in (cursor.fetchall() or []):
+        quantity = int(_row_value(row, "quantity") or 0)
+        total += quantity
+        warehouses.append({
+            "id": int(_row_value(row, "warehouse_id") or 0),
+            "name": _row_value(row, "name") or "",
+            "is_default": bool(int(_row_value(row, "is_default") or 0)),
+            "quantity": quantity,
+        })
+    return {"project_id": int(project_id), "total": total, "warehouses": warehouses}
+
+
+def opening_balances(cursor, created_at: str = "") -> int:
+    """تراز افتتاحیهٔ فاز ۲: موجودی کل قبلی هر محصول به انبار پیش‌فرض می‌رود (با سند).
+
+    فقط در مهاجرت ۰.۱۹۸ صدا زده می‌شود؛ عددی ساخته نمی‌شود، همان موجودی قبلی با یک سند
+    `opening` رسمی به تفکیک انبار منتقل می‌شود تا هیچ عددی بی‌سابقه نماند.
+    """
+    default_id = ensure_default_warehouse(cursor)
+    cursor.execute("SELECT project_id, quantity FROM product_stock")
+    rows = cursor.fetchall() or []
+    moved = 0
+    for row in rows:
+        project_id = int(_row_value(row, "project_id") or 0)
+        old_quantity = int(_row_value(row, "quantity") or 0)
+        if not project_id or old_quantity == 0:
+            continue
+        # اگر از قبل سندی برای انبارها هست، دست نمی‌زنیم (اجرای تکراری بی‌اثر می‌ماند)
+        if total_in_warehouses(cursor, project_id) != 0:
+            continue
+        set_warehouse_quantity(cursor, project_id, default_id, old_quantity)
+        cursor.execute(
+            "INSERT INTO product_moves (project_id, warehouse_id, kind, quantity, note, username, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (project_id, int(default_id), "opening", old_quantity,
+             f"انتقال موجودی محصول به انبار «{DEFAULT_WAREHOUSE_NAME}»", "", created_at or ""),
+        )
+        moved += 1
+    return moved
+
+
 def add_receipt(cursor, project_id: int, quantity: Any, note: Any, username: str,
-                warehouse_name: str = "") -> tuple[dict | None, str | None, int]:
-    """ثبت دستی «ورود محصول به انبار».
+                warehouse_name: str = "", warehouse_id: Any = None) -> tuple[dict | None, str | None, int]:
+    """ثبت دستی «ورود محصول به انبار» در یک انبار مشخص.
 
     خروجی: (نتیجه, پیام خطای فارسی, کد وضعیت HTTP). هیچ موجودی خودکاری ساخته نمی‌شود و
     موجودی انبار قطعات (`parts.quantity`) هم دست نمی‌خورد.
-    `warehouse_name` (۰.۱۹۷) در متن سند می‌آید تا در تاریخچه معلوم باشد کالا در کدام
-    انبار تحویل گرفته شد؛ موجودی محصول هنوز کل است (تفکیک انبار در فاز ۲).
+
+    [۰.۱۹۸] موجودی محصول هم مثل قطعه، در هر انبار جداست (`product_stock_warehouse`)؛
+    عدد کل (`product_stock.quantity`) از جمع همین انبارها ساخته می‌شود. اگر انبار انتخاب
+    نشود، انبار پیش‌فرض است و متن سند مثل قبل دست‌نخورده می‌ماند.
     """
     amount = as_positive_int(quantity)
     if amount is None:
@@ -98,6 +222,14 @@ def add_receipt(cursor, project_id: int, quantity: Any, note: Any, username: str
     if not code:
         return None, "این پروژه هنوز کد محصول ندارد؛ اول کد را ثبت کنید تا موجودی‌اش حساب شود.", 400
 
+    if warehouse_id in (None, ""):
+        target_warehouse = ensure_default_warehouse(cursor)
+    else:
+        try:
+            target_warehouse = int(warehouse_id)
+        except (TypeError, ValueError):
+            return None, "انبار انتخاب‌شده نامعتبر است.", 400
+
     clean_note = str(note or "").strip()[:200]
     place = str(warehouse_name or "").strip()[:50]
     if place:
@@ -105,23 +237,17 @@ def add_receipt(cursor, project_id: int, quantity: Any, note: Any, username: str
     if not clean_note:
         clean_note = "ورود محصول به انبار"
     cursor.execute(
-        "INSERT INTO product_moves (project_id, kind, quantity, note, username) VALUES (%s, %s, %s, %s, %s)",
-        (project_id, "in", amount, clean_note, str(username or "")[:64]),
+        "INSERT INTO product_moves (project_id, warehouse_id, kind, quantity, note, username) "
+        "VALUES (%s, %s, %s, %s, %s, %s)",
+        (project_id, int(target_warehouse), "in", amount, clean_note, str(username or "")[:64]),
     )
 
-    cursor.execute("SELECT quantity FROM product_stock WHERE project_id=%s", (project_id,))
-    existing = cursor.fetchone()
-    if existing is None:
-        new_quantity = amount
-        cursor.execute(
-            "INSERT INTO product_stock (project_id, quantity) VALUES (%s, %s)",
-            (project_id, new_quantity),
-        )
-    else:
-        current = int((existing["quantity"] if isinstance(existing, dict) else existing[0]) or 0)
-        new_quantity = current + amount
-        cursor.execute(
-            "UPDATE product_stock SET quantity=%s WHERE project_id=%s",
-            (new_quantity, project_id),
-        )
-    return {"stock_quantity": new_quantity, "added": amount}, None, 200
+    in_warehouse = warehouse_quantity(cursor, project_id, target_warehouse) + amount
+    set_warehouse_quantity(cursor, project_id, target_warehouse, in_warehouse)
+    total_quantity = sync_total(cursor, project_id)
+    return {
+        "stock_quantity": total_quantity,
+        "warehouse_quantity": in_warehouse,
+        "warehouse_id": int(target_warehouse),
+        "added": amount,
+    }, None, 200

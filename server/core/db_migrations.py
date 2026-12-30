@@ -16,6 +16,7 @@ import re
 from datetime import datetime
 from typing import Any
 
+from server.core.product_stock import opening_balances as product_opening_balances
 from server.core.warehouse_stock import opening_balances, reconcile_with_totals
 from server.core.warehouses import import_legacy_addresses
 
@@ -559,6 +560,45 @@ def _migration_012_stock_to_main_warehouse(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_013_product_stock_warehouse(conn, is_mysql: bool) -> None:
+    """موجودی محصول به تفکیک انبار (۰.۱۹۸ - فاز ۲).
+
+    چرا: تا ۰.۱۹۷ موجودی هر محصول یک عدد کل بود، در حالی که قطعه‌ها از ۰.۱۹۱ در هر انبار جدا
+    شمرده می‌شوند. این مهاجرت جدول `product_stock_warehouse` و ستون `warehouse_id` روی سندهای
+    محصول را می‌سازد و موجودی قبلی را با یک سند `opening` به «انبار اصلی» می‌برد؛ هیچ عددی
+    پاک یا صفر نمی‌شود و اجرای دوباره بی‌اثر است.
+    """
+    cursor = conn.cursor()
+    try:
+        if is_mysql:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS product_stock_warehouse ("
+                "project_id INT NOT NULL, warehouse_id INT NOT NULL, "
+                "quantity INT NOT NULL DEFAULT 0, "
+                "UNIQUE KEY uniq_product_warehouse (project_id, warehouse_id), "
+                "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE, "
+                "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE"
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+        else:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS product_stock_warehouse ("
+                "project_id INTEGER NOT NULL, warehouse_id INTEGER NOT NULL, "
+                "quantity INTEGER NOT NULL DEFAULT 0, "
+                "UNIQUE (project_id, warehouse_id), "
+                "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE, "
+                "FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE)"
+            )
+        conn.commit()
+        ensure_column_safe(conn, "product_moves", "warehouse_id", "INT NULL", is_mysql)
+        moved = product_opening_balances(cursor, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        conn.commit()
+        if moved:
+            print(f"[MIGRATION] 013_product_stock_warehouse: {moved} product(s) moved into main warehouse")
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -572,6 +612,7 @@ MIGRATIONS = (
     ("010_warehouse_stock", _migration_010_warehouse_stock),
     ("011_legacy_addresses", _migration_011_legacy_addresses),
     ("012_stock_to_main_warehouse", _migration_012_stock_to_main_warehouse),
+    ("013_product_stock_warehouse", _migration_013_product_stock_warehouse),
 )
 
 

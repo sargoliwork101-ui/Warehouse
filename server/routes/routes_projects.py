@@ -19,7 +19,7 @@ from server.core.purchase_excel import build_purchase_xlsx
 import server.core.database as database
 from server.core.project_codes import resolve_project_code
 from server.core.project_rollup import compute_project_costs, validate_components
-from server.core.product_stock import add_receipt, list_moves, load_stock, project_stock
+from server.core.product_stock import add_receipt, breakdown as product_breakdown, list_moves, load_stock, project_stock
 from server.routes.routes_common import current_username, get_current_jalali_date
 
 
@@ -48,7 +48,7 @@ def register_projects_routes(app, server_state):
             note_warehouse = warehouse_name if data.get("warehouse_id") not in (None, "") else ""
             result, error, status = add_receipt(
                 cursor, project_id, data.get("quantity"), data.get("note"), current_username(),
-                warehouse_name=note_warehouse,
+                warehouse_name=note_warehouse, warehouse_id=warehouse_id,
             )
             if error:
                 conn.rollback()
@@ -99,6 +99,19 @@ def register_projects_routes(app, server_state):
                 }
                 for row in rows
             ])
+        finally:
+            cursor.close(); conn.close()
+
+    @app.route('/api/projects/<int:project_id>/stock_breakdown', methods=['GET'])
+    def product_stock_breakdown(project_id):
+        """[۰.۱۹۸] موجودی یک محصول در هر انبار؛ مبنای پاپ‌آپ «جمع کل + سهم هر انبار»."""
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT id FROM projects WHERE id=%s", (project_id,))
+            if not cursor.fetchone():
+                return jsonify({"error": "پروژه یافت نشد"}), 404
+            return jsonify(product_breakdown(cursor, project_id))
         finally:
             cursor.close(); conn.close()
 

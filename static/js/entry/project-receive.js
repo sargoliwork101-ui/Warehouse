@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.197
+// نسخه: 0.198
 // فایل: entry/project-receive.js
 //
 // توضیحات کلی ماژول:
@@ -116,7 +116,17 @@ window.EntryProjectRows = ({ rows = [], warehouses = [], onReceive }) => {
                             </div>
                             <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">محصول ساخته‌شده</div>
                             <div data-label="تعداد" className="col-span-1 text-center">
-                                <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-xs font-bold font-mono">{project.quantity}</span>
+                                {/* [۰.۱۹۸] عدد جمع کل است؛ با کلیک، سهم هر انبار باز می‌شود */}
+                                {window.StockBreakdown ? (
+                                    <window.StockBreakdown
+                                        partId={project.id}
+                                        quantity={project.quantity}
+                                        endpoint={`/projects/${project.id}/stock_breakdown`}
+                                        title="موجودی محصول در انبارها"
+                                    />
+                                ) : (
+                                    <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-xs font-bold font-mono">{project.quantity}</span>
+                                )}
                             </div>
                             <div className="col-span-2 text-center text-[11px] text-indigo-200/80">موجودی محصول</div>
                             <div className="col-span-1 text-center text-[11px] text-indigo-200/80">قیمت پروژه‌ای</div>

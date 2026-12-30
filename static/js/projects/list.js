@@ -139,7 +139,18 @@ window.renderProjectsList = (logic) => {
                                     {p.code && (
                                         <div className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-1.5" data-product-stock-chip={p.id}>
                                             <i data-lucide="package" className="w-3 h-3 text-emerald-400"></i>
-                                            <span className="text-[10px] text-emerald-300 font-bold">{parseInt(p.stock_quantity || 0, 10)} <span className="text-emerald-500/70 font-normal">در انبار</span></span>
+                                            {/* [۰.۱۹۸] با کلیک روی عدد، سهم هر انبار باز می‌شود (همان کارت قطعه‌ها) */}
+                                            {window.StockBreakdown ? (
+                                                <window.StockBreakdown
+                                                    partId={p.id}
+                                                    quantity={parseInt(p.stock_quantity || 0, 10)}
+                                                    endpoint={`/projects/${p.id}/stock_breakdown`}
+                                                    title="موجودی محصول در انبارها"
+                                                />
+                                            ) : (
+                                                <span className="text-[10px] text-emerald-300 font-bold">{parseInt(p.stock_quantity || 0, 10)}</span>
+                                            )}
+                                            <span className="text-[10px] text-emerald-500/70 font-normal">در انبار</span>
                                         </div>
                                     )}
                                 </div>

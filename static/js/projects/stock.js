@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.189
+// نسخه: 0.198
 // فایل: projects/stock.js
 //
 // توضیحات کلی فایل:
@@ -22,6 +22,8 @@ window.ProjectsStockEntry = ({ projects, onSaved }) => {
     const [targetId, setTargetId] = useState('');
     const [quantity, setQuantity] = useState('');
     const [note, setNote] = useState('');
+    const [warehouseId, setWarehouseId] = useState('');
+    const [warehouses, setWarehouses] = useState([]);
     const [isSaving, setIsSaving] = useState(false);
 
     const coded = (projects || []).filter(p => p && p.code);
@@ -38,6 +40,19 @@ window.ProjectsStockEntry = ({ projects, onSaved }) => {
         return () => { openStockEntry = null; };
     }, [projects]);
 
+    // [۰.۱۹۸] موجودی محصول در هر انبار جداست؛ پس انبار باید انتخاب شود (پیش‌فرض = انبار اصلی)
+    useEffect(() => {
+        if (!isOpen || warehouses.length) return;
+        (async () => {
+            try {
+                const { ok, data } = await window.fetchAPI('/warehouses');
+                if (ok && Array.isArray(data)) setWarehouses(data.filter(w => w.is_active !== 0));
+            } catch (error) {
+                setWarehouses([]);
+            }
+        })();
+    }, [isOpen]);
+
     const close = () => { if (!isSaving) setIsOpen(false); };
 
     const submit = async () => {
@@ -48,11 +63,12 @@ window.ProjectsStockEntry = ({ projects, onSaved }) => {
         try {
             const { ok, data } = await window.fetchAPI(`/projects/${targetId}/stock_in`, {
                 method: 'POST',
-                body: { quantity: amount, note }
+                body: { quantity: amount, note, warehouse_id: warehouseId || null }
             });
             // تایید فقط با پاسخ خودِ سرور
             if (ok && data && data.success === true) {
-                notify.show('ثبت شد', `${amount} عدد به موجودی «${target ? target.name : ''}» اضافه شد؛ موجودی فعلی: ${data.stock_quantity} عدد.`, 'success');
+                const place = data.warehouse && data.warehouse.name ? ` در انبار «${data.warehouse.name}»` : '';
+                notify.show('ثبت شد', `${amount} عدد${place} به موجودی «${target ? target.name : ''}» اضافه شد؛ موجودی فعلی: ${data.stock_quantity} عدد.`, 'success');
                 setIsOpen(false);
                 if (typeof onSaved === 'function') await onSaved();
             } else {
@@ -112,6 +128,18 @@ window.ProjectsStockEntry = ({ projects, onSaved }) => {
                                     placeholder="مثلاً ۲۰"
                                     className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white outline-none focus:border-emerald-500"
                                 />
+
+                                <label className="block text-[11px] text-gray-400 font-bold">انبار</label>
+                                <select
+                                    value={warehouseId}
+                                    onChange={e => setWarehouseId(e.target.value)}
+                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white outline-none focus:border-emerald-500"
+                                >
+                                    <option value="">انبار پیش‌فرض</option>
+                                    {warehouses.map(w => (
+                                        <option key={`stock-wh-${w.id}`} value={w.id}>{w.name}</option>
+                                    ))}
+                                </select>
 
                                 <label className="block text-[11px] text-gray-400 font-bold">توضیح (اختیاری)</label>
                                 <input
