@@ -16,6 +16,7 @@ import re
 from typing import Any
 
 from server.core.warehouse_stock import opening_balances
+from server.core.warehouses import import_legacy_addresses
 
 logger = logging.getLogger(__name__)
 
@@ -514,6 +515,31 @@ def _migration_010_warehouse_stock(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_011_legacy_addresses(conn, is_mysql: bool) -> None:
+    """آدرس‌های قدیمی (۰.۱۹۲).
+
+    چرا: تا ۰.۱۹۱ آدرس‌ها یک فهرست مشترک در `component_config.General.locations` بودند و
+    روی خود قطعه هم متن آزاد ثبت می‌شد. این مهاجرت همهٔ آن‌ها را یک‌بار و بدون تکرار به
+    «انبار اصلی» می‌آورد تا هیچ آدرسی گم نشود و ترتیب موجود هم دست نخورد.
+    """
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT value FROM app_config WHERE `key`='component_config'")
+        row = cursor.fetchone()
+        config_locations = []
+        if row:
+            raw = row["value"] if isinstance(row, dict) else row[0]
+            if raw:
+                try:
+                    config_locations = (json.loads(raw).get("General") or {}).get("locations") or []
+                except (ValueError, AttributeError):
+                    config_locations = []
+        import_legacy_addresses(cursor, config_locations)
+        conn.commit()
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -525,6 +551,7 @@ MIGRATIONS = (
     ("008_product_stock", _migration_008_product_stock),
     ("009_warehouses", _migration_009_warehouses),
     ("010_warehouse_stock", _migration_010_warehouse_stock),
+    ("011_legacy_addresses", _migration_011_legacy_addresses),
 )
 
 

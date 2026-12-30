@@ -41,7 +41,7 @@ const DashboardPage = ({ setView, user, hasPerm, licenseModules }) => {
         { title: "موجودی انبار", icon: "bar-chart-2", color: "text-blue-400", desc: "گزارش‌گیری و آمار", view: "inventory", reqPerm: 'inventory' },
         { title: "تامین‌کنندگان", icon: "contact-2", color: "text-purple-400", desc: "مدیریت لیست فروشندگان", view: "contacts", reqPerm: 'contacts' },
         { title: "مدیریت کاربران", icon: "users", color: "text-pink-400", desc: "تعریف کاربر و سطح دسترسی", view: "users", reqPerm: 'users' },
-        { title: "مدیریت لیست‌ها", icon: "list-checks", color: "text-orange-400", desc: "ویرایش پکیج‌ها و مشخصات", view: "management", reqPerm: 'management' },
+        { title: "مدیریت لیست‌ها و انبارها", icon: "list-checks", color: "text-orange-400", desc: "ویرایش لیست‌ها و تعریف انبارها", view: "management", reqPerm: 'management' },
         { title: "پشتیبان‌گیری", icon: "database-backup", color: "text-teal-400", desc: "مدیریت فایل‌های بک‌آپ", view: "backup", reqPerm: 'backup' },
         // --- کارت تنظیمات سرور (اضافه شده در آپدیت‌های اخیر) ---
         { title: "تنظیمات سرور", icon: "server", color: "text-blue-400", desc: "مدیریت اتصال به MySQL", view: "server", reqPerm: 'server' },

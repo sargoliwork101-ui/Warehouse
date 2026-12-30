@@ -11,10 +11,10 @@ class SidebarMenuTest(unittest.TestCase):
 
     def test_management_menu_is_renamed(self):
         """منوی لیست‌ها به «مدیریت لیست‌ها» تغییر نام داده شده."""
-        self.assertIn('مدیریت لیست‌ها', self.main)
+        self.assertIn('مدیریت لیست‌ها و انبارها', self.main)
         # دکمه سایدبار management دیگر «تنظیمات» نیست
         mgmt_line = next(line for line in self.main.splitlines() if "setActiveTab('management')" in line and '<button' in line)
-        self.assertIn('مدیریت لیست‌ها', mgmt_line)
+        self.assertIn('مدیریت لیست‌ها و انبارها', mgmt_line)
 
     def test_settings_menu_is_single_and_renamed(self):
         """به جای «تنظیمات سرور» یک منوی «تنظیمات» در سایدبار است."""

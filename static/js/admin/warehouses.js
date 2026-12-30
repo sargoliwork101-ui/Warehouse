@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.191
+// نسخه: 0.192
 // فایل: admin/warehouses.js
 //
 // توضیحات کلی فایل:
@@ -17,6 +17,10 @@ window.AdminWarehouses = ({ notify }) => {
     const [form, setForm] = useState({ name: '', note: '' });
     const [newLocation, setNewLocation] = useState('');
     const [saving, setSaving] = useState(false);
+    // [۰.۱۹۲] ویرایش و جابه‌جایی آدرس‌ها: ترتیب همین فهرست، ترتیب فهرست آبشاری فرم‌هاست.
+    const [renameTarget, setRenameTarget] = useState(null);   // {id, name}
+    const [renameValue, setRenameValue] = useState('');
+    const dragFrom = React.useRef(null);
 
     const selected = warehouses.find(w => w.id === selectedId) || null;
     const show = (title, message, type) => { if (notify && notify.show) notify.show(title, message, type); };
@@ -98,6 +102,36 @@ window.AdminWarehouses = ({ notify }) => {
         else show('حذف نشد', (data && data.error) || 'خطای نامشخص', 'error');
     };
 
+    const renameLocation = async () => {
+        const name = renameValue.trim();
+        if (!renameTarget) return;
+        if (!name) return show('خطا', 'نام آدرس الزامی است.', 'error');
+        const { ok, data } = await window.fetchAPI(`/warehouses/${selectedId}/locations/save`, {
+            method: 'POST', body: { id: renameTarget.id, name }
+        });
+        if (ok && data && data.success) { setRenameTarget(null); setRenameValue(''); await loadLocations(selectedId); }
+        else show('تغییر نام نشد', (data && data.error) || 'خطای نامشخص', 'error');
+    };
+
+    const moveLocation = async (fromIndex, toIndex) => {
+        if (fromIndex === null || fromIndex === toIndex) return;
+        const next = [...locations];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
+        setLocations(next);
+        const { ok, data } = await window.fetchAPI(`/warehouses/${selectedId}/locations/reorder`, {
+            method: 'POST', body: { order: next.map(row => row.id) }
+        });
+        if (!ok || !data || !data.success) {
+            show('ترتیب ذخیره نشد', (data && data.error) || 'خطای نامشخص', 'error');
+            await loadLocations(selectedId);
+        }
+    };
+
+    const onDragStart = (event, index) => { dragFrom.current = index; event.target.classList.add('drag-item-active'); };
+    const onDragEnter = (index) => { if (dragFrom.current === null || dragFrom.current === index) return; moveLocation(dragFrom.current, index); dragFrom.current = index; };
+    const onDragEnd = (event) => { event.target.classList.remove('drag-item-active'); dragFrom.current = null; };
+
     const startNew = () => {
         setSelectedId(null);
         setLocations([]);
@@ -106,6 +140,26 @@ window.AdminWarehouses = ({ notify }) => {
 
     return (
         <div className="h-full grid grid-cols-12 gap-6 min-h-0" dir="rtl">
+            {renameTarget && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={() => setRenameTarget(null)}>
+                    <div className="glass-panel w-full max-w-sm p-6 rounded-2xl border border-white/10 shadow-2xl" onClick={e => e.stopPropagation()}>
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-bold text-white">تغییر نام آدرس</h3>
+                            <button onClick={() => setRenameTarget(null)} className="text-gray-400 hover:text-white"><i data-lucide="x" className="w-5 h-5"></i></button>
+                        </div>
+                        <div className="mb-6">
+                            <label className="block text-xs font-bold text-gray-400 mb-2">نام آدرس</label>
+                            <input autoFocus value={renameValue} onChange={e => setRenameValue(e.target.value)}
+                                   onKeyDown={e => { if (e.key === 'Enter') renameLocation(); if (e.key === 'Escape') setRenameTarget(null); }}
+                                   className="nexus-input w-full px-4 py-2 text-sm rounded-xl bg-black/30 border-white/10 text-white focus:border-nexus-primary" />
+                        </div>
+                        <div className="flex gap-3">
+                            <button onClick={() => setRenameTarget(null)} className="flex-1 py-2 rounded-xl bg-white/5 text-gray-400 hover:bg-white/10 text-sm font-bold transition">انصراف</button>
+                            <button onClick={renameLocation} className="flex-1 py-2 rounded-xl bg-nexus-primary text-white hover:bg-indigo-600 text-sm font-bold transition shadow-lg">تایید</button>
+                        </div>
+                    </div>
+                </div>
+            )}
             {/* فهرست انبارها */}
             <div className="col-span-12 md:col-span-4 lg:col-span-3 glass-panel rounded-2xl border border-white/10 flex flex-col overflow-hidden">
                 <div className="p-4 bg-white/5 border-b border-white/5 flex justify-between items-center">
@@ -169,7 +223,7 @@ window.AdminWarehouses = ({ notify }) => {
                     <div className="border-t border-white/5 pt-4">
                         <div className="flex items-center justify-between mb-3">
                             <span className="text-sm font-bold text-gray-300">آدرس‌های این انبار</span>
-                            <span className="text-[10px] text-gray-500">{selectedId ? 'مخصوص همین انبار است' : 'اول انبار را ذخیره کنید'}</span>
+                            <span className="text-[10px] text-gray-500">{selectedId ? 'مخصوص همین انبار · ترتیب همین فهرست، ترتیب لیست آبشاری فرم است' : 'اول انبار را ذخیره کنید'}</span>
                         </div>
                         {selectedId && (
                             <div className="flex gap-2 mb-3">
@@ -179,14 +233,25 @@ window.AdminWarehouses = ({ notify }) => {
                                 <button onClick={addLocation} className="px-4 py-2 rounded-xl bg-nexus-primary hover:bg-indigo-600 text-white text-xs font-bold">افزودن آدرس</button>
                             </div>
                         )}
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-2" onDragOver={e => e.preventDefault()}>
                             {selectedId && locations.length === 0 && <span className="text-[11px] text-gray-500">هنوز آدرسی برای این انبار ثبت نشده است.</span>}
-                            {locations.map(loc => (
-                                <span key={`loc-${loc.id}`} className="flex items-center gap-1.5 text-[11px] text-gray-200 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1">
+                            {locations.map((loc, idx) => (
+                                <div
+                                    key={`loc-${loc.id}`}
+                                    draggable
+                                    onDragStart={e => onDragStart(e, idx)}
+                                    onDragEnter={() => onDragEnter(idx)}
+                                    onDragEnd={onDragEnd}
+                                    className="flex items-center gap-1.5 text-[11px] text-gray-200 bg-white/5 border border-white/10 rounded-lg pl-1 pr-2.5 py-1 group hover:bg-white/10 transition"
+                                >
+                                    <span className="text-gray-600 group-hover:text-gray-400 cursor-grab"><i data-lucide="grip-vertical" className="w-3 h-3"></i></span>
                                     <i data-lucide="map-pin" className="w-3 h-3 text-orange-300"></i>
-                                    {loc.name}
-                                    <button onClick={() => removeLocation(loc.name)} aria-label={`حذف ${loc.name}`} className="text-red-400 hover:text-red-300">×</button>
-                                </span>
+                                    <span className="font-mono">{loc.name}</span>
+                                    <span className="flex gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
+                                        <button onClick={() => { setRenameTarget(loc); setRenameValue(loc.name); }} aria-label={`ویرایش ${loc.name}`} title="ویرایش نام" className="text-blue-400 hover:text-blue-300"><i data-lucide="pencil" className="w-3 h-3"></i></button>
+                                        <button onClick={() => removeLocation(loc.name)} aria-label={`حذف ${loc.name}`} title="حذف" className="text-red-400 hover:text-red-300"><i data-lucide="trash-2" className="w-3 h-3"></i></button>
+                                    </span>
+                                </div>
                             ))}
                         </div>
                     </div>

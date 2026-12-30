@@ -45,7 +45,7 @@ const puppeteer = require('puppeteer-core'), chromium = require('@sparticuz/chro
   await page.evaluate(()=>[...document.querySelectorAll('[data-testid="user-guide"] aside button')].find(b=>b.textContent.includes('تنظیمات')).click());
   await page.waitForSelector('[data-testid="guide-settings"]');
   const settingsText = await page.$eval('[data-testid="guide-settings"]',el=>el.textContent);
-  assert(settingsText.includes('مدیریت لیست‌ها') && settingsText.includes('ظاهر برنامه') && settingsText.includes('زمردی'),'توضیح/مثال تنظیمات جدید ناقص است');
+  assert(settingsText.includes('مدیریت لیست‌ها و انبارها') && settingsText.includes('ظاهر برنامه') && settingsText.includes('زمردی'),'توضیح/مثال تنظیمات جدید ناقص است');
   console.log('ok');
  } finally {await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exit(1)});

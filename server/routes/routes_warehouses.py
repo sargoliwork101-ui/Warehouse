@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.191
+# نسخه: 0.192
 # فایل: server/routes/routes_warehouses.py
 #
 # توضیحات کلی فایل:
@@ -102,7 +102,33 @@ def register_warehouse_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            result, error, status = warehouse_core.add_location(cursor, warehouse_id, data.get("name"))
+            # با «id» یعنی تغییر نام همان آدرس؛ بدون آن یعنی افزودن آدرس تازه.
+            if data.get("id") not in (None, ""):
+                result, error, status = warehouse_core.rename_location(
+                    cursor, warehouse_id, data.get("id"), data.get("name")
+                )
+            else:
+                result, error, status = warehouse_core.add_location(cursor, warehouse_id, data.get("name"))
+            if error:
+                conn.rollback()
+                return jsonify({"success": False, "error": error}), status
+            conn.commit()
+            return jsonify({"success": True, **result})
+        finally:
+            cursor.close(); conn.close()
+
+    @app.route('/api/warehouses/<int:warehouse_id>/locations/reorder', methods=['POST'])
+    def reorder_warehouse_locations(warehouse_id):
+        """ذخیرهٔ ترتیب آدرس‌ها؛ همین ترتیب در فهرست آبشاری فرم‌ها دیده می‌شود."""
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"success": False, "error": "دادهٔ ارسالی نامعتبر است."}), 400
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            result, error, status = warehouse_core.reorder_locations(
+                cursor, warehouse_id, data.get("order")
+            )
             if error:
                 conn.rollback()
                 return jsonify({"success": False, "error": error}), status

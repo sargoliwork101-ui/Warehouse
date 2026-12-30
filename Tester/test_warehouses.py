@@ -133,6 +133,45 @@ class WarehouseApiTest(FlowBase):
         self.assertIn("آدرس", response.get_json()["error"])
         self.assertEqual(self.get("/api/parts").get_json(), [])
 
+    def test_location_can_be_renamed(self):
+        wid = self.create_warehouse("شعبه")
+        self.add_location(wid, "کشوی A1")
+        loc_id = self.locations(wid)[0]["id"]
+        response = self.post(f"/api/warehouses/{wid}/locations/save", {"id": loc_id, "name": "کشوی B2"})
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual([row["name"] for row in self.locations(wid)], ["کشوی B2"])
+
+    def test_rename_to_duplicate_in_same_warehouse_is_rejected(self):
+        wid = self.create_warehouse("شعبه")
+        self.add_location(wid, "کشوی A1")
+        self.add_location(wid, "کشوی A2")
+        rows = {row["name"]: row["id"] for row in self.locations(wid)}
+        response = self.post(f"/api/warehouses/{wid}/locations/save", {"id": rows["کشوی A2"], "name": "کشوی A1"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("تکراری", response.get_json()["error"])
+
+    def test_rename_unknown_location_is_404(self):
+        wid = self.create_warehouse("شعبه")
+        response = self.post(f"/api/warehouses/{wid}/locations/save", {"id": 999999, "name": "هرچی"})
+        self.assertEqual(response.status_code, 404)
+
+    def test_location_order_is_saved(self):
+        wid = self.create_warehouse("شعبه")
+        for name in ("کشوی A1", "کشوی A2", "قفسه B1"):
+            self.add_location(wid, name)
+        ids = [row["id"] for row in self.locations(wid)]
+        response = self.post(f"/api/warehouses/{wid}/locations/reorder", {"order": list(reversed(ids))})
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual([row["name"] for row in self.locations(wid)],
+                         ["قفسه B1", "کشوی A2", "کشوی A1"])
+
+    def test_reorder_with_mismatched_list_is_rejected(self):
+        wid = self.create_warehouse("شعبه")
+        self.add_location(wid, "کشوی A1")
+        response = self.post(f"/api/warehouses/{wid}/locations/reorder", {"order": [12345]})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual([row["name"] for row in self.locations(wid)], ["کشوی A1"])
+
     def test_warehouse_list_reports_location_count(self):
         main = self.default_warehouse()["id"]
         self.add_location(main, "کشوی A1")
@@ -147,6 +186,30 @@ class WarehouseSchemaTest(unittest.TestCase):
     def test_migration_is_registered(self):
         versions = [version for version, _ in db_migrations.MIGRATIONS]
         self.assertIn("009_warehouses", versions)
+
+    def test_legacy_addresses_are_imported_into_default_warehouse(self):
+        """آدرس‌های قدیمی (فهرست تنظیمات + آدرس روی قطعه) بدون تکرار به «انبار اصلی» می‌آیند."""
+        conn = FakeConnection()
+        create_schema(conn)
+        conn.raw.execute("INSERT INTO parts (val, quantity, type, part_code, storage_location) "
+                         "VALUES ('10k', 1, 'Resistor', 'RES000000001', 'کشوی C3')")
+        conn.raw.execute("INSERT INTO parts (val, quantity, type, part_code, storage_location) "
+                         "VALUES ('22k', 1, 'Resistor', 'RES000000002', 'کشوی C3')")
+        conn.commit()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            added = warehouse_core.import_legacy_addresses(cursor, ["کشوی A1", "کشوی C3", "  "])
+            conn.commit()
+            self.assertEqual(added, 2, "دو آدرس یکتا باید اضافه شود، تکراری نه")
+            names = [row["name"] for row in warehouse_core.list_locations(cursor, 1)]
+            self.assertIn("کشوی A1", names)
+            self.assertIn("کشوی C3", names)
+            # اجرای دوباره چیزی اضافه نمی‌کند و ترتیب موجود دست نمی‌خورد
+            self.assertEqual(warehouse_core.import_legacy_addresses(cursor, ["کشوی A1"]), 0)
+            self.assertEqual([row["name"] for row in warehouse_core.list_locations(cursor, 1)], names)
+        finally:
+            cursor.close()
+            conn.close()
 
     def test_migration_seeds_default_warehouse_with_locations(self):
         import json
@@ -178,6 +241,17 @@ class WarehouseFrontendTest(unittest.TestCase):
         self.assertIn("/warehouses", source)
         self.assertIn("آدرس", source)
         self.assertIn("انبار", source)
+
+    def test_location_chips_can_be_dragged_renamed_and_deleted(self):
+        source = self.read("static/js/admin/warehouses.js")
+        self.assertIn("draggable", source)
+        self.assertIn("locations/reorder", source)
+        self.assertIn("grip-vertical", source)
+        self.assertIn("pencil", source)
+        self.assertIn("trash-2", source)
+
+    def test_management_page_name_mentions_warehouses(self):
+        self.assertIn("مدیریت لیست‌ها و انبارها", self.read("static/js/core/main-application.js"))
 
     def test_management_page_has_tabs(self):
         source = self.read("static/js/admin/page.jsx")

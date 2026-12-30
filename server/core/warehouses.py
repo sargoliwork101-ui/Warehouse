@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.191
+# نسخه: 0.192
 # فایل: server/core/warehouses.py
 #
 # توضیحات کلی فایل:
@@ -186,6 +186,106 @@ def delete_location(cursor, warehouse_id: Any, name: Any) -> tuple[bool, str | N
         (target, clean),
     )
     return True, None, 200
+
+
+def rename_location(cursor, warehouse_id: Any, location_id: Any, name: Any) -> tuple[dict | None, str | None, int]:
+    """تغییر نام یک آدرس از همان انبار (شناسهٔ ردیف، نه نام)."""
+    try:
+        target = int(warehouse_id)
+        loc_id = int(location_id)
+    except (TypeError, ValueError):
+        return None, "شناسهٔ آدرس نامعتبر است.", 400
+    clean = clean_name(name)
+    if not clean:
+        return None, "نام آدرس الزامی است.", 400
+    cursor.execute(
+        "SELECT id FROM warehouse_locations WHERE id=%s AND warehouse_id=%s",
+        (loc_id, target),
+    )
+    if not cursor.fetchone():
+        return None, "این آدرس در انبار پیدا نشد.", 404
+    cursor.execute(
+        "SELECT id FROM warehouse_locations WHERE warehouse_id=%s AND name=%s AND id<>%s",
+        (target, clean, loc_id),
+    )
+    if cursor.fetchone():
+        return None, "این آدرس در همین انبار تکراری است.", 400
+    cursor.execute("UPDATE warehouse_locations SET name=%s WHERE id=%s AND warehouse_id=%s",
+                   (clean, loc_id, target))
+    return {"id": loc_id, "name": clean}, None, 200
+
+
+def reorder_locations(cursor, warehouse_id: Any, order: Any) -> tuple[dict | None, str | None, int]:
+    """ترتیب نمایش آدرس‌ها را ذخیره می‌کند (همان ترتیبی که در فهرست آبشاری کاربر می‌آید)."""
+    try:
+        target = int(warehouse_id)
+    except (TypeError, ValueError):
+        return None, "شناسهٔ انبار نامعتبر است.", 400
+    if not isinstance(order, list) or not order:
+        return None, "ترتیب ارسالی نامعتبر است.", 400
+    try:
+        wanted = [int(item) for item in order]
+    except (TypeError, ValueError):
+        return None, "ترتیب ارسالی نامعتبر است.", 400
+    cursor.execute("SELECT id FROM warehouse_locations WHERE warehouse_id=%s", (target,))
+    current = {int(_row_value(row, "id", 0)) for row in (cursor.fetchall() or [])}
+    if set(wanted) != current:
+        return None, "فهرست آدرس‌ها با انبار هم‌خوان نیست؛ صفحه را بازخوانی کنید.", 400
+    for index, loc_id in enumerate(wanted):
+        cursor.execute(
+            "UPDATE warehouse_locations SET sort_order=%s WHERE id=%s AND warehouse_id=%s",
+            (index, loc_id, target),
+        )
+    return {"order": wanted}, None, 200
+
+
+def import_legacy_addresses(cursor, config_locations=None) -> int:
+    """آدرس‌های قدیمی برنامه را بدون به‌هم‌ریختگی به «انبار اصلی» می‌آورد.
+
+    دو منبع: فهرست مشترک `component_config.General.locations` و آدرس‌هایی که روی
+    خود قطعات ثبت شده‌اند (`parts.storage_location`). تکراری‌ها و فهرست‌های خالی
+    نادیده گرفته می‌شوند و ترتیب فعلی انبار دست نمی‌خورد (تازه‌ها آخر اضافه می‌شوند).
+    """
+    names: list[str] = []
+    seen: set[str] = set()
+
+    def push(value) -> None:
+        clean = clean_name(value)
+        if clean and clean not in seen:
+            seen.add(clean)
+            names.append(clean)
+
+    for item in (config_locations or []):
+        push(item)
+    cursor.execute(
+        "SELECT DISTINCT storage_location FROM parts "
+        "WHERE storage_location IS NOT NULL AND TRIM(storage_location) <> ''"
+    )
+    for row in (cursor.fetchall() or []):
+        push(_row_value(row, "storage_location", 0))
+
+    if not names:
+        # آدرسی برای آوردن نیست (یا اتصال نتیجه‌ای برنمی‌گرداند): انبار تازه هم ساخته نمی‌شود.
+        return 0
+    default_id = ensure_default_warehouse(cursor)
+    existing = {row["name"] for row in list_locations(cursor, default_id)}
+    cursor.execute(
+        "SELECT MAX(sort_order) AS top FROM warehouse_locations WHERE warehouse_id=%s",
+        (default_id,),
+    )
+    top_row = cursor.fetchone()
+    next_order = int(_row_value(top_row, "top", 0) or 0) + 1 if top_row else 1
+    added = 0
+    for name in names:
+        if name in existing:
+            continue
+        cursor.execute(
+            "INSERT INTO warehouse_locations (warehouse_id, name, sort_order) VALUES (%s, %s, %s)",
+            (default_id, name, next_order),
+        )
+        next_order += 1
+        added += 1
+    return added
 
 
 def location_belongs(cursor, warehouse_id: int, location: str) -> bool:

@@ -361,7 +361,7 @@ const LICENSE_PACKAGE_ROWS = [
 ];
 const LICENSE_PERM_LABELS_FA = {
     entry: 'ورود قطعه', withdraw: 'برداشت قطعه', inventory: 'موجودی و آمار', projects: 'پروژه‌ها',
-    contacts: 'تأمین‌کنندگان', log: 'تاریخچه', users: 'مدیریت کاربران', management: 'مدیریت لیست‌ها',
+    contacts: 'تأمین‌کنندگان', log: 'تاریخچه', users: 'مدیریت کاربران', management: 'مدیریت لیست‌ها و انبارها',
     backup: 'پشتیبان‌گیری', server: 'تنظیمات سرور',
 };
 
