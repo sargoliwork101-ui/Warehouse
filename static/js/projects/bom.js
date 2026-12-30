@@ -125,6 +125,7 @@ window.renderProjectsBOM = (logic) => {
                                                                 <span className="text-[9px] font-mono text-indigo-300">{pr.code}</span>
                                                                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-200 font-bold">زیرپروژه</span>
                                                                 <span className="text-[9px] font-mono text-gray-400">${parseFloat(pr.unit_cost_usd_live || 0).toFixed(2)} / عدد</span>
+                                                                <span className="text-[9px] text-emerald-400 font-bold">موجودی: {parseInt(pr.stock_quantity || 0, 10)}</span>
                                                             </div>
                                                         </div>
                                                         <i data-lucide="layers" className="w-4 h-4 text-nexus-primary"></i>
@@ -242,7 +243,16 @@ window.renderProjectsBOM = (logic) => {
                                                         value={c.quantity} onChange={(e) => updateComponentQty(c.child_id, e.target.value)}
                                                     />
                                                 </td>
-                                                <td className="p-4 text-center text-gray-600">—</td>
+                                                <td className="p-4 text-center">
+                                                    <span className={`font-black ${(parseInt(c.stock || 0, 10) < qty) ? 'text-rose-400' : 'text-emerald-400'}`}>
+                                                        {parseInt(c.stock || 0, 10)}
+                                                    </span>
+                                                    {(parseInt(c.stock || 0, 10) < qty) && (
+                                                        <div className="text-[8px] font-black text-rose-500 flex items-center justify-center gap-0.5">
+                                                            <i data-lucide="alert-triangle" className="w-2 h-2"></i> کسری
+                                                        </div>
+                                                    )}
+                                                </td>
                                                 <td className="p-4 text-center font-mono text-[11px] text-blue-300 font-bold">
                                                     ${unitUsd.toFixed(6)}
                                                 </td>

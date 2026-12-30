@@ -325,6 +325,50 @@ def _migration_007_project_components(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_008_product_stock(conn, is_mysql: bool) -> None:
+    """انبار محصول (۰.۱۸۹).
+
+    چرا: تا این نسخه موجودی فقط برای قطعه بود و محصول ساخته‌شده هیچ جایی ثبت نمی‌شد؛ در نتیجه
+    زیرپروژه نمی‌توانست موجودی نشان دهد. دو جدول تازه و افزودنی: `product_stock` (موجودی هر
+    محصول) و `product_moves` (سند هر ورود/خروج). هیچ جدول یا ستون موجودی تغییر نمی‌کند و
+    هیچ موجودی خودکار ساخته نمی‌شود.
+    """
+    cursor = conn.cursor()
+    try:
+        if is_mysql:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS product_stock ("
+                "project_id INT PRIMARY KEY, quantity INT NOT NULL DEFAULT 0, "
+                "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+                "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS product_moves ("
+                "id INT AUTO_INCREMENT PRIMARY KEY, project_id INT NOT NULL, "
+                "kind VARCHAR(16) NOT NULL, quantity INT NOT NULL, note VARCHAR(255), "
+                "username VARCHAR(64), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+                "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            )
+        else:
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS product_stock ("
+                "project_id INTEGER PRIMARY KEY, quantity INTEGER NOT NULL DEFAULT 0, "
+                "updated_at TEXT DEFAULT CURRENT_TIMESTAMP, "
+                "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE)"
+            )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS product_moves ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL, "
+                "kind TEXT NOT NULL, quantity INTEGER NOT NULL, note TEXT, "
+                "username TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, "
+                "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE)"
+            )
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -333,6 +377,7 @@ MIGRATIONS = (
     ("005_projects_production_count", _migration_005_projects_production_count),
     ("006_projects_code", _migration_006_projects_code),
     ("007_project_components", _migration_007_project_components),
+    ("008_product_stock", _migration_008_product_stock),
 )
 
 

@@ -334,7 +334,8 @@ window.useProjectsLogic = (user, serverStatus) => {
         if (!child) return notify.show('پیدا نشد', `پروژه‌ای با کد ${code} نیست؛ کد را بررسی کنید.`, 'error');
         if (activeProject && child.id === activeProject.id) return notify.show('نامعتبر', 'یک پروژه نمی‌تواند زیرپروژهٔ خودش باشد.', 'error');
         if (components.some(c => c.child_id === child.id)) return notify.show('تکراری', 'این زیرپروژه قبلاً در همین BOM هست؛ تعدادش را عوض کنید.', 'info');
-        setComponents([...components, { child_id: child.id, code: child.code, name: child.name, quantity: 1, unit_usd: parseFloat(child.unit_cost_usd_live || 0) }]);
+        // [۰.۱۸۹] موجودی همان لحظهٔ افزودن هم با ردیف می‌آید تا ستون موجودی خالی نماند
+        setComponents([...components, { child_id: child.id, code: child.code, name: child.name, quantity: 1, unit_usd: parseFloat(child.unit_cost_usd_live || 0), stock: parseInt(child.stock_quantity || 0, 10) }]);
     };
     const updateComponentQty = (childId, qty) => setComponents(components.map(c => c.child_id === childId ? { ...c, quantity: Math.max(1, parseInt(qty) || 1) } : c));
     const removeComponent = (childId) => setComponents(components.filter(c => c.child_id !== childId));

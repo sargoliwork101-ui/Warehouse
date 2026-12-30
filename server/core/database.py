@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.188 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.189 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -311,6 +311,25 @@ def init_db():
             project_id INT,
             description VARCHAR(255),
             cost DOUBLE DEFAULT 0,
+            FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
+        # ۹.۱ [۰.۱۸۹] انبار محصول: موجودی هر کالای ساخته‌شده + سابقهٔ حرکات (سند) آن
+        cursor.execute('''CREATE TABLE IF NOT EXISTS product_stock (
+            project_id INT PRIMARY KEY,
+            quantity INT NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
+        cursor.execute('''CREATE TABLE IF NOT EXISTS product_moves (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            project_id INT NOT NULL,
+            kind VARCHAR(16) NOT NULL,
+            quantity INT NOT NULL,
+            note VARCHAR(255),
+            username VARCHAR(64),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
         

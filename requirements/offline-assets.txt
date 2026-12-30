@@ -58,5 +58,6 @@ static/compiled/projects/list.js
 static/compiled/projects/logic.js
 static/compiled/projects/page.js
 static/compiled/projects/print.js
+static/compiled/projects/stock.js
 static/compiled/withdraw/page.js
 static/compiled/withdraw/print.js

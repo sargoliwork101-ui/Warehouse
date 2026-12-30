@@ -17,10 +17,73 @@ from server.core.purchase_excel import build_purchase_xlsx
 import server.core.database as database
 from server.core.project_codes import resolve_project_code
 from server.core.project_rollup import compute_project_costs, validate_components
+from server.core.product_stock import add_receipt, list_moves, load_stock, project_stock
 from server.routes.routes_common import current_username, get_current_jalali_date
 
 
 def register_projects_routes(app, server_state):
+    # [۰.۱۸۹] انبار محصول: ثبت دستی ورود محصول به انبار + سابقهٔ حرکات + فهرست موجودی
+    @app.route('/api/projects/<int:project_id>/stock_in', methods=['POST'])
+    def product_stock_in(project_id):
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"success": False, "error": "دادهٔ ارسالی نامعتبر است."}), 400
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            result, error, status = add_receipt(
+                cursor, project_id, data.get("quantity"), data.get("note"), current_username()
+            )
+            if error:
+                conn.rollback()
+                return jsonify({"success": False, "error": error}), status
+            conn.commit()
+            return jsonify({"success": True, **result})
+        except Exception as exc:  # noqa: BLE001 - پیام فارسی برای کاربر
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            print("Product stock error:", exc)
+            return jsonify({"success": False, "error": "ثبت ورود محصول انجام نشد؛ دوباره تلاش کنید."}), 500
+        finally:
+            cursor.close(); conn.close()
+
+    @app.route('/api/projects/<int:project_id>/stock_moves', methods=['GET'])
+    def product_stock_moves(project_id):
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT id FROM projects WHERE id=%s", (project_id,))
+            if not cursor.fetchone():
+                return jsonify({"error": "پروژه یافت نشد"}), 404
+            return jsonify(list_moves(cursor, project_id))
+        finally:
+            cursor.close(); conn.close()
+
+    @app.route('/api/products/stock', methods=['GET'])
+    def products_stock():
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT id, code, name FROM projects WHERE code IS NOT NULL ORDER BY name")
+            projects = cursor.fetchall() or []
+            stock = load_stock(cursor)
+            live_costs = compute_project_costs(cursor)
+            rows = []
+            for row in projects:
+                pid = int(row["id"])
+                rows.append({
+                    "project_id": pid,
+                    "code": row.get("code") or "",
+                    "name": row.get("name") or "",
+                    "stock_quantity": int(stock.get(pid, 0)),
+                    "unit_usd": round(float(live_costs.get(pid, {}).get("unit_usd", 0.0)), 6),
+                })
+            return jsonify(rows)
+        finally:
+            cursor.close(); conn.close()
+
     @app.route('/api/projects/purchase-xlsx', methods=['POST'])
     def purchase_xlsx():
         data = request.get_json(silent=True)
@@ -52,6 +115,8 @@ def register_projects_routes(app, server_state):
             """)
             rows = cursor.fetchall()
             live_costs = compute_project_costs(cursor)
+            # [۰.۱۸۹] موجودی انبار محصول (فقط از سندهایی که خود کاربر ثبت کرده است)
+            stock = load_stock(cursor)
             for r in rows:
                 if r.get('last_modified'): r['last_modified'] = str(r['last_modified'])
                 if r.get('created_at'): r['created_at'] = str(r['created_at'])
@@ -65,6 +130,7 @@ def register_projects_routes(app, server_state):
                 r['subprojects_usd_live'] = round(float(live.get('subprojects_usd', 0.0)), 6)
                 r['unit_cost_usd_live'] = round(float(live.get('unit_usd', 0.0)), 6)
                 r['total_price_usd_live'] = round(r['unit_cost_usd_live'] * production_count, 6)
+                r['stock_quantity'] = int(stock.get(int(r['id']), 0))
             return jsonify(rows)
         finally:
             cursor.close(); conn.close()
@@ -198,6 +264,12 @@ def register_projects_routes(app, server_state):
                     "unit_usd": round(unit_usd, 6),
                     "total_usd": round(unit_usd * quantity, 6),
                 })
+
+            # [۰.۱۸۹] موجودی محصول از انبار محصول خوانده می‌شود (نه از BOM و نه حدس)
+            project['stock_quantity'] = project_stock(cursor, int(id))
+            stock_map = load_stock(cursor)
+            for item in components:
+                item['stock'] = int(stock_map.get(int(item['child_id']), 0))
 
             return jsonify({"project": project, "bom": bom_list, "costs": costs_list,
                             "components": components})

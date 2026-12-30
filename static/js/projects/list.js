@@ -49,6 +49,7 @@ window.renderProjectsList = (logic) => {
         totals,
         filteredInventory,
         filteredProjects,
+        projects, loadProjects,
         toShamsi
     } = logic;
 
@@ -83,6 +84,7 @@ window.renderProjectsList = (logic) => {
                             <i data-lucide="plus" className="w-5 h-5"></i> پروژه جدید
                         </button>
                         <window.ProjectsBomImport loadProjects={logic.loadProjects} handleOpenBOM={handleOpenBOM} />
+                        <window.ProjectsStockEntry projects={projects} onSaved={loadProjects} />
                     </div>
                 </div>
 
@@ -118,6 +120,9 @@ window.renderProjectsList = (logic) => {
                                     
                                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/40 rounded-xl p-1 backdrop-blur-md absolute left-0 top-0">
                                         <button onClick={(e) => handleDuplicateProject(e, p.id)} title="کپی" className="p-1.5 rounded-lg text-amber-400 hover:bg-amber-500 hover:text-white transition-all"><i data-lucide="copy" className="w-4 h-4"></i></button>
+                                        {p.code && (
+                                            <button onClick={(e) => { e.stopPropagation(); if (window.openProjectStockEntry) window.openProjectStockEntry(p); }} title="ورود محصول به انبار" className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all"><i data-lucide="package-plus" className="w-4 h-4"></i></button>
+                                        )}
                                         <button onClick={(e) => { e.stopPropagation(); setProjectForm(p); setIsModalOpen(true); }} title="ویرایش" className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-500 hover:text-white transition-all"><i data-lucide="edit-3" className="w-4 h-4"></i></button>
                                         <button onClick={(e) => handleDeleteProject(e, p.id)} title="حذف" className="p-1.5 rounded-lg text-red-400 hover:bg-red-500 hover:text-white transition-all"><i data-lucide="trash-2" className="w-4 h-4"></i></button>
                                     </div>
@@ -134,6 +139,12 @@ window.renderProjectsList = (logic) => {
                                         <i data-lucide="list" className="w-3 h-3 text-blue-400"></i>
                                         <span className="text-[10px] text-gray-300 font-bold">{p.bom_count || 0} <span className="text-gray-500 font-normal">تنوع</span></span>
                                     </div>
+                                    {p.code && (
+                                        <div className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-1.5" data-product-stock-chip={p.id}>
+                                            <i data-lucide="package" className="w-3 h-3 text-emerald-400"></i>
+                                            <span className="text-[10px] text-emerald-300 font-bold">{parseInt(p.stock_quantity || 0, 10)} <span className="text-emerald-500/70 font-normal">در انبار</span></span>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="pt-4 border-t border-white/5 mt-2 flex justify-between items-end relative z-10">
