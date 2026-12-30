@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.198
+# نسخه: 0.199
 # فایل: server/core/product_stock.py
 #
 # توضیحات کلی فایل:
@@ -168,6 +168,62 @@ def breakdown(cursor, project_id: int) -> dict:
             "quantity": quantity,
         })
     return {"project_id": int(project_id), "total": total, "warehouses": warehouses}
+
+
+def issue(cursor, project_id: int, quantity: Any, note: Any, username: str,
+          warehouse_id: Any = None, warehouse_name: str = "") -> tuple[dict | None, str | None, int]:
+    """خروج محصول از انبار (فروش/مصرف) از یک انبار مشخص.
+
+    [۰.۱۹۹] هر چیزی که وارد انبار می‌شود باید خروج هم بخورد: خروج محصول هم مثل قطعه
+    سند می‌گیرد (`product_moves`, kind=`out`)، فقط از موجودی همان انبار کم می‌شود و عدد کل
+    از جمع انبارها بازمحاسبه می‌گردد. موجودی منفی در هیچ انباری مجاز نیست.
+    """
+    amount = as_positive_int(quantity)
+    if amount is None:
+        return None, "تعداد خروج باید عدد صحیح و بزرگ‌تر از صفر باشد.", 400
+
+    cursor.execute("SELECT id, code, name FROM projects WHERE id=%s", (project_id,))
+    project = cursor.fetchone()
+    if not project:
+        return None, "پروژه یافت نشد.", 404
+    code = project["code"] if isinstance(project, dict) else project[1]
+    if not code:
+        return None, "این پروژه کد محصول ندارد؛ برای محصول بی‌کد موجودی و خروج معنا ندارد.", 400
+
+    if warehouse_id in (None, ""):
+        target_warehouse = ensure_default_warehouse(cursor)
+    else:
+        try:
+            target_warehouse = int(warehouse_id)
+        except (TypeError, ValueError):
+            return None, "انبار انتخاب‌شده نامعتبر است.", 400
+
+    available = warehouse_quantity(cursor, project_id, target_warehouse)
+    if amount > available:
+        place = str(warehouse_name or "").strip()
+        where = f" در انبار «{place}»" if place else ""
+        return None, (
+            f"موجودی این محصول{where} {available} عدد است؛ خروج {amount} عدد ممکن نیست."
+        ), 400
+
+    clean_note = str(note or "").strip()[:200] or "خروج محصول از انبار"
+    if warehouse_name:
+        clean_note = (f"{clean_note} · انبار: {str(warehouse_name).strip()[:50]}")[:255]
+    cursor.execute(
+        "INSERT INTO product_moves (project_id, warehouse_id, kind, quantity, note, username) "
+        "VALUES (%s, %s, %s, %s, %s, %s)",
+        (project_id, int(target_warehouse), "out", amount, clean_note, str(username or "")[:64]),
+    )
+
+    remaining = available - amount
+    set_warehouse_quantity(cursor, project_id, target_warehouse, remaining)
+    total_quantity = sync_total(cursor, project_id)
+    return {
+        "stock_quantity": total_quantity,
+        "warehouse_quantity": remaining,
+        "warehouse_id": int(target_warehouse),
+        "issued": amount,
+    }, None, 200
 
 
 def opening_balances(cursor, created_at: str = "") -> int:

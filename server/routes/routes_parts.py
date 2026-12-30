@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.131
+# نسخه: 0.199
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -28,6 +28,7 @@ from server.core.parts_query import (
     parse_pagination,
 )
 import server.core.warehouse_stock as warehouse_stock
+from server.core import product_stock as product_stock_core
 from server.core.warehouses import ensure_default_warehouse, resolve_entry_warehouse
 from server.routes.routes_common import current_username, get_current_jalali_date
 
@@ -473,7 +474,25 @@ def register_parts_routes(app, server_state):
             # دریافت توضیحات دستی کاربر
             user_note = data.get('description', '') or data.get('edit_reason', '')
 
-            if not isinstance(items, list) or not items:
+            # [۰.۱۹۹] محصول هم مثل قطعه از همین پنل خارج می‌شود؛ فهرست محصول‌ها جدا می‌آید
+            products = data.get('products', [])
+            if products is None:
+                products = []
+            if not isinstance(products, list):
+                return jsonify({"error": "اطلاعات محصول نامعتبر است"}), 400
+            product_totals = {}
+            for item in products:
+                if not isinstance(item, dict):
+                    return jsonify({"error": "اطلاعات محصول نامعتبر است"}), 400
+                project_id, qty = item.get('id'), item.get('qty')
+                if (type(project_id) is not int or project_id <= 0 or type(qty) is not int
+                        or qty <= 0 or qty > 2147483647):
+                    return jsonify({"error": "شناسه و تعداد محصول باید عدد صحیح و مثبت باشند"}), 400
+                product_totals[project_id] = product_totals.get(project_id, 0) + qty
+                if product_totals[project_id] > 2147483647:
+                    return jsonify({"error": "مجموع تعداد محصول بیش از حد مجاز است"}), 400
+
+            if not items and not product_totals:
                 return jsonify({"error": "قطعه‌ای انتخاب نشده است"}), 400
             totals = {}
             for item in items:
@@ -569,8 +588,43 @@ def register_parts_routes(app, server_state):
                         return jsonify({"error": stock_error}), stock_status
                     cursor.execute("UPDATE parts SET last_modified_by = %s WHERE id = %s", (username, part_id))
                     new_qty = warehouse_stock.sync_total(cursor, part_id)
+
+                # [۰.۱۹۹] خروج محصول: اول کسری همه بررسی می‌شود، بعد هیچ/همه ثبت می‌شود
+                product_shortages = []
+                for project_id in sorted(product_totals):
+                    cursor.execute("SELECT id, code, name FROM projects WHERE id=%s", (project_id,))
+                    project = cursor.fetchone()
+                    if not project:
+                        conn.rollback()
+                        return jsonify({"error": f"محصول {project_id} یافت نشد"}), 404
+                    available = product_stock_core.warehouse_quantity(cursor, project_id, warehouse_id)
+                    required = product_totals[project_id]
+                    if available < required:
+                        product_shortages.append({
+                            "kind": "product", "id": project_id, "name": project.get('name') or "",
+                            "part_code": project.get('code') or "", "required": required,
+                            "in_stock": available, "missing": required - available,
+                            "warehouse": warehouse_name,
+                        })
+                if product_shortages:
+                    conn.rollback()
+                    return jsonify({"error": f"موجودی برخی محصول‌ها در انبار «{warehouse_name}» کافی نیست",
+                                    "status": "shortage", "shortages": product_shortages,
+                                    "warehouse": {"id": warehouse_id, "name": warehouse_name}}), 400
+
+                issued_products = []
+                for project_id in sorted(product_totals):
+                    result, issue_error, issue_status = product_stock_core.issue(
+                        cursor, project_id, product_totals[project_id],
+                        f"{project_name}", username,
+                        warehouse_id=warehouse_id, warehouse_name=warehouse_name,
+                    )
+                    if issue_error:
+                        conn.rollback()
+                        return jsonify({"error": issue_error}), issue_status
+                    issued_products.append({"id": project_id, **result})
                 conn.commit()
-                return jsonify({"success": True})
+                return jsonify({"success": True, "products": issued_products})
             except Exception:
                 conn.rollback()
                 raise

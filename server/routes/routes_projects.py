@@ -19,6 +19,7 @@ from server.core.purchase_excel import build_purchase_xlsx
 import server.core.database as database
 from server.core.project_codes import resolve_project_code
 from server.core.project_rollup import compute_project_costs, validate_components
+from server.core import product_stock
 from server.core.product_stock import add_receipt, breakdown as product_breakdown, list_moves, load_stock, project_stock
 from server.routes.routes_common import current_username, get_current_jalali_date
 
@@ -132,6 +133,13 @@ def register_projects_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
+            # [۰.۱۹۹] موجودی هر انبار هم برگردانده می‌شود تا پنل برداشت بداند از کدام انبار
+            # چند عدد قابل خروج است (بدون پارامتر، عدد کل مثل قبل برمی‌گردد).
+            warehouse_id = request.args.get("warehouse_id")
+            try:
+                warehouse_id = int(warehouse_id) if warehouse_id not in (None, "") else None
+            except (TypeError, ValueError):
+                warehouse_id = None
             cursor.execute("SELECT id, code, name FROM projects WHERE code IS NOT NULL ORDER BY name")
             projects = cursor.fetchall() or []
             stock = load_stock(cursor)
@@ -141,9 +149,13 @@ def register_projects_routes(app, server_state):
                 pid = int(row["id"])
                 rows.append({
                     "project_id": pid,
+                    "id": pid,
                     "code": row.get("code") or "",
                     "name": row.get("name") or "",
                     "stock_quantity": int(stock.get(pid, 0)),
+                    "warehouse_quantity": (
+                        int(product_stock.warehouse_quantity(cursor, pid, warehouse_id)) if warehouse_id else None
+                    ),
                     "unit_usd": round(float(live_costs.get(pid, {}).get("unit_usd", 0.0)), 6),
                 })
             return jsonify(rows)
