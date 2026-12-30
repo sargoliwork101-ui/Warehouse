@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.202 (مهاجرت به MySQL - نسخه نهایی)
+# نسخه: 0.203 (مهاجرت به MySQL - نسخه نهایی)
 # فایل: services.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -114,6 +114,22 @@ def _apply_window_icon(window):
         print(f"[INFO] window icon not applied: {error}")
 
 
+def build_download_bridge():
+    """پل ذخیرهٔ فایل پشتیبان روی کامپیوتر کاربر (۰.۲۰۳).
+
+    در پنجرهٔ WebView2 دانلود با لینک Blob کار نمی‌کند، پس دکمهٔ دانلود از این
+    پل استفاده می‌کند: پایتون پنجرهٔ «ذخیره در کجا؟» ویندوز را باز می‌کند.
+    اگر ساخت پل ممکن نباشد None برمی‌گردد و روش قبلی (Blob) می‌ماند.
+    """
+    try:
+        from server.core.config import BACKUP_FOLDER
+        from server.core.desktop_download import DesktopDownloadBridge
+        return DesktopDownloadBridge(BACKUP_FOLDER)
+    except Exception as error:
+        print(f"[INFO] download bridge unavailable: {error}")
+        return None
+
+
 def open_ui_window(url, title='H&Y Warehouse'):
     """باز کردن برنامه در پنجره WebView2؛ خروجی 'webview' یا 'browser'.
 
@@ -123,7 +139,8 @@ def open_ui_window(url, title='H&Y Warehouse'):
     """
     try:
         import webview
-        window = webview.create_window(title, url, width=1366, height=900, min_size=(1024, 700))
+        window = webview.create_window(title, url, width=1366, height=900, min_size=(1024, 700),
+                                       js_api=build_download_bridge())
         try:
             # آیکون لوگو بعد از نمایش پنجره اعمال شود (در mockهای تست window=None است)
             if window is not None and hasattr(window, 'events'):

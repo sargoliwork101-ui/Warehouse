@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.131
+// نسخه: 0.203
 // فایل: admin/backup.js
 // تهیه کننده: ------
 // 
@@ -190,11 +190,30 @@ const BackupPage = () => {
     };
 
     // ------------------------------------------------------------------------------------------------
-    // [تگ: دانلود فایل]
-    // دانلود داخل خود برنامه: فایل با هدر احراز هویت گرفته و به‌صورت Blob ذخیره می‌شود
-    // (همان الگوی دانلود اکسل) تا در برنامهٔ نصب‌شده مرورگر خارجی باز نشود.
+    // [تگ: دانلود فایل] — [۰.۲۰۳] در پنجرهٔ WebView2 لینک Blob نادیده گرفته می‌شد و دکمه هیچ
+    // کاری نمی‌کرد. حالا اول پل پایتون (window.pywebview.api.save_backup) صدا زده می‌شود تا
+    // پنجرهٔ «ذخیره در کجا؟» ویندوز باز شود و مسیر ذخیره به کاربر گفته شود. اگر برنامه در
+    // مرورگر معمولی باز شده باشد (پل موجود نیست)، همان روش قبلی Blob استفاده می‌شود.
     // ------------------------------------------------------------------------------------------------
+    const desktopBridge = () => {
+        const api = typeof window !== 'undefined' && window.pywebview ? window.pywebview.api : null;
+        return api && typeof api.save_backup === 'function' ? api : null;
+    };
+
     const handleDownload = async (filename) => {
+        const bridge = desktopBridge();
+        if (bridge) {
+            try {
+                const result = await bridge.save_backup(filename);
+                if (result && result.cancelled) return;
+                if (result && result.saved) {
+                    return notify.show('ذخیره شد', `فایل پشتیبان ذخیره شد در: ${result.saved}`, 'success');
+                }
+                return notify.show('خطا', (result && result.error) || 'ذخیرهٔ فایل پشتیبان انجام نشد.', 'error');
+            } catch (e) {
+                return notify.show('خطا', 'ذخیرهٔ فایل پشتیبان انجام نشد؛ دوباره تلاش کنید.', 'error');
+            }
+        }
         try {
             const response = await fetch(`${API_URL}/backup/download/${encodeURIComponent(filename)}`, {
                 headers: { 'Authorization': `Bearer ${getAuthToken()}` }

@@ -7,6 +7,7 @@
   ۱) منطق خالص بازچینی (`moveItem`) و جهت راست‌به‌چپ (`passedMiddle`) با اجرای واقعی Node.
   ۲) ساختار ماژول: استایل جای‌خالی خط‌چین، پراپ‌های درگ، نام‌گذاری کلاس‌ها.
   ۳) اینکه هیچ فهرستی هندلر خصوصی و قدیمی برای خودش نمانده و همه از `window.DragSort` می‌خوانند.
+  ۴) [۰.۲۰۳] موتور کشیدن با pointer events کار می‌کند؛ ردیف جدول (BOM پروژه) هم جابه‌جا می‌شود.
 """
 import json
 import os
@@ -40,14 +41,29 @@ def node_available() -> bool:
 def run_module(script_body: str) -> dict:
     """ماژول را در Node با حداقل شبیه‌سازی مرورگر اجرا و نتیجهٔ خواسته‌شده را برمی‌گرداند."""
     harness = """
+const listeners = {};
 const document = {
   documentElement: { dir: 'rtl' },
-  body: { dir: 'rtl' },
+  body: { dir: 'rtl', classList: { add: () => {}, remove: () => {} } },
   getElementById: () => null,
   createElement: () => ({ id: '', textContent: '' }),
   head: { appendChild: () => {} },
+  addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+  removeEventListener: (type, fn) => { listeners[type] = (listeners[type] || []).filter(f => f !== fn); },
+  elementFromPoint: (x, y) => {
+    const point = globalThis.__pointAt ? globalThis.__pointAt(x, y) : -1;
+    if (point < 0) return null;
+    return { closest: (selector) => (selector === '[data-drag-index]'
+      ? { getAttribute: () => String(point) } : null) };
+  },
 };
-const React = { useRef: (v) => ({ current: v }), useState: (v) => [v, () => {}] };
+const React = {
+  useRef: (v) => ({ current: v }),
+  useState: (v) => [v, () => {}],
+  useEffect: (fn) => { const cleanup = fn(); if (typeof cleanup === 'function') (cleanups = cleanups.concat(cleanup)); },
+};
+let cleanups = [];
+const fire = (type, event) => (listeners[type] || []).forEach(fn => fn(event));
 const window = { React };
 const module_ = { exports: {} };
 """ + MODULE.read_text(encoding='utf-8') + """
@@ -147,23 +163,63 @@ console.log(JSON.stringify({
         self.assertFalse(out['rowAboveMiddle'], 'بالاتر از وسط یعنی هنوز جابه‌جا نشو')
 
     def test_dragging_props_are_attached_per_item(self):
+        """[۰.۲۰۳] هر قلم شناسهٔ داده‌ای و هندلر pointerdown می‌گیرد و درگ بومی خاموش است."""
         out = run_module("""
-const list = { props: null };
-const fakeReact = { useRef: () => ({ current: -1 }), useState: () => [-1, () => {}] };
 const sortable = DragSort.useSortable({ onMove: () => {}, onEnd: () => {} });
 const props = sortable.props(2, 'chip');
 console.log(JSON.stringify({
-  draggable: props.draggable,
-  hasHandlers: ['onDragStart', 'onDragEnter', 'onDragOver', 'onDrop', 'onDragEnd'].every(k => typeof props[k] === 'function'),
+  dragIndex: props['data-drag-index'],
+  nativeDrag: props.draggable,
+  pointerHandler: typeof props.onPointerDown,
+  blocksNativeDrag: typeof props.onDragStart === 'function' ? String(props.onDragStart({ preventDefault: () => {} })) : 'missing',
   className: props.className,
   listClass: sortable.listClassName('wrap'),
 }));
 """)
-        self.assertTrue(out['draggable'])
-        self.assertTrue(out['hasHandlers'])
+        self.assertEqual(out['dragIndex'], 2, 'هر قلم باید شمارهٔ خودش را داشته باشد تا نقطهٔ فرود پیدا شود')
+        self.assertFalse(out['nativeDrag'], 'درگ بومی مرورگر روی <tr> شروع نمی‌شود؛ باید خاموش باشد')
+        self.assertEqual(out['pointerHandler'], 'function')
+        self.assertEqual(out['blocksNativeDrag'], 'undefined')
         self.assertIn('drag-sort-item', out['className'])
         self.assertIn('chip', out['className'])
         self.assertIn('drag-sort-list', out['listClass'])
+
+    def test_real_pointer_drag_reorders_a_table_row(self):
+        """[۰.۲۰۳] کشیدن با ماوس روی یک ردیف جدول باید فهرست را زنده بازچینی کند."""
+        out = run_module("""
+const moves = [];
+const ends = [];
+const sortable = DragSort.useSortable({ onMove: (from, to) => moves.push([from, to]), onEnd: () => ends.push('end') });
+const props = sortable.props(0, 'bom-item-row');
+globalThis.__pointAt = (x, y) => (y > 150 ? 2 : 0);   // نشانگر از ردیف ۰ به ردیف ۲ می‌رود
+props.onPointerDown({ button: 0, isPrimary: true, pointerType: 'mouse', clientX: 10, clientY: 10, target: { closest: () => null } });
+fire('pointermove', { clientX: 10, clientY: 12, cancelable: true, preventDefault: () => {} });  // حرکت ناچیز = کلیک
+const afterClick = moves.length;
+fire('pointermove', { clientX: 10, clientY: 60, cancelable: true, preventDefault: () => {} });
+fire('pointermove', { clientX: 10, clientY: 200, cancelable: true, preventDefault: () => {} });
+const afterMove = moves.length;
+fire('pointerup', {});
+console.log(JSON.stringify({ afterClick, afterMove, moves, ends, dragging: sortable.draggingIndex }));
+""")
+        self.assertEqual(out['afterClick'], 0, 'حرکت چند پیکسلی نباید جابه‌جایی حساب شود (کلیک سالم بماند)')
+        self.assertEqual(out['afterMove'], 1, 'فقط یک بار جابه‌جایی واقعی لازم است: ۰→۲')
+        self.assertEqual(out['moves'], [[0, 2]])
+        self.assertEqual(out['ends'], ['end'], 'پایان کشیدن یک‌بار گزارش می‌شود')
+
+    def test_dragging_from_inside_an_input_is_ignored(self):
+        """کلیک و تایپ روی ورودی‌های ردیف (تعداد، قیمت) نباید کشیدن شود."""
+        out = run_module("""
+const moves = [];
+const sortable = DragSort.useSortable({ onMove: (from, to) => moves.push([from, to]) });
+const props = sortable.props(1, 'row');
+globalThis.__pointAt = () => 2;
+props.onPointerDown({ button: 0, isPrimary: true, pointerType: 'mouse', clientX: 5, clientY: 5,
+                      target: { closest: (selector) => (selector.includes('input') ? {} : null) } });
+fire('pointermove', { clientX: 5, clientY: 100, cancelable: true, preventDefault: () => {} });
+fire('pointerup', {});
+console.log(JSON.stringify({ moves }));
+""")
+        self.assertEqual(out['moves'], [], 'کشیدن از روی ورودی عددی نباید ردیف را جابه‌جا کند')
 
 
 if __name__ == '__main__':
