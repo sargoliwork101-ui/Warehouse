@@ -345,6 +345,7 @@ window.useProjectsLogic = (user, serverStatus) => {
     const updateExtraCost = (index, field, value) => { const newCosts = [...extraCosts]; newCosts[index][field] = value; setExtraCosts(newCosts); };
 
     // --- تابع کسر موجودی (Deduct) ---
+    const deductWarehouse = window.useDeductWarehouse();   // [۰.۱۹۳] انبار کسر
     const handleDeduct = async () => {
         const requestedCount = productionCount;
         const requestedProject = activeProject.name;
@@ -356,7 +357,8 @@ window.useProjectsLogic = (user, serverStatus) => {
                     project_id: activeProject.id,
                     count: productionCount,
                     expected_bom: bomItems.map(item => ({ part_id: item.part_id, quantity: Number(item.required_qty) })),
-                    username: user?.username || 'Admin'
+                    username: user?.username || 'Admin',
+                    warehouse_id: deductWarehouse.warehouseId || null
                 }
             });
 
@@ -366,6 +368,8 @@ window.useProjectsLogic = (user, serverStatus) => {
                 loadInventory();
                 handleOpenBOM(activeProject);
             } else if (data && data.status === 'shortage') {
+                // پیام سرور نام انبار را می‌گوید تا کاربر بداند از کدام انبار کم است
+                notify.show('کسری انبار', (data && data.error) || 'موجودی انبار کافی نیست.', 'info');
                 setShortageInfo({ projectName: requestedProject, count: requestedCount, checkedAt: Number(data.checked_at) || 0 });
                 setFinalQuantities({});
                 setShortageData(data.shortages);

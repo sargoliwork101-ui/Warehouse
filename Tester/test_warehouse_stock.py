@@ -224,6 +224,51 @@ class WarehouseStockApiTest(FlowBase):
     def test_stock_breakdown_rejects_unknown_part(self):
         self.assertEqual(self.get("/api/parts/99999/stock").status_code, 404)
 
+    def make_project(self, required=1):
+        project_id = self.create_project('پروژهٔ تست انبار').get_json()['id']
+        self.post('/api/projects/save_details', {
+            'project_id': project_id,
+            'bom': [{'part_id': self.part_id(), 'required_qty': required}],
+            'costs': [],
+        })
+        return project_id
+
+    def test_project_deduction_uses_the_chosen_warehouse(self):
+        branch = self.create_warehouse("شعبه")
+        self.add_part(qty=10, warehouse_id=branch)
+        project_id = self.make_project(required=1)
+        response = self.post('/api/projects/deduct',
+                             {'project_id': project_id, 'count': 5, 'warehouse_id': branch})
+        body = response.get_json()
+        self.assertEqual(response.status_code, 200, body)
+        self.assertTrue(body['success'])
+        self.assertEqual(body['warehouse']['id'], branch)
+        self.assertEqual(self.stock_of(self.part_id(), branch), 5)
+        self.assertEqual(self.stock_of(self.part_id(), self.default_id()), 0)
+
+    def test_project_deduction_shortage_names_the_warehouse(self):
+        branch = self.create_warehouse("شعبه")
+        self.add_part(qty=10)          # موجودی فقط در انبار پیش‌فرض
+        project_id = self.make_project(required=1)
+        response = self.post('/api/projects/deduct',
+                             {'project_id': project_id, 'count': 5, 'warehouse_id': branch})
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertFalse(body['success'])
+        self.assertEqual(body['status'], 'shortage')
+        self.assertEqual(body['warehouse']['name'], 'شعبه')
+        self.assertIn('شعبه', body['error'])
+        self.assertEqual(self.stock_of(self.part_id(), self.default_id()), 10)
+        self.assertEqual(self.stock_of(self.part_id(), branch), 0)
+
+    def test_project_deduction_without_warehouse_uses_default(self):
+        self.add_part(qty=10)
+        project_id = self.make_project(required=1)
+        response = self.post('/api/projects/deduct', {'project_id': project_id, 'count': 4})
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertTrue(response.get_json()['success'])
+        self.assertEqual(self.stock_of(self.part_id(), self.default_id()), 6)
+
     def test_deleting_a_log_reverses_its_warehouse(self):
         branch = self.create_warehouse("شعبه")
         self.add_part(qty=20, warehouse_id=branch)
@@ -272,6 +317,14 @@ class WarehouseStockStructureTest(unittest.TestCase):
         self.assertIn("/parts/", self.read("static/js/core/stock-breakdown.js"))
         self.assertIn("/static/js/core/stock-breakdown.js", self.read("index.html"))
         self.assertIn("static/compiled/core/stock-breakdown.js",
+                      self.read("requirements/offline-assets.txt"))
+
+    def test_project_page_has_warehouse_selector(self):
+        self.assertIn("ProjectDeductWarehouse", self.read("static/js/projects/bom.js"))
+        self.assertIn("warehouse_id", self.read("static/js/projects/logic.js"))
+        self.assertIn("/warehouses", self.read("static/js/projects/deduct-warehouse.js"))
+        self.assertIn("/static/js/projects/deduct-warehouse.js", self.read("index.html"))
+        self.assertIn("static/compiled/projects/deduct-warehouse.js",
                       self.read("requirements/offline-assets.txt"))
 
     def test_withdraw_page_sends_warehouse(self):

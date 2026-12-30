@@ -13,6 +13,7 @@
 import time
 from flask import jsonify, request, send_file
 import server.core.warehouse_stock as warehouse_stock
+from server.core.warehouses import resolve_entry_warehouse
 from server.core.purchase_excel import build_purchase_xlsx
 
 import server.core.database as database
@@ -375,6 +376,16 @@ def register_projects_routes(app, server_state):
                     conn.rollback()
                     return jsonify({"error": "پروژه یافت نشد"}), 404
                 project_name = p_row['name']
+                # [۰.۱۹۳] انبار کسر: انتخاب کاربر؛ بدون انتخاب، انبار پیش‌فرض (رفتار قبلی)
+                warehouse_id, warehouse_error, warehouse_status = resolve_entry_warehouse(
+                    cursor, d.get("warehouse_id"), ""
+                )
+                if warehouse_error:
+                    conn.rollback()
+                    return jsonify({"success": False, "error": warehouse_error}), warehouse_status
+                cursor.execute("SELECT name FROM warehouses WHERE id=%s", (warehouse_id,))
+                warehouse_row = cursor.fetchone() or {}
+                warehouse_name = (warehouse_row.get('name') if isinstance(warehouse_row, dict) else None) or ''
                 cursor.execute("SELECT part_id, quantity FROM project_bom WHERE project_id=%s FOR UPDATE", (p_id,))
                 bom = cursor.fetchall()
                 if not bom:
@@ -420,7 +431,8 @@ def register_projects_routes(app, server_state):
                 shortages = []
                 for part_id, it in locked.items():
                     req = totals[part_id]
-                    available = it['quantity'] or 0
+                    # موجودی همان انبار انتخاب‌شده ملاک است، نه جمع کل انبارها
+                    available = warehouse_stock.quantity_in(cursor, part_id, warehouse_id)
                     if available < req:
                         # آخرین ورود مثبت؛ قیمت‌های تاریخی هرگز تغییر داده نمی‌شوند.
                         cursor.execute("SELECT unit_price, usd_rate FROM purchase_log WHERE part_id=%s AND quantity_added > 0 AND operation_type LIKE 'ENTRY%%' ORDER BY log_id DESC LIMIT 1", (part_id,))
@@ -430,11 +442,15 @@ def register_projects_routes(app, server_state):
                                           "id": part_id, "val": it['val'], "part_code": it['part_code'], "required": req,
                                           "in_stock": available, "missing": req - available, "location": it['storage_location'],
                                           "package": it['package'], "watt": it['watt'], "tolerance": it['tolerance'],
-                                          "tech": it['tech'], "vendor_name": it['vendor_name']})
+                                          "tech": it['tech'], "vendor_name": it['vendor_name'],
+                                          "warehouse": warehouse_name})
                 if shortages:
                     checked_at = time.time()
                     conn.rollback()
-                    return jsonify({"success": False, "status": "shortage", "shortages": shortages, "checked_at": checked_at})
+                    return jsonify({"success": False, "status": "shortage", "shortages": shortages,
+                                    "checked_at": checked_at,
+                                    "warehouse": {"id": warehouse_id, "name": warehouse_name},
+                                    "error": f"موجودی برخی قطعات در انبار «{warehouse_name}» کافی نیست"})
 
                 for part_id, it in locked.items():
                     deduct = totals[part_id]
@@ -443,9 +459,9 @@ def register_projects_routes(app, server_state):
                         price = float(it['toman_price']) if it['toman_price'] else 0
                         log_sql = """INSERT INTO purchase_log (part_id, val, quantity_added, unit_price, operation_type, username, reason, part_code, package, storage_location, timestamp) VALUES (%s, %s, %s, %s, 'EXIT (Project)', %s, %s, %s, %s, %s, NOW())"""
                         cursor.execute(log_sql, (it['id'], it['val'], -deduct, price, user, f"پروژه: {project_name}", it['part_code'], it['package'], it['storage_location']))
-                        # [۰.۱۹۱] کسر از انبار پیش‌فرض، وصل به همین سند تاریخچه
+                        # [۰.۱۹۱/۰.۱۹۳] کسر از انبار انتخاب‌شده، وصل به همین سند تاریخچه
                         _, stock_error, stock_status = warehouse_stock.apply_change(
-                            cursor, part_id, warehouse_stock.default_warehouse_id(cursor), -deduct, 'out',
+                            cursor, part_id, warehouse_id, -deduct, 'out',
                             reference=f"پروژه: {project_name}", username=user, note='مصرف پروژه',
                             log_id=cursor.lastrowid,
                         )
@@ -454,7 +470,8 @@ def register_projects_routes(app, server_state):
                             return jsonify({"success": False, "error": stock_error}), stock_status
                         warehouse_stock.sync_total(cursor, part_id)
                 conn.commit()
-                return jsonify({"success": True})
+                return jsonify({"success": True,
+                                "warehouse": {"id": warehouse_id, "name": warehouse_name}})
             except Exception:
                 conn.rollback()
                 raise

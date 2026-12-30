@@ -251,7 +251,7 @@ class WarehouseFrontendTest(unittest.TestCase):
         self.assertIn("trash-2", source)
 
     def test_management_page_name_mentions_warehouses(self):
-        self.assertIn("مدیریت لیست‌ها و انبارها", self.read("static/js/core/main-application.js"))
+        self.assertIn("لیست‌ها و انبارها", self.read("static/js/core/main-application.js"))
 
     def test_management_page_has_tabs(self):
         source = self.read("static/js/admin/page.jsx")

@@ -56,6 +56,7 @@ static/compiled/log/logic.js
 static/compiled/log/page.js
 static/compiled/projects/bom.js
 static/compiled/projects/import.js
+static/compiled/projects/deduct-warehouse.js
 static/compiled/projects/list.js
 static/compiled/projects/logic.js
 static/compiled/projects/page.js

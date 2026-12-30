@@ -37,7 +37,9 @@ class MinimumZeroTest(FlowBase):
 
 class MinimumZeroProjectTest(ProjectFlowTest):
     def test_zero_minimum_does_not_bypass_project_shortage(self):
-        self.db.raw.execute('UPDATE parts SET quantity=0,min_quantity=0 WHERE id=?',(self.part_id,));self.db.commit()
+        # [۰.۱۹۳] موجودی از اسناد انباری خوانده می‌شود؛ صفر کردن باید هر دو جا را صفر کند
+        self.db.raw.execute('UPDATE parts SET quantity=0,min_quantity=0 WHERE id=?',(self.part_id,))
+        self.db.raw.execute('UPDATE part_stock SET quantity=0 WHERE part_id=?',(self.part_id,));self.db.commit()
         self.save_bom(required=1); prior=len(self.get('/api/log').get_json())
         result=self.post('/api/projects/deduct',{'project_id':self.project_id,'count':1,'force':True})
         self.assertEqual(result.get_json()['status'],'shortage')

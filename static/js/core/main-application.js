@@ -27,7 +27,7 @@ const { useState, useEffect, useCallback, useMemo, useRef } = React;
 // نسخهٔ نمایش‌داده‌شده در پایین سایدبار (۰.۱۸۳). درخواست صاحب پروژه: «هر بار ورژن می‌دی عددشو
 // اصلاح کن»؛ تستر Tester/test_sidebar_footer.py این عدد را با هدر همهٔ فایل‌های نسخه‌دار و بج
 // README مقایسه می‌کند، پس اگر در آپدیت بعدی فراموش شود، مجموعهٔ تست قرمز می‌شود.
-const APP_VERSION = '0.192';
+const APP_VERSION = '0.193';
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت اصلی (App)]
@@ -335,7 +335,7 @@ const App = () => {
 
               <div className="text-[11px] font-black text-gray-500 px-4 mb-3">مدیریت سیستم</div>
                             {hasPerm('users') && <button onClick={() => setActiveTab('users')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'users' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="users" className="w-5 h-5"></i> <span className="font-bold">کاربران</span></button>}
-                            {hasPerm('management') && <button onClick={() => setActiveTab('management')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'management' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="list-checks" className="w-5 h-5"></i> <span className="font-bold">مدیریت لیست‌ها و انبارها</span></button>}
+                            {hasPerm('management') && <button onClick={() => setActiveTab('management')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'management' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="list-checks" className="w-5 h-5"></i> <span className="font-bold">لیست‌ها و انبارها</span></button>}
                             {hasPerm('backup') && <button onClick={() => setActiveTab('backup')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'backup' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="database-backup" className="w-5 h-5"></i> <span className="font-bold">پشتیبان‌گیری</span></button>}
                             {hasPerm('server') && <button onClick={() => setActiveTab('server')} className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all ${activeTab === 'server' ? 'bg-blue-600/40 text-white border border-blue-500/30 shadow-lg' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><i data-lucide="server" className="w-5 h-5"></i> <span className="font-bold">تنظیمات</span></button>}
             

@@ -428,6 +428,7 @@ window.renderProjectsBOM = (logic) => {
                         <p className="text-[10px] text-gray-400 mb-6 leading-relaxed">
                             با کسر موجودی پارت از انبار، تمامی تراکنش ها با قیمت دقیق دلار روز در لاگ سیستم H&Y ثبت می گردند.
                         </p>
+                        <window.ProjectDeductWarehouse />
                         <button 
                             key={`deduct-btn-${isDeducting}`}
                             disabled={isDeducting || bomItems.length === 0}
