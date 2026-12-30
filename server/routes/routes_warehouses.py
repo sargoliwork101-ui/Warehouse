@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.199
+# نسخه: 0.200
 # فایل: server/routes/routes_warehouses.py
 #
 # توضیحات کلی فایل:
@@ -38,10 +38,41 @@ def register_warehouse_routes(app, server_state):
         try:
             warehouse_core.ensure_default_warehouse(cursor)
             conn.commit()
-            cursor.execute("SELECT id FROM parts WHERE id=%s", (part_id,))
-            if not cursor.fetchone():
+            cursor.execute("SELECT id, quantity FROM parts WHERE id=%s", (part_id,))
+            part_row = cursor.fetchone()
+            if not part_row:
                 return jsonify({"error": "قطعه یافت نشد."}), 404
-            return jsonify(warehouse_stock.breakdown(cursor, part_id))
+            data = warehouse_stock.breakdown(cursor, part_id)
+            # [۰.۲۰۰] عدد لیست (`parts.quantity`) و جمع انبارها جدا برگردانده می‌شوند؛
+            # اگر یکی نبود، پاپ‌آپ خودش می‌گوید و دکمهٔ «تراز» را نشان می‌دهد
+            listed = int((part_row.get("quantity") if isinstance(part_row, dict) else part_row[1]) or 0)
+            data["part_quantity"] = listed
+            data["difference"] = listed - int(data.get("total", 0))
+            return jsonify(data)
+        finally:
+            cursor.close(); conn.close()
+
+    @app.route('/api/warehouses/reconcile', methods=['POST'])
+    def reconcile_warehouses():
+        """[۰.۲۰۰] تراز موجودی انبارها با عدد لیست هر قطعه (idempotent، با سند).
+
+        وقتی دیتابیس قدیمی یا بازیابی‌شده ردیف انباری ندارد، پاپ‌آپ تفکیک همه را صفر
+        نشان می‌داد. این مسیر همان اصلاح مهاجرت ۰.۱۹۵ را به‌خواست کاربر اجرا می‌کند:
+        عدد لیست دست‌نخورده می‌ماند و سهم انبارها با سند `opening`/`adjust` یکی می‌شود.
+        """
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            warehouse_core.ensure_default_warehouse(cursor)
+            fixed = warehouse_stock.reconcile_with_totals(
+                cursor, datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            )
+            conn.commit()
+            return jsonify({"success": True, "fixed": fixed})
+        except Exception:  # noqa: BLE001 - پیام فارسی برای کاربر
+            conn.rollback()
+            app.logger.exception('reconcile warehouses failed')
+            return jsonify({"success": False, "error": "تراز موجودی انجام نشد؛ دوباره تلاش کنید."}), 500
         finally:
             cursor.close(); conn.close()
 

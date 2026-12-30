@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.199
+// نسخه: 0.200
 // فایل: core/stock-breakdown.js
 //
 // توضیحات کلی ماژول:
@@ -17,6 +17,13 @@
 //      و با `position: fixed` دقیقاً زیر همان عدد و داخل کادر مرورگر جا می‌گیرد.
 // ====================================================================================================
 
+// [۰.۲۰۰] سه ایرادی که صاحب پروژه گزارش کرد و این‌جا حل شد:
+//   ۱) «همشون صفرن»: اگر عدد لیست با جمع انبارها یکی نباشد، کارت همان اختلاف را می‌گوید
+//      و دکمهٔ «تراز» (POST /api/warehouses/reconcile) را نشان می‌دهد.
+//   ۲) «باید با کلیک بیرون بسته شود»: کلیک بیرون از کارت و عدد، آن را می‌بندد.
+//   ۳) «رفته از کادر بیرون اما هنوز نشون داده می‌شه»: وقتی ردیف از کادر دیدنی بیرون برود
+//      (اسکرول فهرست یا بیرون صفحه) کارت خودش بسته می‌شود.
+//
 // [۰.۱۹۸] همین کارت برای موجودی محصول هم استفاده می‌شود؛ با `endpoint` هر کالا مسیر خودش را
 // می‌دهد (قطعه: /parts/<id>/stock، محصول: /projects/<id>/stock_breakdown).
 // حافظهٔ مشترک تفکیک‌ها: { endpoint: { rows, total, at } }
@@ -35,7 +42,10 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "", endpo
     const [total, setTotal] = useState(cached ? cached.total : quantity);
     const [failed, setFailed] = useState(false);
     const [pos, setPos] = useState(null);
+    const [difference, setDifference] = useState(cached && cached.difference ? cached.difference : 0);
+    const [reconciling, setReconciling] = useState(false);
     const btnRef = useRef(null);
+    const panelRef = useRef(null);
     const busy = useRef(false);
 
     useLucide([open, rows, failed]);
@@ -48,9 +58,11 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "", endpo
             const { ok, data } = await fetchAPI(url.replace(/^\/api/, ''));
             if (ok && data && Array.isArray(data.warehouses)) {
                 const nextTotal = typeof data.total === 'number' ? data.total : quantity;
-                STOCK_BREAKDOWN_CACHE.set(cacheKey, { rows: data.warehouses, total: nextTotal, at: Date.now() });
+                const nextDifference = typeof data.difference === 'number' ? data.difference : 0;
+                STOCK_BREAKDOWN_CACHE.set(cacheKey, { rows: data.warehouses, total: nextTotal, difference: nextDifference, at: Date.now() });
                 setRows(data.warehouses);
                 setTotal(nextTotal);
+                setDifference(nextDifference);
                 setFailed(false);
             } else {
                 setFailed(true);
@@ -81,10 +93,34 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "", endpo
         setPos({ top: Math.round(top), left: Math.round(left) });
     };
 
+    // آیا عددِ صاحب کارت هنوز در کادر دیدنی است؟ (فهرست‌های اسکرول‌دار هم حساب می‌شوند)
+    const anchorVisible = () => {
+        const el = btnRef.current;
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width && !rect.height) return false;
+        if (rect.bottom < 0 || rect.top > window.innerHeight) return false;
+        let node = el.parentElement;
+        while (node && node !== document.body) {
+            const style = window.getComputedStyle(node);
+            if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 2) {
+                const box = node.getBoundingClientRect();
+                if (rect.bottom < box.top || rect.top > box.bottom) return false;
+                break;
+            }
+            node = node.parentElement;
+        }
+        return true;
+    };
+
     useEffect(() => {
         if (!open) return undefined;
         place();
-        const follow = () => place();
+        const follow = () => {
+            // ردیف از کادر دیدنی بیرون رفته → کارت هم برود
+            if (!anchorVisible()) { setOpen(false); return; }
+            place();
+        };
         window.addEventListener('scroll', follow, true);
         window.addEventListener('resize', follow);
         return () => {
@@ -92,6 +128,40 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "", endpo
             window.removeEventListener('resize', follow);
         };
     }, [open, rows]);
+
+    // کلیک بیرون از کارت و عدد → بسته شود
+    useEffect(() => {
+        if (!open) return undefined;
+        const onPointerDown = (event) => {
+            if (btnRef.current && btnRef.current.contains(event.target)) return;
+            if (panelRef.current && panelRef.current.contains(event.target)) return;
+            setOpen(false);
+        };
+        document.addEventListener('mousedown', onPointerDown, true);
+        document.addEventListener('touchstart', onPointerDown, true);
+        return () => {
+            document.removeEventListener('mousedown', onPointerDown, true);
+            document.removeEventListener('touchstart', onPointerDown, true);
+        };
+    }, [open]);
+
+    // تراز انبارها با عدد لیست (فقط قطعه؛ برای محصول عدد کل از جمع انبارها ساخته می‌شود)
+    const reconcile = async () => {
+        if (reconciling) return;
+        setReconciling(true);
+        try {
+            const res = await fetchAPI('/warehouses/reconcile', { method: 'POST', body: {} });
+            if (res && res.ok) {
+                STOCK_BREAKDOWN_CACHE.delete(cacheKey);
+                setRows(null);
+                await load();
+            } else {
+                setFailed(true);
+            }
+        } finally {
+            setReconciling(false);
+        }
+    };
 
     const toggle = () => {
         const next = !open;
@@ -104,7 +174,9 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "", endpo
 
     const panel = (open && pos) ? (
         <div
+            ref={panelRef}
             dir="rtl"
+            data-testid="stock-breakdown-panel"
             style={{ position: 'fixed', top: `${pos.top}px`, left: `${pos.left}px`, width: `${BREAKDOWN_WIDTH}px` }}
             className="z-[999] glass-panel rounded-xl border border-white/10 shadow-2xl p-2 text-right"
         >
@@ -128,6 +200,21 @@ const StockBreakdown = ({ partId, quantity, isLow = false, className = "", endpo
                 <div className="flex items-center justify-between px-1 pt-1 mt-1 border-t border-white/10">
                     <span className="text-[10px] text-gray-400">جمع کل</span>
                     <span className="text-[11px] font-bold font-mono text-white">{total}</span>
+                </div>
+            )}
+            {rows && difference !== 0 && (
+                <div data-testid="stock-breakdown-difference" className="mt-1 px-1 pt-1 border-t border-amber-500/20">
+                    <div className="text-[10px] text-amber-300 leading-relaxed">
+                        عدد لیست {quantity} است ولی جمع انبارها {total}؛ اختلاف {Math.abs(difference)}.
+                    </div>
+                    <button
+                        type="button"
+                        onClick={reconcile}
+                        disabled={reconciling}
+                        className="mt-1 w-full py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-[10px] font-bold transition disabled:opacity-40"
+                    >
+                        {reconciling ? 'در حال تراز...' : 'تراز با عدد لیست'}
+                    </button>
                 </div>
             )}
         </div>
