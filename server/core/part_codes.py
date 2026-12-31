@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# نسخه: 0.2.08
+# نسخه: 0.2.09
 """
 قواعد کد قطعه در فرم ورود/ویرایش (۰.۲۰۱)
 
@@ -116,3 +116,55 @@ def resolve_part_code(cursor, raw: Any, prefix: Any, part_id: Any = None,
             f"{owner} ۹ رقم دیگری وارد کنید یا کادر کد را خالی بگذارید تا برنامه خودش بسازد."
         ), 409
     return code, None, 200
+
+
+def rename_code_references(cursor, part_id, old_code, new_code):
+    """[۰.۲.۰۹] دستور صاحب پروژه: «اگر یک کد اصلاح شد، هر جای دیگر که از کد قبلی استفاده شده
+    خودکار پیدا و اصلاح شود».
+
+    کد قطعه در دو جای دیگر هم به‌صورت **متن** ذخیره می‌شود و با اصلاح کد خودکار عوض نمی‌شد:
+      ۱) تاریخچه: `purchase_log.part_code` (هر سند ورود/خروج/ویرایش یک کپی از کد دارد)
+      ۲) برگه‌های ورود: `entry_receipts.receipt_json` (کد داخل JSON برگهٔ انباردار)
+    بقیهٔ جاها (پروژه‌ها، BOM، تفکیک انبارها) با `part_id` وصل‌اند و خودکار کد تازه را نشان می‌دهند.
+
+    خروجی: شمارش سندهای اصلاح‌شده تا همان عدد در پیام موفقیت به کاربر گفته شود.
+    """
+    counts = {"history": 0, "receipts": 0}
+    if not part_id or not old_code or not new_code or old_code == new_code:
+        return counts
+    condition = "part_id=%s AND (part_code=%s OR part_code IS NULL OR part_code='')"
+    cursor.execute(f"SELECT COUNT(*) AS total FROM purchase_log WHERE {condition}", (int(part_id), old_code))
+    row = cursor.fetchone()
+    if isinstance(row, dict):
+        counts["history"] = int(row.get("total") or row.get("COUNT(*)") or 0)
+    else:
+        counts["history"] = int((row or [0])[0] or 0)
+    cursor.execute(f"UPDATE purchase_log SET part_code=%s WHERE {condition}", (new_code, int(part_id), old_code))
+
+    import json
+    cursor.execute(
+        "SELECT request_id, receipt_json FROM entry_receipts WHERE receipt_json LIKE %s",
+        (f"%{old_code}%",),
+    )
+    rows = cursor.fetchall() or []
+    for row in rows:
+        request_id = row["request_id"] if isinstance(row, dict) else row[0]
+        raw = row["receipt_json"] if isinstance(row, dict) else row[1]
+        try:
+            receipt = json.loads(raw or "{}")
+        except (TypeError, ValueError):
+            continue
+        changed = False
+        for item in receipt.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("part_id")) == str(part_id) and item.get("part_code") == old_code:
+                item["part_code"] = new_code
+                changed = True
+        if changed:
+            cursor.execute(
+                "UPDATE entry_receipts SET receipt_json=%s WHERE request_id=%s",
+                (json.dumps(receipt, ensure_ascii=False), request_id),
+            )
+            counts["receipts"] += 1
+    return counts

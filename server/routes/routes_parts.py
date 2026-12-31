@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.2.08
+# نسخه: 0.2.09
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -29,7 +29,7 @@ from server.core.parts_query import (
 )
 import server.core.warehouse_stock as warehouse_stock
 from server.core import product_stock as product_stock_core
-from server.core.part_codes import resolve_part_code
+from server.core.part_codes import rename_code_references, resolve_part_code
 from server.core.warehouses import ensure_default_warehouse, resolve_entry_warehouse
 from server.routes.routes_common import current_username, get_current_jalali_date
 
@@ -297,6 +297,8 @@ def register_parts_routes(app, server_state):
                 }
 
                 rid = None
+                # شمارندهٔ اصلاح ارجاع‌های کد در تاریخچه/برگه‌ها (فقط در ویرایش کد پر می‌شود)
+                code_references = {"history": 0, "receipts": 0}
                 qty_change = payload['quantity']
                 op = 'ENTRY (New)'
                 final_edit_report = "" # متنی که قرار است در ستون edit_reason ذخیره شود
@@ -341,6 +343,8 @@ def register_parts_routes(app, server_state):
                         write_vals = tuple(payload[col] for col in _PART_WRITE_COLUMNS)
                         cursor.execute(f"UPDATE parts SET {set_clause} WHERE id=%s", (*write_vals, part_id))
                         rid = part_id
+                        # [۰.۲.۰۹] کد اصلاح شد → همان کد تازه در تاریخچه و برگه‌های ورود هم بنشیند
+                        code_references = rename_code_references(cursor, part_id, old_part_code, part_code)
 
                 # --- سناریوی ۲: قطعه جدید (یا ادغام) ---
                 if not rid:
@@ -455,6 +459,7 @@ def register_parts_routes(app, server_state):
                         "quantity": warehouse_quantity,
                     },
                     "log_id": log_id,
+                    "code_updates": code_references,
                 })
             except Exception:
                 conn.rollback()

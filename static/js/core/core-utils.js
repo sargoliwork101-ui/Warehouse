@@ -215,6 +215,9 @@ const describeSaveResult = (data) => {
         };
     }
     const code = part.part_code;
+    // [۰.۲.۰۹] اگر کد اصلاح شده باشد، سرور می‌گوید کد قبلی در چند سند تاریخچه و برگهٔ ورود هم عوض شد.
+    const renamed = data.code_updates && (Number(data.code_updates.history || 0) + Number(data.code_updates.receipts || 0)) > 0
+        ? ` — کد قبلی در ${data.code_updates.history || 0} سند تاریخچه و ${data.code_updates.receipts || 0} برگهٔ ورود هم اصلاح شد` : '';
     const before = typeof data.quantity_before === 'number' ? data.quantity_before : null;
     const after = typeof data.quantity_after === 'number' ? data.quantity_after : part.quantity;
     // [۰.۱۹۱] موجودی همان انبار هم در پیام بیاید، چون جمع کل با موجودی یک انبار یکی نیست.
@@ -223,19 +226,19 @@ const describeSaveResult = (data) => {
     if (data.action === 'merge') {
         return {
             title: 'به قطعهٔ موجود اضافه شد',
-            message: `روی قطعهٔ ${code} ادغام شد؛ موجودی از ${before} به ${after} رسید — قطعهٔ جدید ساخته نشد.${inWarehouse}`,
+            message: `روی قطعهٔ ${code} ادغام شد؛ موجودی از ${before} به ${after} رسید — قطعهٔ جدید ساخته نشد.${inWarehouse}${renamed}`,
             type: 'warning',
         };
     }
     if (data.action === 'refill') {
         return {
             title: 'موجودی افزایش یافت',
-            message: `کد ${code} — موجودی از ${before} به ${after}.${inWarehouse}`,
+            message: `کد ${code} — موجودی از ${before} به ${after}.${inWarehouse}${renamed}`,
             type: 'success',
         };
     }
     if (data.action === 'update') {
-        return { title: 'ذخیره شد', message: `کد ${code} — موجودی ${after}.${inWarehouse}`, type: 'success' };
+        return { title: 'ذخیره شد', message: `کد ${code} — موجودی ${after}.${inWarehouse}${renamed}`, type: 'success' };
     }
     return { title: 'ثبت شد', message: `قطعه با کد ${code} ثبت شد؛ موجودی: ${after}.${inWarehouse}`, type: 'success' };
 };
