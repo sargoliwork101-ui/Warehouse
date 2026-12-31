@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.131
+// نسخه: 0.204
 // فایل: inventory/page.jsx
 // تهیه کننده: ------
 //
@@ -41,6 +41,90 @@ const KPICard = ({ title, value, subtitle, icon, color, delay = 0 }) => (
 );
 
 // ----------------------------------------------------------------------------------------------------
+// [تگ: نوار انتخاب انبار] — [۰.۲۰۴]
+// «همه انبارها» یا یک انبار؛ با کلیک روی هر کارت، کارت‌های بالای صفحه و نمودارها
+// فقط برای همان انبار حساب می‌شوند. اعداد همین کارت‌ها هم از همان منبع تفکیک
+// انبارها (part_stock) می‌آید، پس همیشه با کارت تفکیک قبلی یکی است.
+// ----------------------------------------------------------------------------------------------------
+const WarehouseScopeCard = ({ active, name, isDefault, items, quantity, value, percent, hint, onSelect, formatDecimal, formatInteger }) => (
+    <button
+        type="button"
+        onClick={onSelect}
+        data-warehouse-card="1"
+        className={`text-right shrink-0 w-56 glass-panel p-4 rounded-2xl border transition-all duration-300 relative overflow-hidden ${active ? 'border-nexus-primary bg-nexus-primary/10 shadow-lg shadow-nexus-primary/20 -translate-y-0.5' : 'border-white/5 hover:border-white/20 hover:bg-white/5'}`}
+    >
+        <div className={`absolute -top-6 -left-6 w-20 h-20 rounded-full blur-2xl ${active ? 'bg-nexus-primary/25' : 'bg-white/5'}`}></div>
+        <div className="relative z-10">
+            <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="flex items-center gap-1.5 min-w-0">
+                    <i data-lucide={active ? 'check-circle-2' : 'warehouse'} className={`w-4 h-4 shrink-0 ${active ? 'text-nexus-accent' : 'text-gray-500'}`}></i>
+                    <span className={`text-xs font-black truncate ${active ? 'text-white' : 'text-gray-300'}`} title={name}>{name}</span>
+                </span>
+                {isDefault && <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20 shrink-0">پیش‌فرض</span>}
+            </div>
+            <div className="grid grid-cols-3 gap-1 text-center mb-2">
+                <div><span className="text-[9px] text-gray-500 block">اقلام</span><span className="text-sm font-black text-white ltr font-mono">{formatInteger(items)}</span></div>
+                <div><span className="text-[9px] text-gray-500 block">تعداد</span><span className="text-sm font-black text-white ltr font-mono">{formatInteger(quantity)}</span></div>
+                <div><span className="text-[9px] text-gray-500 block">سهم</span><span className="text-sm font-black text-nexus-accent ltr font-mono">{formatDecimal(percent)}%</span></div>
+            </div>
+            <div className="h-1.5 bg-slate-800/60 rounded-full overflow-hidden mb-2">
+                <div className="h-full bg-gradient-to-r from-nexus-primary/60 to-nexus-accent rounded-full transition-all duration-700" style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}></div>
+            </div>
+            <div className="flex items-center justify-between text-[10px]">
+                <span className="text-gray-500">ارزش (تومان)</span>
+                <span className="font-mono font-bold text-gray-200 ltr">{formatDecimal(value)}</span>
+            </div>
+            {hint && <div className="text-[9px] text-amber-300/80 mt-1">{hint}</div>}
+        </div>
+    </button>
+);
+
+const WarehouseScopeBar = ({ warehouses, scope, onSelect, totals, unallocated, unallocatedValue, formatDecimal, formatInteger }) => {
+    if (!warehouses || warehouses.length === 0) return null;
+    return (
+        <section className="mb-6 animate-in" aria-label="انتخاب انبار برای نمایش آمار">
+            <div className="flex items-center justify-between gap-3 mb-3">
+                <h3 className="text-sm font-black text-gray-300 flex items-center gap-2">
+                    <i data-lucide="warehouse" className="w-4 h-4 text-nexus-primary"></i>
+                    انتخاب انبار
+                    <span className="text-[10px] font-bold text-gray-500">روی کارت هر انبار بزنید تا همهٔ کارت‌ها و نمودارها فقط برای آن انبار حساب شوند</span>
+                </h3>
+                <span className="text-[10px] text-gray-500 shrink-0 ltr font-mono">{warehouses.length} انبار</span>
+            </div>
+            <div className="flex gap-3 overflow-x-auto custom-scroll pb-2">
+                <WarehouseScopeCard
+                    active={scope === 'all'}
+                    name="همه انبارها"
+                    items={totals.items}
+                    quantity={totals.quantity}
+                    value={totals.value}
+                    percent={100}
+                    hint={unallocated > 0 ? `${formatInteger(unallocated)} عدد بدون انبار (ارزش ${formatDecimal(unallocatedValue)} تومان) — با «تراز موجودی» درست می‌شود` : ''}
+                    onSelect={() => onSelect('all')}
+                    formatDecimal={formatDecimal}
+                    formatInteger={formatInteger}
+                />
+                {warehouses.map(item => (
+                    <WarehouseScopeCard
+                        key={`scope-${item.id}`}
+                        active={String(scope) === String(item.id)}
+                        name={item.name}
+                        isDefault={item.is_default}
+                        items={item.items || 0}
+                        quantity={item.quantity || 0}
+                        value={item.value_toman || 0}
+                        percent={item.share_percent || 0}
+                        onSelect={() => onSelect(item.id)}
+                        formatDecimal={formatDecimal}
+                        formatInteger={formatInteger}
+                    />
+                ))}
+            </div>
+        </section>
+    );
+};
+
+// ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت لینک‌های خرید]
 // ----------------------------------------------------------------------------------------------------
 const PurchaseLinks = ({ links }) => {
@@ -74,6 +158,8 @@ const InventoryPage = () => {
         stats, config, loading, usdLoading, manualUsd, activeTab,
         setActiveTab, loadStats, handlePrintShortages,
         totalItems, totalQty, totalCategories, healthScore, maxCategoryVal, topCategory, avgPrice,
+        totalValueToman, totalValueUsd, scopeShare, chartCategories,
+        warehouseScope, setWarehouseScope, warehouses, scopedWarehouse, unallocatedQuantity, unallocatedValue,
         usdPrice, usdDate, usdStatus, usdUpdatedAt, usdErrorCode,
         helpers
     } = window.useInventoryLogic();
@@ -151,13 +237,25 @@ const InventoryPage = () => {
                 </div>
             </header>
 
+            {/* [۰.۲۰۴] انتخاب انبار: «همه انبارها» یا یک انبار */}
+            <WarehouseScopeBar
+                warehouses={warehouses}
+                scope={warehouseScope}
+                onSelect={setWarehouseScope}
+                totals={{ items: (stats.total_items || 0), quantity: (stats.total_quantity || 0), value: (stats.total_value_toman || 0) }}
+                unallocated={unallocatedQuantity}
+                unallocatedValue={unallocatedValue}
+                formatDecimal={formatDecimal}
+                formatInteger={formatInteger}
+            />
+
             {/* محتوای تب ۱: نمای کلی (Overview) */}
             {activeTab === 'overview' && (
                 <div className="space-y-6 animate-in">
                     {/* ردیف اول: کارت‌های KPI */}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <KPICard title="ارزش کل انبار (تومان)" value={formatDecimal(stats.total_value_toman)} subtitle="محاسبه با نرخ روز" icon="wallet" color="blue" delay={0} />
-                        <KPICard title="ارزش دلاری کل انبار" value={`$${formatDecimal(stats.total_value_usd_live)}`} subtitle="مجموع ارزش دلاری قطعات" icon="globe" color="emerald" delay={100} />
+                        <KPICard title={scopedWarehouse ? `ارزش انبار ${scopedWarehouse.name} (تومان)` : "ارزش کل انبار (تومان)"} value={formatDecimal(totalValueToman)} subtitle="محاسبه با نرخ روز" icon="wallet" color="blue" delay={0} />
+                        <KPICard title={scopedWarehouse ? `ارزش دلاری انبار ${scopedWarehouse.name}` : "ارزش دلاری کل انبار"} value={`$${formatDecimal(totalValueUsd)}`} subtitle="مجموع ارزش دلاری قطعات" icon="globe" color="emerald" delay={100} />
                         
                         {/* کارت خلاصه موجودی */}
                         <div className="glass-panel p-4 rounded-2xl relative overflow-hidden border border-white/5 hover:border-purple-500/30 transition-all duration-500 animate-scale-in" style={{ animationDelay: '200ms' }}>
@@ -175,15 +273,26 @@ const InventoryPage = () => {
                             </div>
                         </div>
                         
-                        <KPICard title="امتیاز سلامت انبار" value={`${healthScore}%`} subtitle={`${stats.shortages.length} قلم کسری موجودی`} icon="activity" color={healthScore > 80 ? "emerald" : healthScore > 50 ? "orange" : "rose"} delay={300} />
+                        {scopedWarehouse ? (
+                            <KPICard title="سهم این انبار از ارزش کل" value={`${formatDecimal(scopeShare)}%`} subtitle={`از ${formatDecimal(stats.total_value_toman)} تومان`} icon="pie-chart" color="purple" delay={300} />
+                        ) : (
+                            <KPICard title="امتیاز سلامت انبار" value={`${healthScore}%`} subtitle={`${stats.shortages.length} قلم کسری موجودی`} icon="activity" color={healthScore > 80 ? "emerald" : healthScore > 50 ? "orange" : "rose"} delay={300} />
+                        )}
                     </div>
 
                     {/* ردیف دوم: نمودار میله‌ای و خلاصه وضعیت */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         <div className="lg:col-span-2 glass-panel p-6 rounded-2xl border border-white/5">
-                            <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2"><i data-lucide="bar-chart-horizontal" className="w-5 h-5 text-nexus-accent"></i>ترکیب سرمایه</h3>
+                            <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
+                                <i data-lucide="bar-chart-horizontal" className="w-5 h-5 text-nexus-accent"></i>
+                                ترکیب سرمایه
+                                <span className="text-[10px] font-bold text-gray-500">{scopedWarehouse ? `فقط ${scopedWarehouse.name}` : 'همه انبارها'}</span>
+                            </h3>
+                            {Object.keys(chartCategories).length === 0 && (
+                                <p className="text-xs text-gray-500 py-6 text-center">در این انبار هنوز موجودی‌ای ثبت نشده است.</p>
+                            )}
                             <div className="space-y-4">
-                                {Object.entries(stats.categories).sort(([, a], [, b]) => b.value - a.value).slice(0, 7).map(([name, data], idx) => (
+                                {Object.entries(chartCategories).sort(([, a], [, b]) => b.value - a.value).slice(0, 7).map(([name, data], idx) => (
                                     <div key={name} className="flex items-center gap-4 group">
                                         <div className="w-24 text-left"><span className="text-xs font-bold text-gray-300 block truncate" title={name}>{name}</span></div>
                                         <div className="flex-1"><div className="h-8 bg-slate-800/50 rounded-lg overflow-hidden relative flex items-center px-3 border border-white/5 group-hover:border-white/10 transition"><div className="absolute left-0 top-0 h-full bg-gradient-to-r from-nexus-primary/40 to-nexus-primary/60 rounded-r-lg transition-all duration-1000 ease-out" style={{ width: `${(data.value / maxCategoryVal) * 100}%` }}></div><span className="relative z-10 text-xs font-mono font-bold text-white ltr">{formatDecimal(data.value)} T</span></div></div>
@@ -199,7 +308,7 @@ const InventoryPage = () => {
                             {stats.shortages.length > 0 && (
                                 <div onClick={() => setActiveTab('shortages')} className="bg-rose-500/10 p-4 rounded-xl border border-rose-500/20 mt-auto animate-pulse-slow cursor-pointer hover:bg-rose-500/20 transition group">
                                     <div className="flex items-center gap-2 text-rose-400 font-bold mb-2"><i data-lucide="alert-octagon" className="w-5 h-5 group-hover:scale-110 transition-transform"></i><span>هشدار کسری (کلیک کنید)</span></div>
-                                    <p className="text-xs text-rose-300 leading-relaxed">تعداد <b>{stats.shortages.length}</b> ردیف کالا نیازمند شارژ فوری هستند.</p>
+                                    <p className="text-xs text-rose-300 leading-relaxed">تعداد <b>{stats.shortages.length}</b> ردیف کالا نیازمند شارژ فوری هستند (کسری همیشه بر اساس جمع کل انبارها سنجیده می‌شود).</p>
                                 </div>
                             )}
                         </div>
@@ -210,15 +319,17 @@ const InventoryPage = () => {
             {/* محتوای تب ۲: جدول کامل دسته‌بندی‌ها */}
             {activeTab === 'categories' && (
                 <div className="glass-panel p-6 rounded-2xl border border-white/5 animate-in">
-                    <h3 className="text-lg font-bold text-white mb-6">جزئیات کامل دسته‌بندی‌ها</h3>
+                    <h3 className="text-lg font-bold text-white mb-6">جزئیات کامل دسته‌بندی‌ها
+                        <span className="text-[10px] font-bold text-gray-500 mr-2">{scopedWarehouse ? `— انبار ${scopedWarehouse.name}` : '— همه انبارها'}</span>
+                    </h3>
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-right">
                             <thead className="text-xs text-gray-400 bg-white/5 uppercase font-bold">
                                 <tr><th className="px-4 py-3 rounded-r-lg">دسته‌بندی</th><th className="px-4 py-3 text-center">تعداد کل</th><th className="px-4 py-3 text-center">ارزش کل (تومان)</th><th className="px-4 py-3 text-center">درصد از سرمایه</th><th className="px-4 py-3 rounded-l-lg">وضعیت</th></tr>
                             </thead>
                             <tbody className="divide-y divide-white/5">
-                                {Object.entries(stats.categories).sort(([, a], [, b]) => b.value - a.value).map(([name, data]) => {
-                                    const percentage = ((data.value / stats.total_value_toman) * 100).toFixed(2);
+                                {Object.entries(chartCategories).sort(([, a], [, b]) => b.value - a.value).map(([name, data]) => {
+                                    const percentage = ((data.value / (totalValueToman || 1)) * 100).toFixed(2);
                                     return (
                                         <tr key={name} className="hover:bg-white/5 transition">
                                             <td className="px-4 py-4 font-bold text-white flex items-center gap-2"><div className="w-2 h-8 bg-nexus-primary rounded-full"></div>{name}</td>

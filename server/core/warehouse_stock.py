@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.203
+# نسخه: 0.204
 # فایل: server/core/warehouse_stock.py
 #
 # توضیحات کلی فایل:
@@ -333,3 +333,50 @@ def opening_balances(cursor, created_at: str = "") -> int:
                     DEFAULT_WAREHOUSE_NAME, "", "انتقال/اصلاح موجودی نسخهٔ قبل", created_at)
         fixed += 1
     return fixed
+
+
+def asset_summary(cursor, part_meta: dict):
+    """[۰.۲۰۴] ارزش و تعداد دارایی هر انبار برای صفحهٔ «موجودی و آمار».
+
+    منبع اعداد فقط `part_stock` است (همان منبعی که کارت تفکیک انبارها می‌خواند)،
+    پس عدد هر انبار همیشه با تفکیک همان قطعه یکی است.
+
+    ورودی `part_meta`: {part_id: {'value': ارزش یک عدد به تومان, 'type': نام دسته}}
+    خروجی: (فهرست انبارها به ترتیب انبار پیش‌فرض، جمع تعدادِ تخصیص‌یافته به انبارها)
+    """
+    cursor.execute("SELECT id, name, is_default, is_active FROM warehouses ORDER BY is_default DESC, id")
+    warehouses = []
+    by_id = {}
+    for row in cursor.fetchall() or []:
+        warehouse = {
+            "id": int(_value(row, "id", 0) or 0),
+            "name": _value(row, "name", 1) or "",
+            "is_default": bool(int(_value(row, "is_default", 2) or 0)),
+            "is_active": bool(int(_value(row, "is_active", 3) or 0)),
+            "items": 0,
+            "quantity": 0,
+            "value_toman": 0.0,
+            "categories": {},
+        }
+        warehouses.append(warehouse)
+        by_id[warehouse["id"]] = warehouse
+
+    cursor.execute("SELECT part_id, warehouse_id, quantity FROM part_stock")
+    allocated = 0
+    for row in cursor.fetchall() or []:
+        warehouse_id = int(_value(row, "warehouse_id", 1) or 0)
+        warehouse = by_id.get(warehouse_id)
+        quantity = int(_value(row, "quantity", 2) or 0)
+        if warehouse is None or quantity <= 0:
+            continue
+        meta = part_meta.get(int(_value(row, "part_id", 0) or 0)) or {}
+        value = float(meta.get("value") or 0) * quantity
+        category = meta.get("type") or "Uncategorized"
+        warehouse["items"] += 1
+        warehouse["quantity"] += quantity
+        warehouse["value_toman"] += value
+        bucket = warehouse["categories"].setdefault(category, {"count": 0, "value": 0.0})
+        bucket["count"] += quantity
+        bucket["value"] += value
+        allocated += quantity
+    return warehouses, allocated

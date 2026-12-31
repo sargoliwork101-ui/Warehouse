@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.131
+// نسخه: 0.204
 // فایل: inventory/logic.js
 // تهیه کننده: ------
 //
@@ -49,6 +49,8 @@ window.useInventoryLogic = () => {
     const [lastUsd, setLastUsd] = useState(() =>
         (window.readLastUsdInfo ? window.readLastUsdInfo() : null));
     const [activeTab, setActiveTab] = useState('overview');
+    // [۰.۲۰۴] دامنهٔ نمایش آمار: 'all' یعنی همهٔ انبارها، وگرنه شناسهٔ همان انبار
+    const [warehouseScope, setWarehouseScope] = useState('all');
     const manualRequest = useRef(0);
     const manualUsd = window.useManualUsd(async (price) => {
         const seq = ++manualRequest.current;
@@ -226,23 +228,44 @@ window.useInventoryLogic = () => {
     // [تگ: محاسبات آماری]
     // این مقادیر از روی داده‌های خام (stats) محاسبه شده و به View پاس داده می‌شوند.
     // ------------------------------------------------------------------------------------------------
+    // [۰.۲۰۴] فهرست انبارها و انبارِ انتخاب‌شده (اگر «همه انبارها» انتخاب باشد null است)
+    const warehouseList = (stats && Array.isArray(stats.warehouses)) ? stats.warehouses : [];
+    const scopedWarehouse = (warehouseScope === 'all')
+        ? null
+        : (warehouseList.find(w => String(w.id) === String(warehouseScope)) || null);
+    // اگر انبار انتخاب‌شده در پاسخ تازه نباشد (مثلاً حذف شده)، خودکار به «همه انبارها» برمی‌گردیم
+    useEffect(() => {
+        if (warehouseScope !== 'all' && stats && Array.isArray(stats.warehouses) && !scopedWarehouse) {
+            setWarehouseScope('all');
+        }
+    }, [stats, warehouseScope, scopedWarehouse]);
+
     const derivedStats = () => {
         if (!stats) return {};
-        
-        const totalItems = stats.total_items || 0;
-        const totalQty = stats.total_quantity || 0;
-        const totalCategories = stats.categories ? Object.keys(stats.categories).length : 0;
-        const healthScore = totalItems > 0 ? Math.round(((totalItems - (stats.shortages?.length || 0)) / totalItems) * 100) : 100;
-        
-        const categories = stats.categories || {};
+
+        // اعداد کارت‌ها و نمودار از همان دامنهٔ انتخاب‌شده خوانده می‌شوند؛
+        // منبع هر دو حالت یکی است (part_stock) پس با کارت تفکیک قبلی همیشه یکی درمی‌آید.
+        const scoped = scopedWarehouse;
+        const totalItems = scoped ? (scoped.items || 0) : (stats.total_items || 0);
+        const totalQty = scoped ? (scoped.quantity || 0) : (stats.total_quantity || 0);
+        const totalValueToman = scoped ? (scoped.value_toman || 0) : (stats.total_value_toman || 0);
+        const totalValueUsd = scoped ? (scoped.value_usd || 0) : (stats.total_value_usd_live || 0);
+        const categories = (scoped ? scoped.categories : stats.categories) || {};
+        const totalCategories = Object.keys(categories).length;
+
+        // امتیاز سلامت و کسری همیشه بر اساس جمع کل انبارهاست (کسری یک قطعه در کل سنجیده می‌شود)
+        const globalItems = stats.total_items || 0;
+        const healthScore = globalItems > 0 ? Math.round(((globalItems - (stats.shortages?.length || 0)) / globalItems) * 100) : 100;
+
         const maxCategoryVal = Math.max(...Object.values(categories).map(c => c.value)) || 1;
-        
+
         let topCategory = "---";
-        Object.entries(categories).forEach(([name, data]) => { 
-            if (data.value === maxCategoryVal) topCategory = name; 
+        Object.entries(categories).forEach(([name, data]) => {
+            if (data.value === maxCategoryVal) topCategory = name;
         });
-        
-        const avgPrice = totalQty > 0 ? (stats.total_value_toman / totalQty) : 0;
+
+        const avgPrice = totalQty > 0 ? (totalValueToman / totalQty) : 0;
+        const scopeShare = scoped ? (scoped.share_percent || 0) : 100;
 
         return {
             totalItems,
@@ -251,9 +274,14 @@ window.useInventoryLogic = () => {
             healthScore,
             maxCategoryVal,
             topCategory,
-            avgPrice
+            avgPrice,
+            totalValueToman,
+            totalValueUsd,
+            scopeShare,
+            chartCategories: categories
         };
     };
+    void warehouseList;
 
     // قیمت نمایشی: اگر پاسخ سرور آمده باشد از آن، وگرنه از حافظهٔ مرورگر
     const usdPrice = (manualUsd.selection && manualUsd.selection.price) || (stats ? (stats.live_usd_price || 0) : ((lastUsd && lastUsd.price) || 0));
@@ -280,6 +308,14 @@ window.useInventoryLogic = () => {
         usdUpdatedAt,
         usdErrorCode: (stats && stats.usd_error_code) || '',
         
+        // [۰.۲۰۴] انتخاب انبار برای آمار
+        warehouseScope,
+        setWarehouseScope,
+        warehouses: warehouseList,
+        scopedWarehouse,
+        unallocatedQuantity: (stats && stats.unallocated_quantity) || 0,
+        unallocatedValue: (stats && stats.unallocated_value) || 0,
+
         // توابع تغییر وضعیت
         setActiveTab,
         loadStats,

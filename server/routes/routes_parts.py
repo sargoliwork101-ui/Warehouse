@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.203
+# نسخه: 0.204
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -864,11 +864,15 @@ def register_parts_routes(app, server_state):
                 cursor.execute("SELECT id, val, quantity, toman_price, usd_rate, min_quantity, type, package, storage_location, watt, tolerance, tech, vendor_name, purchase_links, invoice_number, part_code, part_description, reason, buy_date FROM parts")
                 rows = cursor.fetchall()
                 total_items = len(rows); total_quantity = 0; total_value_toman_calculated = 0.0; total_value_usd_live = 0.0; shortages = []; categories = {}
+                # [۰.۲۰۴] ارزش یک عدد از هر قطعه، برای حساب کردن ارزش هر انبار از part_stock
+                part_meta = {}
                 for row in rows:
                     q = row['quantity'] or 0; p = row['toman_price'] or 0.0; u = row['usd_rate'] or 0.0; min_q = row['min_quantity'] or 0; cat = row['type'] or 'Uncategorized'
                     total_quantity += q
-                    if u > 0: current_part_value_toman = (p / u) * q * calculation_usd_price
-                    else: current_part_value_toman = p * q
+                    if u > 0: value_per_unit = (p / u) * calculation_usd_price
+                    else: value_per_unit = float(p)
+                    current_part_value_toman = value_per_unit * q
+                    part_meta[row['id']] = {'value': value_per_unit, 'type': cat}
                     total_value_toman_calculated += current_part_value_toman
                     # صفرِ صریح یعنی هشدار سفارش برای این قطعه خاموش است.
                     # مقدار NULL قدیمی همچنان رفتار قبلی را دارد.
@@ -883,7 +887,25 @@ def register_parts_routes(app, server_state):
                     categories[cat]["count"] += q; categories[cat]["value"] += current_part_value_toman
                 total_value_usd_live = total_value_toman_calculated / calculation_usd_price
                 shortages.sort(key=lambda x: x['qty'])
-                return jsonify({"total_items": total_items, "total_quantity": total_quantity, "total_value_toman": int(total_value_toman_calculated), "total_value_usd_live": round(total_value_usd_live, 2), "live_usd_price": daily_usd_price, "usd_date": usd_date, "usd_status": usd_status, "usd_updated_at": usd_updated_at, "usd_error_code": usd_error_code, "shortages": shortages, "categories": categories})
+                # [۰.۲۰۴] دارایی هر انبار جدا: منبع اعداد part_stock است، نه جمع parts.quantity
+                warehouses, allocated_quantity = warehouse_stock.asset_summary(cursor, part_meta)
+                total_value_toman = int(total_value_toman_calculated)
+                for item in warehouses:
+                    item["value_toman"] = int(item["value_toman"])
+                    for bucket in item["categories"].values():
+                        bucket["value"] = int(bucket["value"])
+                unallocated_quantity = max(0, int(total_quantity) - int(allocated_quantity))
+                unallocated_value = total_value_toman - sum(item["value_toman"] for item in warehouses)
+                if unallocated_quantity == 0 and warehouses and unallocated_value:
+                    # اختلافِ زیر یک تومان که از بریدن اعشار می‌آید در بزرگ‌ترین انبار جمع می‌شود
+                    # تا جمع انبارها دقیقاً همان عدد کل صفحه باشد (کاربر اعداد را با هم جمع می‌زند)
+                    biggest = max(warehouses, key=lambda w: w["value_toman"])
+                    biggest["value_toman"] += unallocated_value
+                    unallocated_value = 0
+                for item in warehouses:
+                    item["value_usd"] = round(item["value_toman"] / calculation_usd_price, 2) if calculation_usd_price > 0 else 0.0
+                    item["share_percent"] = round((item["value_toman"] / total_value_toman) * 100, 1) if total_value_toman > 0 else 0.0
+                return jsonify({"total_items": total_items, "total_quantity": total_quantity, "total_value_toman": total_value_toman, "total_value_usd_live": round(total_value_usd_live, 2), "live_usd_price": daily_usd_price, "usd_date": usd_date, "usd_status": usd_status, "usd_updated_at": usd_updated_at, "usd_error_code": usd_error_code, "shortages": shortages, "categories": categories, "warehouses": warehouses, "allocated_quantity": allocated_quantity, "unallocated_quantity": unallocated_quantity, "unallocated_value": max(0, unallocated_value)})
             finally:
                 cursor.close()
                 conn.close()
