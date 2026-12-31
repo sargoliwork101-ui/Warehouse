@@ -41,11 +41,11 @@ if not defined SRCDIR (
   exit /b 1
 )
 
-rem App version from the config.py header (first d+.d+ in the first bytes)
+rem App version from the config.py header — full X.Y.Z (three parts, never shortened)
 set "APPVER="
-for /f "usebackq delims=" %%v in (`%PY% -c "import re,io;print(re.search(r'\d+\.\d+',io.open('server/core/config.py',encoding='utf-8').read(300)).group(0))"`) do set "APPVER=%%v"
+for /f "usebackq delims=" %%v in (`%PY% -c "import re,io;print(re.search(r'\d+\.\d+\.\d+',io.open('server/core/config.py',encoding='utf-8').read(300)).group(0))"`) do set "APPVER=%%v"
 if not defined APPVER (
-  echo [ERROR] Could not read the version from config.py.
+  echo [ERROR] Could not read the full version (X.Y.Z) from config.py — the version must always be written in full.
   pause
   exit /b 1
 )

@@ -1,5 +1,5 @@
 ; =============================================================================
-; نسخه: 0.2.09
+; نسخه: 0.2.10
 ; فایل: installer/warehouse-installer.iss
 ; تهیه کننده: ------
 ; توضیح: اسکریپت ساخت اینستالر ویندوز با Inno Setup 6 — کاملاً آفلاین.
@@ -19,8 +19,10 @@
 ;   و اگر نسخهٔ کامل قبلاً نصب نشده باشد، آپدیت با پیام خطا متوقف می‌شود.
 ; =============================================================================
 #define MyAppName "H&Y Warehouse"
+; نسخه همیشه کامل نوشته می‌شود (X.Y.Z) و از بیرون با /DAppVersion=<نسخه> می‌آید؛
+; مقدار پیش‌فرض فقط برای جلوگیری از شکستن کامپایل است و در بیلد واقعی استفاده نمی‌شود.
 #ifndef AppVersion
-#define AppVersion "0.0"
+#define AppVersion "0.0.0"
 #endif
 #ifndef SourceDir
 #define SourceDir "..\release\missing-build"
@@ -30,6 +32,10 @@
 AppId={{3190e072-571c-4cc8-b7e9-152dfaf94057}
 AppName={#MyAppName}
 AppVersion={#AppVersion}
+AppVerName={#MyAppName} {#AppVersion}
+VersionInfoVersion={#AppVersion}.0
+VersionInfoProductVersion={#AppVersion}.0
+VersionInfoDescription=H&Y Warehouse Setup {#AppVersion}
 DefaultDirName={localappdata}\Programs\HY-Warehouse
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
