@@ -306,8 +306,10 @@ class IconDisplayTest(unittest.TestCase):
                       'جدول دسته‌بندی‌ها و نمودار ترکیب سرمایه باید آیکون دسته را نشان دهد')
         logic = code_only(INV_LOGIC)
         self.assertIn('svgMarkup', logic, 'چاپ لیست خرید باید آیکون را به شکل SVG درون‌خطی بگذارد')
-        self.assertIn('categoryIcon(config, item.type)', logic,
+        self.assertIn('categoryIcon(config, type)', logic,
                       'چاپ لیست خرید باید آیکون همان دستهٔ قطعه را بگذارد')
+        self.assertIn('printCategoryIcon(item.type)', logic,
+                      'ستون «قطعه» چاپ باید آیکون دسته را درج کند')
 
     def test_bom_rows_print_and_withdraw_show_icons(self):
         bom = code_only(BOM_JS)
@@ -322,7 +324,8 @@ class IconDisplayTest(unittest.TestCase):
         self.assertIn('globalConfig,', logic, 'منطق پروژه‌ها باید تنظیمات را برای آیکون بگیرد')
         prn = code_only(PROJ_PRINT)
         self.assertIn('svgMarkup', prn, 'چاپ BOM باید آیکون دسته را در SVG درون‌خطی بگذارد')
-        self.assertIn('categoryIcon(globalConfig, item.type)', prn)
+        self.assertIn('categoryIcon(globalConfig, type)', prn)
+        self.assertIn('printCategoryIcon(item.type)', prn)
         withdraw = code_only(WITHDRAW_PAGE)
         self.assertIn('categoryIcon(globalConfig, item.type)', withdraw,
                       'سبد خروج باید آیکون دسته را نشان دهد')

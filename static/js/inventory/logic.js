@@ -190,6 +190,8 @@ window.useInventoryLogic = () => {
         // [۰.۲.۱۲] آیکون دسته در چاپ هم می‌آید: رشتهٔ SVG درون‌خطی (چاپ HTML، بدون React)
         const printIcon = (name) => (window.IconCatalog && window.IconCatalog.svgMarkup
             ? window.IconCatalog.svgMarkup(name, 12) : '');
+        const printCategoryIcon = (type) => (window.IconCatalog && window.IconCatalog.categoryIcon
+            ? printIcon(window.IconCatalog.categoryIcon(config, type)) : '');
 
         stats.shortages.forEach((item, index) => {
             const specs = [
@@ -209,7 +211,7 @@ window.useInventoryLogic = () => {
                 <tr>
                     <td>${index + 1}</td>
                     <td><span class="ltr">${field(pCode)}</span></td>
-                    <td class="text-right"><span class="ltr">${printIcon(window.IconCatalog.categoryIcon(config, item.type))} ${field(item.val)}</span></td>
+                    <td class="text-right"><span class="ltr">${printCategoryIcon(item.type)} ${field(item.val)}</span></td>
                     <td><span class="ltr">${field(item.pkg)}</span></td>
                     <td class="text-right">${field(specs)}</td>
                     <td>${field(item.vendor)}</td>

@@ -21,6 +21,8 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
             // [۰.۲.۱۲] آیکون دستهٔ هر قطعه در چاپ (SVG درون‌خطی؛ چاپ بدون شبکه و بدون React)
             const printIcon = (name) => (window.IconCatalog && window.IconCatalog.svgMarkup
                 ? window.IconCatalog.svgMarkup(name, 12) : '');
+            const printCategoryIcon = (type) => (window.IconCatalog && window.IconCatalog.categoryIcon
+                ? printIcon(window.IconCatalog.categoryIcon(globalConfig, type)) : '');
             const purchaseList = bomItems.filter(item => (item.inventory_qty || 0) < (item.required_qty * productionCount));
 
             const htmlContent = `
@@ -93,7 +95,7 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
                                         <td>${idx + 1}</td>
                                         <td style="font-family: 'Vazirmatn', sans-serif;">${item.part_code}</td>
                                         <td style="text-align: right;">
-                                            ${printIcon(window.IconCatalog.categoryIcon(globalConfig, item.type))} <strong>${item.val}</strong>
+                                            ${printCategoryIcon(item.type)} <strong>${item.val}</strong>
                                             <span class="specs">${specs}</span>
                                         </td>
                                         <td>${item.unit || 'عدد'}</td>
