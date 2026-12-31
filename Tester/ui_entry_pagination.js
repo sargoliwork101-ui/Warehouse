@@ -1,4 +1,4 @@
-// jsdom: آزمون نمایش همهٔ دسته‌ها بدون فیلتر پنهان + بارگذاری ۱۰۰تایی با اسکرول.
+// jsdom: آزمون نمایش همهٔ دسته‌ها بدون فیلتر پنهان + بارگذاری ۱۰۰تایی از سرور + ساخت تدریجی ۲۰تایی ردیف‌ها [۰.۲.۰۶].
 const { JSDOM, VirtualConsole } = require('jsdom');
 const assert = require('assert');
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -52,6 +52,24 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     throw new Error('timeout waiting for: ' + label);
   };
   const getRows = () => [...d.querySelectorAll('.entry-list-scroll [data-testid="entry-part-row"]')];
+  const RENDER_STEP = 20;
+  const scrollToBottom = async () => {
+    const scroller = d.querySelector('.entry-list-scroll');
+    Object.defineProperty(scroller, 'scrollHeight', { value: 3000, configurable: true });
+    Object.defineProperty(scroller, 'clientHeight', { value: 600, configurable: true });
+    Object.defineProperty(scroller, 'scrollTop', { value: 2350, configurable: true, writable: true });
+    scroller.dispatchEvent(new w.Event('scroll', { bubbles: true }));
+    await wait(150);
+  };
+  // هر اسکرول فقط یک گام (۲۰ ردیف) جلو می‌رود؛ پس تا رسیدن به هدف تکرار می‌کنیم.
+  const growRowsTo = async (target, label, timeout = 30000) => {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      if (getRows().length >= target) return;
+      await scrollToBottom();
+    }
+    throw new Error(`timeout waiting for ${label}: rows=${getRows().length}, target=${target}`);
+  };
 
   await waitFor(() => d.querySelectorAll('input').length >= 2, 'login inputs');
   const loginInputs = [...d.querySelectorAll('input')];
@@ -73,19 +91,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(partsRequests.some(q => q.includes('paged=1') && q.includes('limit=100') && q.includes('offset=0')),
     `initial load must request SQL page offset=0: ${JSON.stringify(partsRequests)}`);
   const initialRows = getRows();
-  assert.strictEqual(initialRows.length, 100, `initial batch must be 100 rows, got ${initialRows.length}`);
+  assert.strictEqual(initialRows.length, RENDER_STEP,
+    `[۰.۲.۰۶] صفحه باید با ${RENDER_STEP} ردیف باز شود (نه همهٔ ۱۰۰ ردیف گرفته‌شده), got ${initialRows.length}`);
+  assert.strictEqual(partsRequests.length, 1, `opening the page must send exactly one SQL page request: ${JSON.stringify(partsRequests)}`);
   const joinedInitial = initialRows.map(r => r.textContent).join(' ');
   assert(joinedInitial.includes('Resistor'), 'Resistor missing without filter');
   assert(joinedInitial.includes('Capacitor'), 'Capacitor missing without filter');
   assert(joinedInitial.includes('IC'), 'IC missing without filter');
 
-  // ۲. شبیه‌سازی اسکرول به انتهای لیست ← درخواست SQL Keyset با after_id و include_counts=0 برای دریافت ۵۰ ردیف بعدی
-  const scroller = d.querySelector('.entry-list-scroll');
-  Object.defineProperty(scroller, 'scrollHeight', { value: 3000, configurable: true });
-  Object.defineProperty(scroller, 'clientHeight', { value: 600, configurable: true });
-  Object.defineProperty(scroller, 'scrollTop', { value: 2350, configurable: true, writable: true });
-  scroller.dispatchEvent(new w.Event('scroll', { bubbles: true }));
-  await waitFor(() => getRows().length === totalExpected, `scroll should load all ${totalExpected} rows`);
+  // ۲. اسکرول مرحله‌به‌مرحله: اول ۱۰۰ ردیف گرفته‌شده ساخته می‌شود، بعد درخواست SQL Keyset
+  //    با after_id و include_counts=0 برای ۱۰۰ تای بعدی می‌رود.
+  await growRowsTo(totalExpected, `scroll should render all ${totalExpected} rows`);
   assert(partsRequests.some(q => q.includes('paged=1') && q.includes('after_id=') && q.includes('include_counts=0')),
     `scroll must request Keyset SQL page (after_id + include_counts=0): ${JSON.stringify(partsRequests)}`);
   assert(!d.querySelector('[data-testid="entry-load-more"]'), 'load-more control should disappear once all rows shown');
@@ -104,19 +120,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   catBox.dispatchEvent(new w.Event('change', { bubbles: true }));
   await wait(100);
   clickBtn('افزودن شرط', panel);
-  await waitFor(() => getRows().length > 0 && getRows().length < totalExpected, 'filtered rows');
+  // با تغییر فیلتر، شمارندهٔ رندر به گام اول برمی‌گردد؛ پس اول منتظر می‌مانیم ردیف‌های تازه برسند.
+  await waitFor(() => getRows().length > 0 && getRows().every(r => r.textContent.includes('Capacitor')),
+    'filtered rows must all be Capacitor');
   assert(partsRequests.some(q => q.includes('tokens=') && q.includes('Capacitor')),
     `search filter must be sent to SQL: ${JSON.stringify(partsRequests)}`);
-  assert(getRows().every(r => r.textContent.includes('Capacitor')), 'filtered rows must all be Capacitor');
+  assert(getRows().length < totalExpected, `filtered list must be shorter than ${totalExpected}: ${getRows().length}`);
   await waitFor(() => headingEl().textContent.includes('(50)'), 'heading shows filtered count 50');
   assert(headingEl().textContent.includes('جستجوی قطعه (50)'), `heading with filter must show found count 50, not total: ${headingEl().textContent}`);
   assert(d.querySelector('.entry-list-card').textContent.includes('تعداد قطعات موجود'), 'footer total label must stay while filtering');
 
   panel.querySelector('button[aria-label="پاک کردن جستجو"]').click();
-  await waitFor(() => getRows().length === 100, 'clearing search should reset back to initial batch of 100');
+  await waitFor(() => getRows().length === RENDER_STEP, `clearing search should reset back to ${RENDER_STEP} rendered rows`);
 
   assert(!errors.some(x => /Uncaught|Error:/.test(x)), errors.join('\n'));
-  console.log(JSON.stringify({ ok: true, totalExpected, initialCount: initialRows.length }));
+  console.log(JSON.stringify({ ok: true, totalExpected, initialCount: initialRows.length, renderStep: RENDER_STEP }));
   process.exit(0);
 })().catch(e => {
   console.error(e.stack);

@@ -159,13 +159,25 @@ const fetchAPI = async (endpoint, { method = 'GET', body = null } = {}) => {
 // این هوک اطمینان حاصل می‌کند که بعد از هر بار رندر شدن کامپوننت،
 // کتابخانه Lucide اجرا شده و تگ‌های <i> را به SVG تبدیل می‌کند.
 // ----------------------------------------------------------------------------------------------------
+// [۰.۲.۰۶] یک نوبت مشترک برای ساخت آیکن‌ها: وقتی ۲۰ ردیف فهرست با هم ساخته می‌شوند، هر ردیف
+// و هر عدد موجودی جداگانه createIcons را صدا می‌زد و کل صفحه ۲۰ بار پیمایش می‌شد. حالا همهٔ
+// درخواست‌های همان لحظه در یک نوبت جمع می‌شوند؛ آیکن‌ها همان ۵۰ میلی‌ثانیه بعد ظاهر می‌شوند.
+let lucidePassTimer = null;
+const scheduleLucideIcons = () => {
+    if (lucidePassTimer !== null) return;
+    lucidePassTimer = setTimeout(() => {
+        lucidePassTimer = null;
+        if (window.lucide) window.lucide.createIcons();
+    }, 50);
+};
+window.scheduleLucideIcons = scheduleLucideIcons;
+
 const useLucide = (dependencies) => {
     useEffect(() => {
-        if (window.lucide) {
-            // تاخیر کوچک برای اطمینان از اینکه DOM کاملاً بروز شده است
-            const tid = setTimeout(() => window.lucide.createIcons(), 50);
-            return () => clearTimeout(tid);
-        }
+        if (!window.lucide) return undefined;
+        // تاخیر کوچک برای اطمینان از اینکه DOM کاملاً بروز شده است (مشترک بین همهٔ کامپوننت‌ها)
+        scheduleLucideIcons();
+        return undefined;
     }, dependencies);
 };
 

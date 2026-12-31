@@ -7,7 +7,8 @@
 // ====================================================================================================
 
 const { useState, useEffect, useMemo, useCallback, useRef } = React;
-const ENTRY_PAGE_BATCH_SIZE = 100;
+const ENTRY_PAGE_BATCH_SIZE = 100;      // سقف هر درخواست از سرور (صفحهٔ SQL)
+const ENTRY_PAGE_RENDER_STEP = 20;      // [۰.۲.۰۶] در هر گام فقط همین تعداد ردیف ساخته می‌شود
 
 
 const DEFAULT_ENTRY_USD_DECIMAL_PLACES = 3;
@@ -491,6 +492,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 };
 
 window.ENTRY_PAGE_BATCH_SIZE = ENTRY_PAGE_BATCH_SIZE;
+window.ENTRY_PAGE_RENDER_STEP = ENTRY_PAGE_RENDER_STEP;
 window.formatEntryUsdPrice = formatEntryUsdPrice;
 window.getEntryUsdDecimalPlaces = getEntryUsdDecimalPlaces;
 window.isValidEntryUsdDecimalPlaces = isValidEntryUsdDecimalPlaces;

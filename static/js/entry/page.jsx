@@ -1,7 +1,7 @@
 // ====================================================================================================
-// نسخه: 0.131
+// نسخه: 0.2.06
 // فایل: EntryPage.jsx
-// تغییرات:
+// تغییرات: [۰.۲.۰۶] ساخت تدریجی فهرست — صفحه با ۲۰ ردیف باز می‌شود و با اسکرول کامل می‌شود.
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۶ستونه و تمام فیلترها/دکمه‌های فعلی.
 // - انتقال فرم ورود و ویرایش به صفحهٔ بازشونده (Overlay) روی صفحه اصلی با پیش‌نمایش کد،
 //   فوتر ثابت و محافظت از بستن تصادفی تغییرات ذخیره‌نشده (Esc / کلیک بیرون / انصراف).
@@ -18,6 +18,8 @@ const EntryPage = (props) => {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [formBaseline, setFormBaseline] = useState('');
     const batchSize = window.ENTRY_PAGE_BATCH_SIZE || 100;
+    // [۰.۲.۰۶] گامِ ساخت ردیف‌ها: صفحه با ۲۰ ردیف باز می‌شود، بقیه با اسکرول می‌آید.
+    const renderStep = window.ENTRY_PAGE_RENDER_STEP || 20, [renderLimit, setRenderLimit] = useState(renderStep);
     const captureBaselineRef = useRef(false);
     const loadMoreRef = useRef(null);
     const listScrollRef = useRef(null);
@@ -79,30 +81,38 @@ const EntryPage = (props) => {
         }
     }, [isFormOpen, formData, linkInput]);
 
+    // [۰.۲.۰۶] از کل ردیف‌های گرفته‌شده فقط `renderedParts` ساخته می‌شود؛ با هر تغییر فیلتر هم شمارنده به گام اول برمی‌گردد.
     const visibleParts = filteredParts;
-
+    const renderedParts = visibleParts.slice(0, renderLimit);
+    const filterSignature = `${JSON.stringify(entrySearchTokens)}|${codeFilter}|${JSON.stringify(specConditions.map(c => [c.value, c.logic]))}`;
+    useEffect(() => { setRenderLimit(renderStep); }, [filterSignature, renderStep]);
+    // یک نقطهٔ تصمیم: اول ردیف‌های گرفته‌شده، بعد سرور.
+    const handleNeedMoreRows = useCallback(() => {
+        if (renderLimit < visibleParts.length) { setRenderLimit(limit => limit + renderStep); return; }
+        if (hasMoreParts) loadMoreParts();
+    }, [renderLimit, visibleParts.length, renderStep, hasMoreParts, loadMoreParts]);
     // [۰.۱۹۷] همان کادر جست‌وجو پروژه‌ها را هم پیدا می‌کند؛ ورود محصول از همین صفحه انجام می‌شود.
     const projectEntry = window.useProjectEntry({ tokens: entrySearchTokens, codeFilter });
 
     // بارگذاری خودکار ۱۰۰ تای بعدی فقط از اسکرول داخلی لیست قطعات داخل کارت.
     useEffect(() => {
         const scroller = listScrollRef.current;
-        if (!hasMoreParts || typeof IntersectionObserver === 'undefined' || !loadMoreRef.current || !scroller) return undefined;
+        if ((!hasMoreParts && renderLimit >= visibleParts.length) || typeof IntersectionObserver === 'undefined' || !loadMoreRef.current || !scroller) return undefined;
         const obs = new IntersectionObserver((entries) => {
-            if (entries.some(entry => entry.isIntersecting)) loadMoreParts();
+            if (entries.some(entry => entry.isIntersecting)) handleNeedMoreRows();
         }, { root: scroller, rootMargin: '180px' });
         obs.observe(loadMoreRef.current);
         return () => obs.disconnect();
-    }, [hasMoreParts, loadMoreParts]);
+    }, [hasMoreParts, renderLimit, visibleParts.length, handleNeedMoreRows]);
 
     const handleListScroll = useCallback((e) => {
-        if (!hasMoreParts) return;
+        if (!hasMoreParts && renderLimit >= visibleParts.length) return;
         const el = e.currentTarget;
-        if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) loadMoreParts();
-    }, [hasMoreParts, loadMoreParts]);
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) handleNeedMoreRows();
+    }, [hasMoreParts, renderLimit, visibleParts.length, handleNeedMoreRows]);
 
     // بازآفرینی آیکون‌های داخل صفحهٔ بازشونده و ردیف‌های تازه‌بارگذاری‌شدهٔ SQL.
-    useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length, visibleParts.length, compareMode, compareParts.length, showCompare]);
+    useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length, renderedParts.length, compareMode, compareParts.length, showCompare]);
 
     const openNewPartOverlay = useCallback(() => {
         resetForm(true);
@@ -408,8 +418,8 @@ const EntryPage = (props) => {
                                 <div ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1 min-h-0" onScroll={handleListScroll}>
                                 <div className="entry-list-rows p-2 space-y-0.5">
                                     <window.EntryProjectRows rows={projectEntry.rows} warehouses={warehouseOptions} onReceive={projectEntry.receive} />
-                                    {visibleParts.length > 0 ? (
-                                        visibleParts.map(p => {
+                                    {renderedParts.length > 0 ? (
+                                        renderedParts.map(p => {
                                             const pCode = getPartCode(p, globalConfig);
                                             // قیمت و نرخ دلار خرید همان مقدار تاریخی ثبت‌شدهٔ قطعه است؛
                                             // نرخ دلار روز/زنده در این ستون استفاده نمی‌شود.
@@ -463,10 +473,10 @@ const EntryPage = (props) => {
                                             <div className="flex flex-col items-center"><span className="text-sm font-bold">نتیجه‌ای یافت نشد</span><span className="text-[10px]">شرط‌های جستجو را تغییر دهید</span></div>
                                         </div>
                                     )}
-                                    {(hasMoreParts || isLoadingMore) && (
+                                    {(hasMoreParts || isLoadingMore || renderLimit < visibleParts.length) && (
                                         <div ref={loadMoreRef} data-testid="entry-load-more" className="flex flex-wrap items-center justify-center gap-3 py-3 text-xs text-gray-400 border-t border-white/5">
-                                            <span>نمایش {visibleParts.length} از {filteredTotal} قطعه</span>
-                                            <button type="button" disabled={isLoadingMore} onClick={loadMoreParts} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-nexus-accent border border-white/10 font-bold transition disabled:opacity-50">{isLoadingMore ? 'در حال بارگذاری...' : `نمایش ${Math.min(batchSize, Math.max(0, filteredTotal - visibleParts.length))} مورد بعدی`}</button>
+                                            <span>نمایش {renderedParts.length} از {filteredTotal} قطعه</span>
+                                            <button type="button" disabled={isLoadingMore} onClick={handleNeedMoreRows} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-nexus-accent border border-white/10 font-bold transition disabled:opacity-50">{isLoadingMore ? 'در حال بارگذاری...' : `نمایش ${Math.min(renderLimit < visibleParts.length ? renderStep : batchSize, Math.max(0, filteredTotal - renderedParts.length))} مورد بعدی`}</button>
                                         </div>
                                     )}
                                 </div>

@@ -435,8 +435,8 @@ class EntryOverlayStructureTest(unittest.TestCase):
                       'شمارش کل سربرگ باید از total_all سرور (SQL COUNT) خوانده شود')
         self.assertIn('loadMoreParts', page,
                       'بارگذاری دستهٔ بعدی باید از سرور درخواست شود')
-        self.assertIn('visibleParts.length', page,
-                      'useLucide باید هنگام بارگذاری دستهٔ بعدی آیکون‌های ردیف‌های جدید را بسازد')
+        self.assertIn('renderedParts.length', page,
+                      'useLucide باید هنگام ساخت ردیف‌های تازه (گام ۲۰تایی) آیکون‌هایشان را بسازد')
 
 
 class EntryOverlayBrowserTest(unittest.TestCase):
