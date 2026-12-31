@@ -79,7 +79,9 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
         handleFieldConfigChange, handleAddItem, handleDeleteItem,
         handleSave, handleDeleteCategory, handleRenameSubmit, handleAddCategorySubmit, handlePrefixChange,
         openRenameModal, openAddCategoryModal, confirmDeleteCategory, confirmDeleteItem,
-        setRenameModal, setAddCategoryModal, setDeleteCategoryModal, setDeleteItemModal // برای بستن دستی
+        setRenameModal, setAddCategoryModal, setDeleteCategoryModal, setDeleteItemModal,
+        // [۰.۲.۱۱] آیکون دسته و لیست‌ها
+        iconPicker, openIconPicker, closeIconPicker, currentIconName, applyIcon
     } = window.useAdminManagementLogic({ globalConfig, onConfigUpdate });
     const [previewOpen, setPreviewOpen] = useState(false);
     // [۰.۱۹۰] دو بخش جدا: دسته‌بندی‌ها و انبارها (آدرس‌های هر انبار)
@@ -93,6 +95,19 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
     return (
         <div className="flex-1 p-6 overflow-hidden h-full flex flex-col">
             {/* مودال‌های پاپ‌آپ اصلاح شده با قابلیت پشتیبانی از Enter/Esc */}
+            {/* [۰.۲.۱۱] پنجرهٔ انتخاب آیکون برای دسته یا هر لیست */}
+            <window.IconPicker
+                open={iconPicker.open}
+                title={iconPicker.scope === 'category'
+                    ? `آیکون دسته — ${selectedType && config[selectedType] ? config[selectedType].label : ''}`
+                    : `آیکون لیست — ${iconPicker.listName && listLabels[iconPicker.listName] ? (config[selectedType]?.fields?.[iconPicker.listName]?.label || listLabels[iconPicker.listName].label) : ''}`}
+                hint={iconPicker.scope === 'category'
+                    ? 'این آیکون در فهرست دسته‌ها و کنار نام قطعه‌های همین دسته دیده می‌شود.'
+                    : 'این آیکون کنار نام همین لیست در همین دسته دیده می‌شود؛ هر دسته می‌تواند آیکون جدا داشته باشد.'}
+                current={iconPicker.open ? currentIconName() : ''}
+                onSelect={applyIcon}
+                onClose={closeIconPicker}
+            />
             <CustomModal 
                 isOpen={renameModal.open} 
                 onClose={() => setRenameModal({ ...renameModal, open: false })} 
@@ -242,7 +257,16 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                             {/* هدر داخلی پنل: نام دسته و اینپوت تنظیم Prefix */}
                             <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/5">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 rounded-xl bg-nexus-primary/20 flex items-center justify-center text-nexus-primary"><i data-lucide={config[selectedType].icon || 'box'} className="w-6 h-6"></i></div>
+                                    {/* [۰.۲.۱۱] آیکون دسته: با کلیک، پنجرهٔ انتخاب آیکون باز می‌شود */}
+                                    <button
+                                        type="button"
+                                        onClick={() => openIconPicker('category')}
+                                        title="انتخاب آیکون این دسته"
+                                        aria-label={`انتخاب آیکون دستهٔ ${config[selectedType].label}`}
+                                        className="w-12 h-12 rounded-xl bg-nexus-primary/20 hover:bg-nexus-primary/35 flex items-center justify-center text-nexus-primary border border-transparent hover:border-nexus-primary/40 transition"
+                                    >
+                                        <window.IconSvg name={config[selectedType].icon || 'box'} className="w-6 h-6" />
+                                    </button>
                                     <div><h3 className="text-xl font-bold text-white">{config[selectedType].label}</h3><p className="text-xs text-gray-500">ویرایش لیست‌های زیرمجموعه</p></div>
                                 </div>
                                 <div className="flex items-end gap-3">
@@ -290,7 +314,16 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                                 <div className="flex items-center justify-between">
                                                     <div className="flex items-center gap-2 flex-1">
                                                         <i data-lucide="grip-vertical" className="w-4 h-4 text-gray-500 cursor-grab shrink-0" title="برای جابه‌جایی کارت بکشید"></i>
-                                                        <i data-lucide={meta.icon} className="w-4 h-4 text-nexus-accent"></i> 
+                                                        {/* [۰.۲.۱۱] آیکون همین لیست در همین دسته (قابل انتخاب) */}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openIconPicker('list', listName)}
+                                                            title="انتخاب آیکون این لیست"
+                                                            aria-label={`انتخاب آیکون لیست ${displayLabel}`}
+                                                            className="w-7 h-7 shrink-0 rounded-lg bg-white/5 hover:bg-nexus-accent/20 text-nexus-accent flex items-center justify-center border border-white/10 hover:border-nexus-accent/40 transition"
+                                                        >
+                                                            <window.IconSvg name={window.IconCatalog.listIcon(config[selectedType], listName)} className="w-4 h-4" />
+                                                        </button>
                                                         {/* ورودی تغییر نام فیلد نمایشی */}
                                                         <input 
                                                             className="bg-transparent border-b border-transparent hover:border-white/20 focus:border-nexus-accent text-sm font-bold text-gray-300 focus:text-white outline-none w-full transition-colors placeholder-gray-600"

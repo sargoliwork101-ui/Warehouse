@@ -57,6 +57,8 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     const [addCategoryModal, setAddCategoryModal] = useState(false);
     const [deleteCategoryModal, setDeleteCategoryModal] = useState({ open: false, key: '' });
     const [deleteItemModal, setDeleteItemModal] = useState({ open: false, listName: '', value: '' }); // جدید: مودال حذف آیتم
+    // [۰.۲.۱۱] انتخاب آیکون دسته یا هر لیست داخل دسته (scope: 'category' | 'list')
+    const [iconPicker, setIconPicker] = useState({ open: false, scope: 'category', listName: '' });
     const [inputValue, setInputValue] = useState('');
 
     // [۰.۱۹۶] Drag & Drop مشترک: آینهٔ وضعیت برای خواندن تازه‌ترین مقدار داخل رویدادها
@@ -193,6 +195,32 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
         }
 
         setConfig(newConfig);
+    };
+
+    // ------------------------------------------------------------------------------------------------
+    // [تگ: آیکون دسته و لیست‌ها]
+    // انتخاب آیکون فقط state را عوض می‌کند؛ ذخیره با دکمهٔ «ذخیرهٔ تنظیمات» (همان مسیر قبلی).
+    // ------------------------------------------------------------------------------------------------
+    const openIconPicker = (scope = 'category', listName = '') => setIconPicker({ open: true, scope, listName });
+
+    const closeIconPicker = () => setIconPicker(previous => ({ ...previous, open: false }));
+
+    // آیکون فعلی همان چیزی است که کاربر دیده؛ برای پیش‌فرض، فهرست مرکزی تصمیم می‌گیرد
+    const currentIconName = () => {
+        if (!selectedType || !config[selectedType]) return '';
+        if (iconPicker.scope === 'category') return config[selectedType].icon || 'box';
+        return window.IconCatalog.listIcon(config[selectedType], iconPicker.listName);
+    };
+
+    const applyIcon = (name) => {
+        if (selectedType && name && window.IconCatalog && window.IconCatalog.exists(name)) {
+            if (iconPicker.scope === 'category') {
+                setConfig(previous => ({ ...previous, [selectedType]: { ...previous[selectedType], icon: name } }));
+            } else if (iconPicker.listName) {
+                handleFieldConfigChange(iconPicker.listName, 'icon', name);
+            }
+        }
+        closeIconPicker();
     };
 
     // ------------------------------------------------------------------------------------------------
@@ -436,6 +464,11 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
         openRenameModal,
         openAddCategoryModal,
         confirmDeleteCategory,
-        confirmDeleteItem // اضافه شده
+        confirmDeleteItem, // اضافه شده
+        iconPicker,
+        openIconPicker,
+        closeIconPicker,
+        currentIconName,
+        applyIcon
     };
 };

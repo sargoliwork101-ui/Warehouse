@@ -1,7 +1,7 @@
 
 # تاریخچهٔ تغییرات installer
 
-- ۰.۲.۱۰ — ۲۰۲۶-۱۲-۳۱ — نام فایل خروجی و متادیتای ویندوز نسخه را کامل (X.Y.Z) نشان می‌دهند: الگوی استخراج نسخه در `build_installer.bat`/`build_update.bat` سه‌بخشی شد (پیش‌تر «0.2» می‌شد)، پیش‌فرض `.iss` سه‌بخشی، و افزودن `AppVerName` + `VersionInfoVersion`/`VersionInfoProductVersion`. خروجی: `HY-Warehouse-Setup-0.2.10.exe`.
+- ۰.۲.۱۰ — ۲۰۲۶-۱۲-۳۱ — نام فایل خروجی و متادیتای ویندوز نسخه را کامل (X.Y.Z) نشان می‌دهند: الگوی استخراج نسخه در `build_installer.bat`/`build_update.bat` سه‌بخشی شد (پیش‌تر «0.2» می‌شد)، پیش‌فرض `.iss` سه‌بخشی، و افزودن `AppVerName` + `VersionInfoVersion`/`VersionInfoProductVersion`. خروجی: `HY-Warehouse-Setup-0.2.11.exe`.
 
 - ۰.۱۵۵ — ۲۰۲۶-۱۲-۲۴ — حذف‌کنندهٔ صریح با پرسش حذف داده‌ها (پیش‌فرض امن: نگه‌داشتن داده)، میانبر «حذف» در منوی شروع، بستن برنامه هنگام حذف/ارتقا، و حالت آپدیت افزایشی (`UpdateOnly` + `build_update.bat`) که MySQL و WebView2 همراه را روی مقصد دست نمی‌زند و بدون نصب کامل قبلی اجرا نمی‌شود.
 
