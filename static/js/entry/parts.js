@@ -124,7 +124,9 @@ const SummaryModal = ({ isOpen, onClose, onConfirm, data, globalConfig }) => {
     );
 };
 
-const SearchableDropdown = ({ label, value, options, onChange, disabled, placeholder, error }) => {
+// [۰.۲.۱۲] `icon` آیکون انتخاب‌شدهٔ همین لیست در «مدیریت لیست‌ها» است (نام آیکون لوکال)؛
+// هم کنار برچسب فیلد و هم کنار هر گزینه نمایش داده می‌شود تا کاربر ببیند کدام لیست است.
+const SearchableDropdown = ({ label, value, options, onChange, disabled, placeholder, error, icon }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
     const [isFiltering, setIsFiltering] = useState(false);
@@ -188,7 +190,7 @@ const SearchableDropdown = ({ label, value, options, onChange, disabled, placeho
 
     return (
         <div className="relative flex-1" ref={wrapperRef}>
-            <label className={`block text-[10px] font-bold mb-1 pr-1 ${error ? 'text-red-400' : 'text-gray-500'}`}>{label}</label>
+            <label className={`flex items-center gap-1 text-[10px] font-bold mb-1 pr-1 ${error ? 'text-red-400' : 'text-gray-500'}`}>{icon ? <window.IconSvg name={icon} className="w-3 h-3 shrink-0" /> : null}{label}</label>
             <div className="relative">
                 <input
                     type="text"
@@ -215,9 +217,10 @@ const SearchableDropdown = ({ label, value, options, onChange, disabled, placeho
                                 key={idx}
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => handleSelect(item)}
-                                className="px-3 py-2 text-sm text-gray-300 hover:bg-nexus-primary/20 hover:text-white cursor-pointer transition-colors border-b border-white/5 last:border-0 font-mono"
+                                className="flex items-center gap-2 px-3 py-2 text-sm text-gray-300 hover:bg-nexus-primary/20 hover:text-white cursor-pointer transition-colors border-b border-white/5 last:border-0 font-mono"
                             >
-                                {item}
+                                {icon ? <window.IconSvg name={icon} className="w-3 h-3 shrink-0 opacity-70" /> : null}
+                                <span>{item}</span>
                             </div>
                         ))
                     ) : (

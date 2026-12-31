@@ -1,61 +1,18 @@
 // ====================================================================================================
-// نسخه: 0.2.11
+// نسخه: 0.2.12
 // فایل: admin/icon-picker.jsx
 //
 // توضیحات کلی ماژول:
 // «انتخاب آیکون» برای دسته‌ها و برای هر لیست داخل هر دسته (خواستهٔ صاحب پروژه: آیکون فقط برای
 // دسته‌ها کافی نیست؛ هر لیستی که کاربر فعال می‌کند باید آیکون خودش را داشته باشد).
 //   • فهرست آیکون‌ها از `core/icon-catalog.js` می‌آید (۲۶۷ آیکون آفلاین با کلیدواژهٔ فارسی).
-//   • آیکون‌ها با `<window.IconSvg>` به شکل SVG واقعی رندر می‌شوند، نه با `data-lucide`؛
-//     دلیل: لوکال تگ `<i>` را با `<svg>` جایگزین می‌کند و React هنگام رندر مجدد
-//     (تغییر جستجو یا انتخاب) با خطای removeChild می‌شکست (همان اشکال ۰.۱۰۵).
+//   • رندر آیکون‌ها با `<window.IconSvg>` است که در `core/icon-svg.jsx` تعریف شده (۰.۲.۱۲)؛
+//     همان تابع را جدول‌ها و فرم‌ها هم استفاده می‌کنند تا در کل برنامه دیده شود.
+//   • چرا `data-lucide` نه؟ لوکال تگ `<i>` را با `<svg>` جایگزین می‌کند و React هنگام رندر
+//     مجدد همان گره با خطای removeChild می‌شکند (همان اشکال ۰.۱۰۵).
 //   • خودِ این فایل هیچ درخواست شبکه‌ای ندارد؛ انتخاب فقط در state صفحهٔ مدیریت می‌نشیند و
 //     با دکمهٔ «ذخیرهٔ تنظیمات» همان‌جا در `fields[list].icon` یا `icon` دسته ذخیره می‌شود.
 // ====================================================================================================
-
-// ----------------------------------------------------------------------------------------------------
-// [تگ: آیکون SVG]
-// تبدیل دادهٔ آیکون لوکال (`[[tag, attrs], …]`) به یک عنصر React — بدون دست‌کاری DOM توسط لوکال.
-// ----------------------------------------------------------------------------------------------------
-const iconLookup = {};
-
-const kebab = (name) => name
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
-    .toLowerCase();
-
-const findIconNode = (name) => {
-    const library = (window.lucide && window.lucide.icons) || null;
-    if (!library || !name) return null;
-    if (!Object.keys(iconLookup).length) {
-        Object.keys(library).forEach(key => {
-            iconLookup[kebab(key)] = key;
-            iconLookup[key.toLowerCase()] = key;
-        });
-    }
-    const key = iconLookup[kebab(String(name))] || iconLookup[String(name).toLowerCase()];
-    return key ? library[key] : null;
-};
-
-window.IconSvg = ({ name, className = 'w-4 h-4' }) => {
-    const node = findIconNode(name);
-    if (!node) return <span className={className} aria-hidden="true"></span>;
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={className}
-            aria-hidden="true"
-            data-icon-name={name}
-        >
-            {node.map(([tag, attrs], index) => React.createElement(tag, { key: index, ...attrs }))}
-        </svg>
-    );
-};
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: پنجرهٔ انتخاب آیکون]

@@ -34,6 +34,7 @@ static/compiled/core/core-utils.js
 static/compiled/core/dashboard.js
 static/compiled/core/drag-sort.js
 static/compiled/core/icon-catalog.js
+static/compiled/core/icon-svg.js
 static/compiled/core/stock-breakdown.js
 static/compiled/core/license.js
 static/compiled/core/main-application.js

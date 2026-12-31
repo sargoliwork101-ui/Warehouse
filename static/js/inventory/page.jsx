@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.11
+// نسخه: 0.2.12
 // فایل: inventory/page.jsx
 // تهیه کننده: ------
 //
@@ -294,7 +294,7 @@ const InventoryPage = () => {
                             <div className="space-y-4">
                                 {Object.entries(chartCategories).sort(([, a], [, b]) => b.value - a.value).slice(0, 7).map(([name, data], idx) => (
                                     <div key={name} className="flex items-center gap-4 group">
-                                        <div className="w-24 text-left"><span className="text-xs font-bold text-gray-300 block truncate" title={name}>{name}</span></div>
+                                        <div className="w-24 text-left flex items-center gap-1"><window.IconSvg name={window.IconCatalog.categoryIcon(config, name)} className="w-3.5 h-3.5 text-nexus-accent shrink-0" /><span className="text-xs font-bold text-gray-300 block truncate" title={name}>{name}</span></div>
                                         <div className="flex-1"><div className="h-8 bg-slate-800/50 rounded-lg overflow-hidden relative border border-white/5 group-hover:border-white/10 transition"><div className="absolute left-0 top-0 h-full bg-gradient-to-r from-nexus-primary/40 to-nexus-primary/60 rounded-r-lg transition-all duration-1000 ease-out" style={{ width: `${(data.value / maxCategoryVal) * 100}%` }}></div><span data-bar-label="1" className="absolute inset-0 z-10 flex items-center justify-center gap-1 text-[11px] font-bold text-white ltr" title={`${formatInteger(data.value)} تومان`}><span className="font-mono">{formatInteger(data.value)}</span><span dir="rtl" className="font-sans text-[10px] text-gray-200">تومان</span></span></div></div>
                                         <div className="w-16 text-right"><span className="text-[10px] bg-white/5 px-2 py-1 rounded text-gray-400 font-mono">{formatInteger(data.count)}</span></div>
                                     </div>
@@ -332,7 +332,7 @@ const InventoryPage = () => {
                                     const percentage = ((data.value / (totalValueToman || 1)) * 100).toFixed(2);
                                     return (
                                         <tr key={name} className="hover:bg-white/5 transition">
-                                            <td className="px-4 py-4 font-bold text-white flex items-center gap-2"><div className="w-2 h-8 bg-nexus-primary rounded-full"></div>{name}</td>
+                                            <td className="px-4 py-4 font-bold text-white flex items-center gap-2"><div className="w-2 h-8 bg-nexus-primary rounded-full"></div><window.IconSvg name={window.IconCatalog.categoryIcon(config, name)} className="w-4 h-4 text-nexus-accent" />{name}</td>
                                             <td className="px-4 py-4 text-center font-mono text-gray-300">{formatInteger(data.count)}</td>
                                             <td className="px-4 py-4 text-center font-mono text-emerald-400 font-bold">{formatDecimal(data.value)}</td>
                                             <td className="px-4 py-4"><div className="flex items-center gap-2"><span className="text-xs w-10 text-left font-mono">{percentage}%</span><div className="flex-1 h-1.5 bg-gray-700 rounded-full overflow-hidden"><div className="h-full bg-nexus-primary" style={{width: `${percentage}%`}}></div></div></div></td>
@@ -392,7 +392,7 @@ const InventoryPage = () => {
                                                         )}
                                                         {pCode}
                                                     </td>
-                                                    <td className="px-4 py-3"><div className="flex flex-col"><span className="font-bold text-white ltr font-mono text-right">{item.val}</span><span className="text-[10px] text-gray-500">{item.pkg || '-'} | {item.type}</span></div></td>
+                                                    <td className="px-4 py-3"><div className="flex flex-col"><span className="font-bold text-white ltr font-mono text-right">{item.val}</span><span className="text-[10px] text-gray-500 flex items-center gap-1">{item.pkg || '-'} | <window.IconSvg name={window.IconCatalog.categoryIcon(config, item.type)} className="w-3 h-3" />{item.type}</span></div></td>
                                                     <td className="px-4 py-3 text-xs text-gray-400"><div className="flex flex-wrap gap-1">{item.watt && <span className="bg-white/5 px-1 rounded">{item.watt}</span>}{item.tolerance && <span className="text-purple-400 font-bold bg-purple-500/5 px-1.5 rounded">{item.tolerance}</span>}{item.tech && <span className="text-gray-500 block w-full truncate max-w-[100px]">{item.tech}</span>}</div></td>
                                                     <td className="px-4 py-3 text-center font-bold text-rose-400 font-mono">{formatInteger(item.qty)}</td>
                                                     <td className="px-4 py-3 text-center text-gray-500 font-mono">{item.min == null ? 'نامشخص' : formatInteger(item.min)}</td>

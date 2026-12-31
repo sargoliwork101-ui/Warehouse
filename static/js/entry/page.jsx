@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.11
+// نسخه: 0.2.12
 // فایل: EntryPage.jsx
 // تغییرات: [۰.۲.۰۶] ساخت تدریجی فهرست — صفحه با ۲۰ ردیف باز می‌شود و با اسکرول کامل می‌شود.
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۶ستونه و تمام فیلترها/دکمه‌های فعلی.
@@ -237,7 +237,7 @@ const EntryPage = (props) => {
                         <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-4">
                             <div className="text-xs font-bold text-nexus-accent border-b border-white/10 pb-2">۱. مشخصات فنی قطعه</div>
                             <div className="flex flex-col">
-                                <label className="text-nexus-accent text-xs mb-1 block font-bold">دسته‌بندی قطعه (Component Type)</label>
+                                <label className="flex items-center gap-1.5 text-nexus-accent text-xs mb-1 font-bold" data-icon-target="category"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, formData.type)} className="w-4 h-4 shrink-0" />دسته‌بندی قطعه (Component Type)</label>
                                 <select value={formData.type} onChange={e => handleChange('type', e.target.value)} disabled={!serverStatus} className="nexus-input w-full px-3 py-2 text-sm appearance-none cursor-pointer font-bold text-yellow-400 bg-slate-900/80 border-nexus-accent/30">
                                     {Object.keys(globalConfig).filter(key => key !== 'General').sort((a, b) => (globalConfig[b].priority || 0) - (globalConfig[a].priority || 0)).map(key => <option key={key} value={key}>{globalConfig[key].label}</option>)}
                                 </select>
@@ -253,14 +253,14 @@ const EntryPage = (props) => {
                                     ];
                                     return orderedTechnicalKeys.map(k => {
                                         if (!isVisible(k)) return null;
-                                        if (k === 'units') return <SearchableDropdown key={k} label={getLabel('units', 'واحد')} options={currentConfig.units} value={formData.unit} onChange={(val) => handleChange('unit', val)} disabled={!serverStatus} error={errors.unit} />;
-                                        if (k === 'paramOptions') return <SearchableDropdown key={k} label={getLabel('paramOptions', currentConfig.paramLabel)} options={currentConfig.paramOptions} value={formData.watt} onChange={(val) => handleChange('watt', val)} disabled={!serverStatus} error={errors.watt} />;
-                                        if (k === 'tolerances') return <SearchableDropdown key={k} label={getLabel('tolerances', 'تولرانس')} options={currentConfig.tolerances || []} value={formData.tol} onChange={(val) => handleChange('tol', val)} disabled={!serverStatus} error={errors.tol} />;
-                                        if (k === 'packages') return <SearchableDropdown key={k} label={getLabel('packages', 'پکیج (Package)')} options={currentConfig.packages} value={formData.pkg} onChange={(val) => handleChange('pkg', val)} disabled={!serverStatus} error={errors.pkg} />;
-                                        if (k === 'techs') return <SearchableDropdown key={k} label={getLabel('techs', 'تکنولوژی/نوع دقیق')} options={currentConfig.techs} value={formData.tech} onChange={(val) => handleChange('tech', val)} disabled={!serverStatus} error={errors.tech} />;
+                                        if (k === 'units') return <SearchableDropdown key={k} icon={window.IconCatalog.listIcon(currentConfig, 'units')} label={getLabel('units', 'واحد')} options={currentConfig.units} value={formData.unit} onChange={(val) => handleChange('unit', val)} disabled={!serverStatus} error={errors.unit} />;
+                                        if (k === 'paramOptions') return <SearchableDropdown key={k} icon={window.IconCatalog.listIcon(currentConfig, 'paramOptions')} label={getLabel('paramOptions', currentConfig.paramLabel)} options={currentConfig.paramOptions} value={formData.watt} onChange={(val) => handleChange('watt', val)} disabled={!serverStatus} error={errors.watt} />;
+                                        if (k === 'tolerances') return <SearchableDropdown key={k} icon={window.IconCatalog.listIcon(currentConfig, 'tolerances')} label={getLabel('tolerances', 'تولرانس')} options={currentConfig.tolerances || []} value={formData.tol} onChange={(val) => handleChange('tol', val)} disabled={!serverStatus} error={errors.tol} />;
+                                        if (k === 'packages') return <SearchableDropdown key={k} icon={window.IconCatalog.listIcon(currentConfig, 'packages')} label={getLabel('packages', 'پکیج (Package)')} options={currentConfig.packages} value={formData.pkg} onChange={(val) => handleChange('pkg', val)} disabled={!serverStatus} error={errors.pkg} />;
+                                        if (k === 'techs') return <SearchableDropdown key={k} icon={window.IconCatalog.listIcon(currentConfig, 'techs')} label={getLabel('techs', 'تکنولوژی/نوع دقیق')} options={currentConfig.techs} value={formData.tech} onChange={(val) => handleChange('tech', val)} disabled={!serverStatus} error={errors.tech} />;
                                         const field = DYNAMIC_FIELDS_MAP.find(f => f.key === k);
                                         if (!field) return null;
-                                        return <NexusSelect key={field.key} label={getLabel(field.key, field.label)} value={formData[field.stateKey]} options={currentConfig[field.key] || []} onChange={e => handleChange(field.stateKey, e.target.value)} disabled={!serverStatus} error={errors[field.stateKey]} />;
+                                        return <NexusSelect key={field.key} icon={window.IconCatalog.listIcon(currentConfig, field.key)} label={getLabel(field.key, field.label)} value={formData[field.stateKey]} options={currentConfig[field.key] || []} onChange={e => handleChange(field.stateKey, e.target.value)} disabled={!serverStatus} error={errors[field.stateKey]} />;
                                     });
                                 })()}
                             </div>
@@ -295,7 +295,7 @@ const EntryPage = (props) => {
                                     </select>
                                 </div>
                                 {/* [۰.۲۰۱] آدرس و نام فروشنده با تایپ جست‌وجو می‌شوند تا لیست‌های طولانی هم سریع پیدا شوند. */}
-                                <SearchableDropdown label={getLabel('location', 'آدرس نگهداری')} value={formData.location} onChange={val => handleChange('location', val)} options={locationOptions} disabled={!serverStatus} error={errors.location} placeholder="تایپ کنید: آدرس این انبار..." />
+                                <SearchableDropdown icon={window.IconCatalog.listIcon(currentConfig, 'locations')} label={getLabel('location', 'آدرس نگهداری')} value={formData.location} onChange={val => handleChange('location', val)} options={locationOptions} disabled={!serverStatus} error={errors.location} placeholder="تایپ کنید: آدرس این انبار..." />
                                 <SearchableDropdown label="نام فروشنده *" value={formData.vendor_name} onChange={val => handleChange('vendor_name', val)} options={vendorOptions} disabled={!serverStatus} error={errors.vendor_name} placeholder="تایپ کنید: نام فروشنده..." />
                             </div>
                             <div className="flex gap-3 items-end">
@@ -440,11 +440,11 @@ const EntryPage = (props) => {
                                                             <span className="text-xs text-nexus-accent font-bold px-1.5 py-0.5 bg-nexus-accent/10 rounded">{p.package}</span>
                                                         </div>
                                                         <div className="flex flex-wrap gap-2 text-[10px] text-gray-400 items-center">
-                                                            {p.type && <span className="text-blue-300 font-bold">{p.type}</span>}
-                                                            {p.watt && <span className="flex items-center gap-1"><i data-lucide="zap" className="w-3 h-3 text-yellow-500"></i>{p.watt}</span>}
+                                                            {p.type && <span className="flex items-center gap-1 text-blue-300 font-bold" data-icon-target="category"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, p.type)} className="w-3 h-3" />{p.type}</span>}
+                                                            {p.watt && <span className="flex items-center gap-1"><window.IconSvg name={window.IconCatalog.listIcon(globalConfig[p.type], 'paramOptions')} className="w-3 h-3 text-yellow-500" />{p.watt}</span>}
                                                             {p.tolerance && <span className="text-purple-400 font-bold">{p.tolerance}</span>}
                                                             {p.tech && <span className="text-gray-500 border-x border-gray-700 px-2">{p.tech}</span>}
-                                                            {p.storage_location && <span className="flex items-center gap-1 text-orange-300 bg-orange-500/10 px-1 rounded border border-orange-500/20"><i data-lucide="map-pin" className="w-3 h-3"></i>{p.storage_location}</span>}
+                                                            {p.storage_location && <span className="flex items-center gap-1 text-orange-300 bg-orange-500/10 px-1 rounded border border-orange-500/20"><window.IconSvg name={window.IconCatalog.listIcon(globalConfig[p.type], 'locations')} className="w-3 h-3" />{p.storage_location}</span>}
                                                         </div>
                                                     </div>
                                                     <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">

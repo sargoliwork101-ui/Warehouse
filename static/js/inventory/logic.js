@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.11
+// نسخه: 0.2.12
 // فایل: inventory/logic.js
 // تهیه کننده: ------
 //
@@ -187,6 +187,10 @@ window.useInventoryLogic = () => {
                     <tbody>
         `;
 
+        // [۰.۲.۱۲] آیکون دسته در چاپ هم می‌آید: رشتهٔ SVG درون‌خطی (چاپ HTML، بدون React)
+        const printIcon = (name) => (window.IconCatalog && window.IconCatalog.svgMarkup
+            ? window.IconCatalog.svgMarkup(name, 12) : '');
+
         stats.shortages.forEach((item, index) => {
             const specs = [
                 item.type,
@@ -205,7 +209,7 @@ window.useInventoryLogic = () => {
                 <tr>
                     <td>${index + 1}</td>
                     <td><span class="ltr">${field(pCode)}</span></td>
-                    <td class="text-right"><span class="ltr">${field(item.val)}</span></td>
+                    <td class="text-right"><span class="ltr">${printIcon(window.IconCatalog.categoryIcon(config, item.type))} ${field(item.val)}</span></td>
                     <td><span class="ltr">${field(item.pkg)}</span></td>
                     <td class="text-right">${field(specs)}</td>
                     <td>${field(item.vendor)}</td>

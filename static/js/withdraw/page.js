@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.11
+// نسخه: 0.2.12
 // فایل: withdraw/page.js
 // تهیه کننده: ------
 //
@@ -379,12 +379,12 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                             <button onClick={() => updateCartQty(item.key, -item.qty)} className="text-gray-600 hover:text-red-400 transition"><i data-lucide="x" className="w-4 h-4"></i></button>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                                            {item.type && <span className="text-[9px] text-blue-400 font-bold uppercase">{item.type}</span>}
+                                            {item.type && <span className="flex items-center gap-0.5 text-[9px] text-blue-400 font-bold uppercase"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, item.type)} className="w-3 h-3" />{item.type}</span>}
                                             {item.package && <span className="text-[9px] bg-white/5 text-gray-300 px-1.5 py-0.5 rounded-md border border-white/5">{item.package}</span>}
                                             {item.watt && <span className="text-[9px] text-yellow-500/80 font-bold bg-yellow-500/5 px-1.5 rounded">{item.watt}</span>}
                                             {item.tolerance && <span className="text-[9px] text-purple-400 font-bold bg-purple-500/5 px-1.5 rounded">{item.tolerance}</span>}
                                             {item.tech && <span className="text-[9px] text-gray-400 bg-black/20 px-1.5 rounded truncate max-w-[110px]">{item.tech}</span>}
-                                            {item.storage_location && <span className="text-[9px] text-orange-300/80 font-bold flex items-center gap-0.5"><i data-lucide="map-pin" className="w-3 h-3 text-orange-400"></i>{item.storage_location}</span>}
+                                            {item.storage_location && <span className="text-[9px] text-orange-300/80 font-bold flex items-center gap-0.5"><window.IconSvg name={window.IconCatalog.listIcon(globalConfig && globalConfig[item.type], 'locations')} className="w-3 h-3 text-orange-400" />{item.storage_location}</span>}
                                             <span className="text-[9px] text-gray-400">موجودی این انبار: <span className="font-mono font-bold text-gray-200">{item.quantity}</span></span>
                                         </div>
                                         {shortage && remainingMissing > 0 && (
@@ -456,7 +456,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                                 <div className="space-y-1 mb-4">
                                                     <div className="flex items-center gap-2">
                                                         <span className="text-[10px] bg-white/5 text-gray-300 px-1.5 py-0.5 rounded-md border border-white/5">{part.package}</span>
-                                                        <span className="text-[10px] text-blue-400 font-bold uppercase">{part.type}</span>
+                                                        <span className="flex items-center gap-1 text-[10px] text-blue-400 font-bold uppercase"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, part.type)} className="w-3 h-3" />{part.type}</span>
                                                     </div>
                                                     <div className="flex flex-wrap gap-1.5">
                                                         {part.watt && <span className="text-[9px] text-yellow-500/80 font-bold bg-yellow-500/5 px-1.5 rounded flex items-center gap-0.5"><i data-lucide="zap" className="w-2.5 h-2.5"></i>{part.watt}</span>}

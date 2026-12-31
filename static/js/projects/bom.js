@@ -33,6 +33,7 @@ window.renderProjectsBOM = (logic) => {
         partProfit, setPartProfit,
         bomDragProps,
         SpecBadges,
+        globalConfig,
         handlePrintBOM,
         handleOpenBOM,
         handleSaveProject,
@@ -133,7 +134,7 @@ window.renderProjectsBOM = (logic) => {
                                         {filteredInventory.length > 0 ? filteredInventory.map(p => (
                                             <div key={`search-item-${p.id}`} onClick={() => addPartToBOM(p)} className="p-3 hover:bg-nexus-primary/20 rounded-lg cursor-pointer flex justify-between items-center border-b border-white/5 last:border-0 transition-colors">
                                                 <div className="flex flex-col text-right flex-1">
-                                                    <span className="text-xs font-bold text-white">{p.val}</span>
+                                                    <span className="flex items-center gap-1 text-xs font-bold text-white"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, p.type)} className="w-3 h-3 text-nexus-accent shrink-0" />{p.val}</span>
                                                     <div className="flex gap-2 items-center mt-1">
                                                         <span className="text-[9px] font-mono text-gray-400">{p.part_code}</span>
                                                         <SpecBadges item={p} />
@@ -181,7 +182,7 @@ window.renderProjectsBOM = (logic) => {
                                                 <td className="p-4 text-gray-600"><i data-lucide="grip-vertical" className="w-4 h-4 opacity-0 group-hover:opacity-100"></i></td>
                                                 <td className="p-4 font-mono text-[10px] text-nexus-accent">{item.part_code}</td>
                                                 <td className="p-4 text-right">
-                                                    <div className="font-bold text-white text-base leading-none">{item.val}</div>
+                                                    <div className="flex items-center gap-1 font-bold text-white text-base leading-none"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, item.type)} className="w-3.5 h-3.5 text-nexus-accent shrink-0" />{item.val}</div>
                                                     <SpecBadges item={item} />
                                                 </td>
                                                 <td className="p-4 text-center text-gray-400">{item.unit || 'عدد'}</td>

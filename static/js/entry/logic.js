@@ -10,7 +10,6 @@ const { useState, useEffect, useMemo, useCallback, useRef } = React;
 const ENTRY_PAGE_BATCH_SIZE = 100;      // سقف هر درخواست از سرور (صفحهٔ SQL)
 const ENTRY_PAGE_RENDER_STEP = 20;      // [۰.۲.۰۶] در هر گام فقط همین تعداد ردیف ساخته می‌شود
 
-
 const DEFAULT_ENTRY_USD_DECIMAL_PLACES = 3;
 const MAX_ENTRY_USD_DECIMAL_PLACES = 6;
 const isValidEntryUsdDecimalPlaces = (value) => {
@@ -35,7 +34,6 @@ const formatEntryUsdPrice = (value, globalConfig) => {
 const getPartCode = (p, globalConfig) => (window.partCodePreview
     ? window.partCodePreview(p, globalConfig)
     : ((p && p.part_code) || "کد پس از ذخیره ساخته می‌شود"));
-
 
 const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens = [], onSaved }) => {
     const [formData, setFormData] = useState(() => createEmptyEntryForm());
@@ -310,7 +308,8 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         if (window.isPartCodeValid && !window.isPartCodeValid(formData.part_code)) newErrors.part_code = true;
 
         const locSetting = globalConfig?.["General"]?.fields?.['locations'];
-        const isLocRequired = locSetting ? locSetting.required : true;
+        // [۰.۲.۱۲] تنظیمات لیست ممکن است فقط «آیکون» داشته باشد ⇒ نمایش/الزامی را false نگیریم.
+        const isLocRequired = typeof locSetting?.required === 'boolean' ? locSetting.required : true;
         if(isLocRequired && !formData.location) newErrors.location = true;
         
         if(!formData.price_toman) newErrors.price_toman = true;
@@ -319,9 +318,9 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         DYNAMIC_FIELDS_MAP.forEach(field => {
             const fieldConfig = typeConfig.fields?.[field.key];
             const isDefaultVisible = ['units','paramOptions','packages','techs'].includes(field.key);
-            const isVisible = fieldConfig ? fieldConfig.visible : isDefaultVisible;
+            const isVisible = typeof fieldConfig?.visible === 'boolean' ? fieldConfig.visible : isDefaultVisible;
             const isDefaultRequired = ['units','packages'].includes(field.key);
-            const isRequired = fieldConfig ? fieldConfig.required : isDefaultRequired;
+            const isRequired = typeof fieldConfig?.required === 'boolean' ? fieldConfig.required : isDefaultRequired;
 
             if (isVisible && isRequired) {
                 if (!formData[field.stateKey]) newErrors[field.stateKey] = true;
@@ -451,21 +450,21 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         } 
     };
 
-
     const getLabel = (key, defaultLabel) => {
         const isLoc = key === 'location';
         const targetConfig = isLoc ? globalConfig?.["General"] : currentConfig;
         const configKey = isLoc ? 'locations' : key;
         const fConfig = targetConfig?.fields?.[configKey];
         const label = fConfig?.label || defaultLabel;
-        const isRequired = fConfig ? fConfig.required : ['units', 'packages', 'location'].includes(key);
+        const isRequired = typeof fConfig?.required === 'boolean' ? fConfig.required : ['units', 'packages', 'location'].includes(key);
         return label + (isRequired ? " *" : "");
     };
 
+    // [۰.۲.۱۲] فقط true/false صریح تصمیم کاربر است؛ آیکون فیلد را پنهان نمی‌کند.
     const isVisible = (key) => {
         const fConfig = currentConfig.fields?.[key];
         const isBase = ['units', 'paramOptions', 'packages', 'techs', 'tolerances'].includes(key);
-        return fConfig ? fConfig.visible : isBase;
+        return typeof fConfig?.visible === 'boolean' ? fConfig.visible : isBase;
     };
 
     return {

@@ -8,7 +8,9 @@
  * ====================================================================================================
  */
 
-window.useProjectsLogic = (user, serverStatus) => {
+// [۰.۲.۱۲] `globalConfig` از صفحهٔ اصلی می‌آید تا آیکون دسته/لیست (انتخاب‌شده در «مدیریت لیست‌ها»)
+// در ردیف‌های BOM هم دیده شود؛ اگر نرسد، آیکون پیش‌فرض همان لیست نمایش داده می‌شود.
+window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
     // وارد کردن توابع React از محیط سراسری
     const { useState, useEffect, useCallback, useMemo } = React;
 
@@ -142,20 +144,24 @@ window.useProjectsLogic = (user, serverStatus) => {
     const bomDragProps = (index) => bomDrag.props(index, "bom-item-row hover:bg-white/5 cursor-move group font-medium");
 
     // [SECTION 5] کامپوننت‌های کمکی داخلی
+    // هر نشانِ مشخصات، آیکون همان لیست را هم دارد (آیکونی که کاربر در «مدیریت لیست‌ها» انتخاب کرده)
+    const specIcon = (listName, item) => (window.IconCatalog
+        ? window.IconCatalog.listIcon(globalConfig && globalConfig[item && item.type], listName)
+        : null);
     const SpecBadges = ({ item }) => {
         return (
             <div className="flex flex-wrap gap-1 mt-1">
-                {item.package && <span className="px-1.5 py-0.5 bg-blue-500/10 text-blue-400 rounded text-[9px] font-bold border border-blue-500/10">{item.package}</span>}
-                {item.watt && <span className="px-1.5 py-0.5 bg-amber-500/10 text-amber-400 rounded text-[9px] font-bold border border-amber-500/10">{item.watt}</span>}
-                {item.tolerance && <span className="px-1.5 py-0.5 bg-purple-500/10 text-purple-400 rounded text-[9px] font-bold border border-purple-500/10">{item.tolerance}</span>}
-                {item.tech && <span className="px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 rounded text-[9px] font-bold border border-emerald-500/10">{item.tech}</span>}
+                {item.package && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-blue-500/10 text-blue-400 rounded text-[9px] font-bold border border-blue-500/10"><window.IconSvg name={specIcon('packages', item)} className="w-2.5 h-2.5" />{item.package}</span>}
+                {item.watt && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/10 text-amber-400 rounded text-[9px] font-bold border border-amber-500/10"><window.IconSvg name={specIcon('paramOptions', item)} className="w-2.5 h-2.5" />{item.watt}</span>}
+                {item.tolerance && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-purple-500/10 text-purple-400 rounded text-[9px] font-bold border border-purple-500/10"><window.IconSvg name={specIcon('tolerances', item)} className="w-2.5 h-2.5" />{item.tolerance}</span>}
+                {item.tech && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 rounded text-[9px] font-bold border border-emerald-500/10"><window.IconSvg name={specIcon('techs', item)} className="w-2.5 h-2.5" />{item.tech}</span>}
             </div>
         );
     };
 
     // [SECTION 6] سیستم چاپ
     const handlePrintBOM = () => {
-        const htmlContent = window.buildBOMPrintHtml({ bomItems, productionCount, activeProject, liveUsdRate, totals });
+        const htmlContent = window.buildBOMPrintHtml({ bomItems, productionCount, activeProject, liveUsdRate, totals, globalConfig });
         window.printHtmlDocument(htmlContent);
     };
 
@@ -464,6 +470,7 @@ window.useProjectsLogic = (user, serverStatus) => {
         loadProjects,
         loadInventory,
         SpecBadges,
+        globalConfig,
         handlePrintBOM,
         handleOpenBOM,
         handleSaveProject,

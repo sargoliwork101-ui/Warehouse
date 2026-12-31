@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.11
+// نسخه: 0.2.12
 // فایل: core/icon-catalog.js
 //
 // توضیحات کلی ماژول:
@@ -361,9 +361,40 @@ window.IconCatalog = (() => {
         return picked || LIST_DEFAULTS[listName] || 'list';
     };
 
+    // آیکون یک دسته: با کلید دسته یا با برچسب فارسی آن (جدول‌های آماری با برچسب می‌آیند)
+    const categoryIcon = (config, nameOrLabel) => {
+        const entries = Object.entries(config || {});
+        const exact = entries.find(([key]) => key === nameOrLabel);
+        if (exact) return (exact[1] && exact[1].icon) || 'box';
+        const byLabel = entries.find(([, value]) => value && (
+            value.label === nameOrLabel || String(value.label || '').startsWith(String(nameOrLabel || '\u0000'))
+        ));
+        return (byLabel && byLabel[1] && byLabel[1].icon) || 'box';
+    };
+
+    // [چاپ] همان آیکون به شکل رشتهٔ SVG برای گزارش‌های HTML (بدون React و بدون شبکه)
+    const svgMarkup = (name, size = 14) => {
+        const library = (window.lucide && window.lucide.icons) || null;
+        if (!library) return '';
+        const keys = Object.keys(library);
+        const kebabOf = (key) => key
+            .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+            .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+            .toLowerCase();
+        const target = String(name || '').toLowerCase();
+        const key = keys.find(item => kebabOf(item) === target) || keys.find(item => item.toLowerCase() === target);
+        const node = key ? library[key] : null;
+        if (!node) return '';
+        const shapes = node.map(([tag, attrs]) => '<' + tag + ' ' + Object.entries(attrs)
+            .map(([attr, value]) => attr + '="' + value + '"').join(' ') + ' />').join('');
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size
+            + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+            + 'stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px">' + shapes + '</svg>';
+    };
+
     return {
         GROUPS, LIST_DEFAULTS, LIST_LABELS, FLAT,
-        normalize, search, exists, listIcon,
+        normalize, search, exists, listIcon, categoryIcon, svgMarkup,
         labelOf: (name) => (FLAT.find(item => item.name === normalize(name)) || {}).keywords || name,
         total: FLAT.length,
     };
