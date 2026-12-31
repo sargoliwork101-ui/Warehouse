@@ -1,8 +1,87 @@
 """آزمون ورود گروهی و حواله در دیتابیس موقت."""
 import uuid
+from pathlib import Path
 from unittest.mock import patch
 from test_integration_flows import FlowBase
 from fake_mysql import FakeCursor
+
+class EntryReceiptsWarehouseTest(FlowBase):
+    """[۰.۲.۰۸] دستور صاحب پروژه: «افزودن موجودی رو که می‌زنم نمی‌شه مشخص کرد به کدوم انبار می‌خوام بفرستمش».
+
+    هر ردیف سبد ورود انبار مقصد خودش را دارد؛ پس یک خرید می‌تواند بخشی به انبار اصلی و
+    بخشی به انبار دیگر برود و هیچ عددی از خودمان ساخته نمی‌شود.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.get('/api/warehouses')
+        self.add_part(qty=0)
+        self.part = self.get('/api/parts').get_json()[0]
+        self.key = str(uuid.uuid4())
+
+    def warehouses(self):
+        return self.get('/api/warehouses').get_json()
+
+    def default_id(self):
+        return next(w['id'] for w in self.warehouses() if w['is_default'])
+
+    def create_warehouse(self, name):
+        response = self.post('/api/warehouses/save', {'name': name})
+        self.assertEqual(response.status_code, 200, response.get_json())
+        return response.get_json()['id']
+
+    def stock_of(self, warehouse_id):
+        data = self.get(f"/api/parts/{self.part['id']}/stock").get_json()
+        return next(row['quantity'] for row in data['warehouses'] if row['id'] == warehouse_id)
+
+    def row(self, quantity, warehouse_id=None):
+        row = {'part_id': self.part['id'], 'qty': quantity, 'price': 1200, 'usd_rate': 100000,
+               'vendor_name': 'فروشنده', 'date': '1405/09/10', 'invoice_number': '',
+               'reason': '', 'purchase_links': [],
+               'snapshot': {k: self.part.get(k) for k in ('val', 'part_code', 'package', 'storage_location', 'type', 'watt', 'tolerance', 'tech')}}
+        if warehouse_id is not None:
+            row['warehouse_id'] = warehouse_id
+        return row
+
+    def test_one_basket_can_split_between_two_warehouses(self):
+        main = self.default_id()
+        branch = self.create_warehouse('انبار شعبه')
+        response = self.post('/api/entry-receipts', {'request_id': self.key,
+                                                     'items': [self.row(10, main), self.row(2000, branch)]})
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        report = response.get_json()['receipt']
+        self.assertEqual([item['qty'] for item in report['items']], [10, 2000])
+        self.assertEqual(self.stock_of(main), 10, 'ردیف اول باید فقط در انبار اصلی بنشیند')
+        self.assertEqual(self.stock_of(branch), 2000, 'ردیف دوم باید فقط در انبار انتخابی بنشیند')
+        self.assertEqual(self.get('/api/parts').get_json()[0]['quantity'], 2010, 'جمع کل = جمع انبارها')
+        names = {item['warehouse'] for item in report['items']}
+        self.assertEqual(len(names), 2, f'برگهٔ چاپ باید نام هر دو انبار را داشته باشد: {names}')
+
+    def test_row_without_warehouse_still_uses_the_default_one(self):
+        self.assertEqual(self.post('/api/entry-receipts', {'request_id': self.key, 'items': [self.row(7)]}).status_code, 200)
+        self.assertEqual(self.stock_of(self.default_id()), 7)
+
+    def test_unknown_warehouse_is_refused_and_nothing_is_written(self):
+        before = self.get('/api/parts').get_json()[0]['quantity']
+        response = self.post('/api/entry-receipts', {'request_id': self.key,
+                                                     'items': [self.row(5), self.row(5, 999999)]})
+        self.assertEqual(response.status_code, 409, response.get_data(as_text=True))
+        self.assertTrue(response.get_json().get('not_committed'))
+        self.assertEqual(self.get('/api/parts').get_json()[0]['quantity'], before,
+                         'رد شدن انبار نامعتبر نباید هیچ عددی را تغییر بدهد')
+
+    def test_bad_warehouse_id_type_is_rejected(self):
+        response = self.post('/api/entry-receipts', {'request_id': self.key, 'items': [self.row(5, 'x')]})
+        self.assertEqual(response.status_code, 400, response.get_data(as_text=True))
+
+    def test_page_offers_a_warehouse_choice_per_row(self):
+        source = (Path(__file__).resolve().parent.parent / 'static' / 'js' / 'entry' / 'receipts.jsx').read_text(encoding='utf-8')
+        self.assertIn('data-entry-field="warehouse"', source, 'کادر انتخاب انبار در فرم افزودن موجودی نیست')
+        self.assertIn('warehouse_id:Number(draft.warehouse_id)', source, 'انبار انتخابی باید در سبد ذخیره شود')
+        self.assertIn('انبار: {warehouseName(item.warehouse_id)}', source, 'ردیف سبد باید نام انبار را نشان بدهد')
+        printed = (Path(__file__).resolve().parent.parent / 'static' / 'js' / 'entry' / 'receipts-print.js').read_text(encoding='utf-8')
+        self.assertIn('p.warehouse', printed, 'برگهٔ انباردار باید نام انبار مقصد را داشته باشد')
+
 
 class EntryReceiptsTest(FlowBase):
     def setUp(self):

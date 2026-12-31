@@ -27,11 +27,15 @@
         }
         return true;
     };
-    function EntryReceipts({selected, setSelected, serverStatus, user, onRecorded, vendorOptions}) {
+    function EntryReceipts({selected, setSelected, serverStatus, user, onRecorded, vendorOptions, warehouses, defaultWarehouseId}) {
         const {useState, useEffect, useRef} = React;
         const notify=window.useNotify(), dialog=window.useDialog();
         const keyPrefix='warehouse-entry-pending:'+encodeURIComponent(user.username)+':', basketKey='warehouse-entry-basket:'+user.username;
         const storageKey=payload=>keyPrefix+payload.request_id;
+        // [۰.۲.۰۸] انبار مقصد: هر ردیف سبد می‌تواند به انبار خودش برود.
+        const warehouseList=Array.isArray(warehouses)?warehouses:[];
+        const warehouseName=id=>{const found=warehouseList.find(w=>String(w.id)===String(id));return found?found.name:'انبار پیش‌فرض';};
+        const initialWarehouse=()=>String(defaultWarehouseId || (warehouseList.find(w=>w.is_default)||warehouseList[0]||{}).id || '');
         const readPending=()=>{try {
             for(let i=0;i<localStorage.length;i++){
                 const key=localStorage.key(i);if(!key || !key.startsWith(keyPrefix))continue;
@@ -56,7 +60,7 @@
             let links;
             try { links=priorLinks(selected.purchase_links); }
             catch (_) {notify.show('خطای لینک‌های خرید','خواندن لینک‌های قبلی ممکن نیست؛ برای جلوگیری از حذف اطلاعات، ابتدا لینک‌های قطعه را بررسی کنید.','error');setSelected(null);return;}
-            setDraft({part:selected, qty:'', price:'', usd_rate:'', vendor_name:'', date:window.getJalaliDate ? window.getJalaliDate() : getJalaliDate(), invoice_number:'',reason:'', part_description:selected.part_description || '', part_description_original:selected.part_description || '', links});
+            setDraft({part:selected, qty:'', price:'', usd_rate:'', vendor_name:'', date:window.getJalaliDate ? window.getJalaliDate() : getJalaliDate(), invoice_number:'',reason:'', part_description:selected.part_description || '', part_description_original:selected.part_description || '', links, warehouse_id:initialWarehouse()});
             setLinkInput('');setErrors({});
             setEditing(null); setSelected(null);
         },[selected, pending]);
@@ -72,10 +76,10 @@
         const add=async()=>{
             if (!draft || lock.current || pending) return;
             const qty=num(draft.qty), price=num(draft.price), rate=num(draft.usd_rate);
-            const invalid={qty:!Number.isSafeInteger(qty)||qty<1||qty>2147483647,price:!Number.isFinite(price)||price<=0||price>1e15,usd_rate:!Number.isFinite(rate)||rate<=0||rate>1e15,vendor_name:!draft.vendor_name.trim()||draft.vendor_name.length>500,date:!validDate(draft.date)||draft.date.length>500,invoice_number:draft.invoice_number.length>500,reason:draft.reason.length>500};
+            const invalid={qty:!Number.isSafeInteger(qty)||qty<1||qty>2147483647,price:!Number.isFinite(price)||price<=0||price>1e15,usd_rate:!Number.isFinite(rate)||rate<=0||rate>1e15,vendor_name:!draft.vendor_name.trim()||draft.vendor_name.length>500,date:!validDate(draft.date)||draft.date.length>500,invoice_number:draft.invoice_number.length>500,reason:draft.reason.length>500,warehouse_id:!draft.warehouse_id};
             if (Object.values(invalid).some(Boolean)) {
                 setErrors(invalid);
-                notify.show('اطلاعات ناقص','تعداد صحیح و مثبت، قیمت هر عدد، نرخ دلار، فروشنده و تاریخ شمسی معتبر (سال/ماه/روز) را وارد کنید.','error'); return;
+                notify.show('اطلاعات ناقص', invalid.warehouse_id ? 'انبار مقصد این ردیف را انتخاب کنید تا موجودی به همان انبار برود.' : 'تعداد صحیح و مثبت، قیمت هر عدد، نرخ دلار، فروشنده و تاریخ شمسی معتبر (سال/ماه/روز) را وارد کنید.','error'); return;
             }
             const links=draft.links;
             if(links.length>5||links.some(x=>x.length>2000)){notify.show('خطا','حداکثر پنج لینک خرید وارد کنید.','error');return;}
@@ -88,8 +92,8 @@
                 if(snapKeys.some(k=>(current[k]||'')!==(original[k]||''))) {
                     notify.show('مشخصات تغییر کرده','مشخصات یا محل قطعه تغییر کرده است؛ پنجره را ببندید و قطعه را دوباره انتخاب کنید.','error'); return;
                 }
-                if(!await dialog.ask('تأیید قطعه',`قطعه: ${fresh.val}\nکد: ${fresh.part_code || fresh.id}\nبسته‌بندی: ${fresh.package || 'ثبت نشده'}\nمحل: ${fresh.storage_location || 'ثبت نشده'}\n\nتعداد: ${qty}\nقیمت هر عدد: ${price} تومان\nنرخ دلار: ${rate} تومان\nفروشنده: ${draft.vendor_name}\nتاریخ: ${draft.date}\nفاکتور: ${draft.invoice_number || '—'}\nدلیل: ${draft.reason || '—'}\nتوضیحات قطعه: ${draft.part_description || '—'}\nتعداد لینک: ${links.length}\n\nبه سبد اضافه شود؟`,'warning')) return;
-                const item={part_id:fresh.id,qty,price,usd_rate:rate,vendor_name:draft.vendor_name.trim(),date:draft.date.trim(),invoice_number:draft.invoice_number.trim(),reason:draft.reason.trim(),purchase_links:links,snapshot:current};
+                if(!await dialog.ask('تأیید قطعه',`قطعه: ${fresh.val}\nکد: ${fresh.part_code || fresh.id}\nبسته‌بندی: ${fresh.package || 'ثبت نشده'}\nمحل: ${fresh.storage_location || 'ثبت نشده'}\nانبار مقصد: ${warehouseName(draft.warehouse_id)}\n\nتعداد: ${qty}\nقیمت هر عدد: ${price} تومان\nنرخ دلار: ${rate} تومان\nفروشنده: ${draft.vendor_name}\nتاریخ: ${draft.date}\nفاکتور: ${draft.invoice_number || '—'}\nدلیل: ${draft.reason || '—'}\nتوضیحات قطعه: ${draft.part_description || '—'}\nتعداد لینک: ${links.length}\n\nبه سبد اضافه شود؟`,'warning')) return;
+                const item={part_id:fresh.id,qty,price,usd_rate:rate,vendor_name:draft.vendor_name.trim(),date:draft.date.trim(),invoice_number:draft.invoice_number.trim(),reason:draft.reason.trim(),purchase_links:links,snapshot:current,warehouse_id:Number(draft.warehouse_id)};
                 if(draft.part_description !== draft.part_description_original){item.part_description=draft.part_description;item.part_description_original=draft.part_description_original;}
 
                 setItems(old=>editing===null?[...old,item]:old.map((x,i)=>i===editing?item:x));
@@ -103,7 +107,7 @@
             try {
                 const r=await window.fetchAPI('/parts'); const part=r.ok&&r.data.find(p=>p.id===item.part_id);
                 if(!part){notify.show('خطا','قطعه پیدا نشد. ردیف را از سبد حذف کنید.','error');return;}
-                setEditing(index);setDraft({part,qty:String(item.qty),price:String(item.price),usd_rate:String(item.usd_rate),vendor_name:item.vendor_name,date:item.date,invoice_number:item.invoice_number,reason:item.reason,part_description:item.part_description ?? (part.part_description || ''),part_description_original:item.part_description_original ?? (part.part_description || ''),links:[...item.purchase_links]});setLinkInput('');setErrors({});setBasketOpen(false);
+                setEditing(index);setDraft({part,qty:String(item.qty),price:String(item.price),usd_rate:String(item.usd_rate),vendor_name:item.vendor_name,date:item.date,invoice_number:item.invoice_number,reason:item.reason,part_description:item.part_description ?? (part.part_description || ''),part_description_original:item.part_description_original ?? (part.part_description || ''),links:[...item.purchase_links],warehouse_id:String(item.warehouse_id || initialWarehouse())});setLinkInput('');setErrors({});setBasketOpen(false);
             } catch(_){notify.show('خطا','خواندن قطعه ممکن نشد.','error');} finally{setBusy(false);}
         };
         const print=receipt=>{try {if(!window.openEntryReceiptPrint(receipt)) throw Error();} catch (_) {notify.show('چاپ باز نشد','ورود ثبت شده است؛ برای چاپ از دکمه چاپ مجدد استفاده کنید.','error');}};
@@ -173,6 +177,14 @@
                     <div data-entry-field="vendor"><NexusSelect label="نام فروشنده *" value={draft.vendor_name} error={errors.vendor_name} onChange={e=>change('vendor_name',e.target.value)} options={[...new Set([...(vendorOptions || []), ...(draft.vendor_name ? [draft.vendor_name] : [])])]} disabled={busy || !serverStatus} /></div>
                     <div data-entry-field="date" className="pt-5"><div style={errors.date ? {outline:'2px solid #ef4444',borderRadius:'8px'} : undefined}><PersianDatePicker label="تاریخ خرید/فاکتور" value={draft.date} onChange={value=>change('date',value)} /></div></div>
                     <div data-entry-field="invoice"><NexusInput label="شماره فاکتور" value={draft.invoice_number} error={errors.invoice_number} onChange={e=>change('invoice_number',e.target.value)} disabled={busy || !serverStatus} placeholder="مثلاً ۱۲۳۴۵" /></div>
+                    <div data-entry-field="warehouse" className="col-span-2">
+                        <label className={`text-xs mb-1 block font-medium ${errors.warehouse_id ? 'text-red-400' : 'text-gray-400'}`}>انبار مقصد این ردیف *</label>
+                        <select aria-label="انبار مقصد" className={`nexus-input w-full px-3 py-2 text-sm ${errors.warehouse_id ? '!border-red-500 !bg-red-500/10' : ''}`} value={draft.warehouse_id} onChange={e=>change('warehouse_id',e.target.value)} disabled={busy || !serverStatus}>
+                            {warehouseList.length === 0 && <option value="">انباری تعریف نشده است</option>}
+                            {warehouseList.map(w => <option key={w.id} value={String(w.id)} className="bg-slate-900">{w.name}</option>)}
+                        </select>
+                        <p className="text-[10px] text-gray-500 mt-1">مثال: از یک خرید، ۱۰ عدد را انبار اصلی و ۲۰۰۰ عدد را انبار دیگر بزنید — برای هر کدام یک ردیف در سبد بسازید.</p>
+                    </div>
                     <div data-entry-field="reason" className="col-span-2"><NexusInput label="پروژه / دلیل خرید" value={draft.reason} error={errors.reason} onChange={e=>change('reason',e.target.value)} disabled={busy || !serverStatus} /></div>
                     <label className="col-span-2 text-xs text-gray-400">توضیحات قطعه (اختیاری)<textarea aria-label="توضیحات قطعه" className="nexus-input w-full px-3 py-2 mt-1 text-sm" rows="2" maxLength="5000" value={draft.part_description} onChange={e=>change('part_description',e.target.value)} disabled={busy || !serverStatus} /></label>
                     <div data-entry-field="links" className="col-span-2 bg-white/5 p-3 rounded-xl border border-white/5">
@@ -192,7 +204,7 @@
                 {pending && <p className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-sm">نتیجه ثبت قبلی نامشخص است؛ برای جلوگیری از تکرار، ابتدا همان ثبت را دوباره بررسی کنید.</p>}
                 {!items.length && <p className="text-slate-300 text-sm text-center p-6 mt-4 rounded-xl border border-white/10 bg-white/5">سبد ورود خالی است.</p>}
                 <div className="space-y-3 mt-4">{items.map((item,i)=><div data-entry-basket-row className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-white flex items-center gap-4 overflow-x-auto custom-scroll" key={i}>
-                    <span className="leading-7 whitespace-nowrap">{item.snapshot.val} — {item.snapshot.part_code || item.part_id} — محل: {item.snapshot.storage_location || 'ثبت نشده'} — تعداد: {item.qty} — قیمت هر عدد: {item.price} — دلار: {item.usd_rate} — فروشنده: {item.vendor_name} — تاریخ: {item.date}</span>
+                    <span className="leading-7 whitespace-nowrap">{item.snapshot.val} — {item.snapshot.part_code || item.part_id} — محل: {item.snapshot.storage_location || 'ثبت نشده'} — انبار: {warehouseName(item.warehouse_id)} — تعداد: {item.qty} — قیمت هر عدد: {item.price} — دلار: {item.usd_rate} — فروشنده: {item.vendor_name} — تاریخ: {item.date}</span>
                     <div className="flex shrink-0 gap-2"><button type="button" disabled={busy||!!pending} className="w-9 h-9 rounded-full bg-nexus-primary/20 text-nexus-primary hover:bg-nexus-primary hover:text-white flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={()=>edit(i)} title="ویرایش" aria-label="ویرایش"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button><button type="button" disabled={busy||!!pending} className="w-9 h-9 rounded-full bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={()=>setItems(old=>old.filter((_,n)=>n!==i))} title="حذف" aria-label="حذف"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg></button></div>
                 </div>)}</div>
                 <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-white/10"><button type="button" disabled={busy||!items.length||!serverStatus} className="flex-1 min-w-[135px] bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl px-4 py-2.5 transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={submit}>{pending?'بررسی دوباره ثبت':'تأیید و ثبت نهایی'}</button><button type="button" disabled={busy||!items.length||!!pending} className="flex-1 min-w-[135px] bg-slate-700 hover:bg-slate-600 text-white rounded-xl px-4 py-2.5 transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={printDraft}>چاپ پیش‌نویس</button><button type="button" disabled={busy} className="flex-1 min-w-[135px] bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold rounded-xl px-4 py-2.5 transition disabled:opacity-40 disabled:cursor-not-allowed" onClick={()=>setBasketOpen(false)}>ادامه کار</button></div>

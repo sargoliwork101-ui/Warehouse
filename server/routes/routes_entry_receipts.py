@@ -69,7 +69,14 @@ def clean_items(data):
         snapshot = item.get('snapshot')
         if not isinstance(snapshot, dict) or any(k not in snapshot or (snapshot[k] is not None and (not isinstance(snapshot[k], str) or len(snapshot[k]) > 2000)) for k in SNAPSHOT):
             raise ValueError('مشخصات قطعه کامل نیست؛ دوباره آن را انتخاب کنید.')
+        # [۰.۲.۰۸] انبار مقصد هر ردیف: خالی = انبار پیش‌فرض (سازگار با سبدهای قدیمی)
+        warehouse_id = item.get('warehouse_id')
+        if warehouse_id in (None, ''):
+            warehouse_id = None
+        elif type(warehouse_id) is not int or warehouse_id <= 0:
+            raise ValueError('انبار مقصد این ردیف معتبر نیست؛ دوباره انتخابش کنید.')
         row = {'part_id': item['part_id'], 'qty': qty, 'price': vals[0], 'usd_rate': vals[1], **texts,
+               'warehouse_id': warehouse_id,
                'purchase_links': links, 'snapshot': {k: snapshot[k] for k in SNAPSHOT}}
         # Preserve old retry payload hashes; only new clients include description fields.
         if 'part_description' in item or 'part_description_original' in item:
@@ -121,6 +128,14 @@ def register_entry_receipts_routes(app, server_state):
                     conn.rollback(); return jsonify({'error': 'توضیحات قطعه تغییر کرده است؛ قطعه را دوباره انتخاب کنید.', 'part_id': item['part_id'], 'not_committed': True}), 409
                 if any((part.get(k) or '') != (item['snapshot'].get(k) or '') for k in SNAPSHOT):
                     conn.rollback(); return jsonify({'error': 'مشخصات یا محل قطعه تغییر کرده است؛ سبد را بررسی کنید.', 'part_id': item['part_id'], 'not_committed': True}), 409
+            warehouse_names = {}
+            for warehouse_id in sorted({x['warehouse_id'] for x in items if x.get('warehouse_id')}):
+                cursor.execute('SELECT id, name, is_active FROM warehouses WHERE id=%s', (warehouse_id,))
+                row = cursor.fetchone()
+                if not row or not int(row.get('is_active') or 0):
+                    conn.rollback(); return jsonify({'error': 'انبار مقصد این سبد پیدا نشد یا غیرفعال است؛ آن را دوباره انتخاب کنید.', 'not_committed': True}), 409
+                warehouse_names[int(warehouse_id)] = row.get('name') or ''
+            default_warehouse = warehouse_stock.default_warehouse_id(cursor)
             now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             receipt = {'id': request_id, 'username': username, 'timestamp': now, 'items': []}
             for item in items:
@@ -136,8 +151,9 @@ def register_entry_receipts_routes(app, server_state):
                                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)''',
                                (item['part_id'], part['val'], item['qty'], item['price'], item['vendor_name'], item['date'], item['reason'], 'ورود گروهی', 'ENTRY (Refill)', username, part['watt'], part['tolerance'], part['package'], part['type'], part['storage_location'], part['tech'], item['usd_rate'], item['invoice_number'], part['part_code'], now, *[part.get('list'+str(i)) for i in range(5,11)]))
                 # [۰.۱۹۱] حرکت موجودی: ورودِ برگه در انبار پیش‌فرض، وصل به همین سند تاریخچه
+                target_warehouse = item.get('warehouse_id') or default_warehouse
                 _, stock_error, stock_status = warehouse_stock.apply_change(
-                    cursor, item['part_id'], warehouse_stock.default_warehouse_id(cursor), item['qty'], 'in',
+                    cursor, item['part_id'], target_warehouse, item['qty'], 'in',
                     reference=item['invoice_number'] or '', username=username, note='ورود گروهی',
                     created_at=now, log_id=cursor.lastrowid,
                 )
@@ -145,7 +161,8 @@ def register_entry_receipts_routes(app, server_state):
                     conn.rollback()
                     return jsonify({'error': stock_error, 'part_id': item['part_id'], 'not_committed': True}), stock_status
                 warehouse_stock.sync_total(cursor, item['part_id'])
-                receipt['items'].append({'part_id': item['part_id'], 'val': part['val'], 'part_code': part['part_code'], 'package': part['package'], 'type': part['type'], 'watt': part['watt'], 'tolerance': part['tolerance'], 'tech': part['tech'], 'storage_location': part['storage_location'], 'qty': item['qty']})
+                receipt['items'].append({'part_id': item['part_id'], 'val': part['val'], 'part_code': part['part_code'], 'package': part['package'], 'type': part['type'], 'watt': part['watt'], 'tolerance': part['tolerance'], 'tech': part['tech'], 'storage_location': part['storage_location'], 'qty': item['qty'],
+                                       'warehouse_id': target_warehouse, 'warehouse': warehouse_names.get(target_warehouse, '')})
             cursor.execute('UPDATE entry_receipts SET receipt_json=%s WHERE request_id=%s', (json.dumps(receipt, ensure_ascii=False), request_id))
             conn.commit()
             return jsonify({'success': True, 'receipt': receipt})

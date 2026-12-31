@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.07
+// نسخه: 0.2.08
 // فایل: EntryPage.jsx
 // تغییرات: [۰.۲.۰۶] ساخت تدریجی فهرست — صفحه با ۲۰ ردیف باز می‌شود و با اسکرول کامل می‌شود.
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۶ستونه و تمام فیلترها/دکمه‌های فعلی.
@@ -371,7 +371,7 @@ const EntryPage = (props) => {
                                         <window.PartsCompareToggleButton testId="entry-compare-toggle" pressed={compareMode} count={compareParts.length} onToggle={toggleCompareMode} />
                                     </div>
                                     <div className="entry-receipts-inline">
-                                        <window.EntryReceipts selected={entrySelection} setSelected={setEntrySelection} serverStatus={serverStatus} user={props.user} onRecorded={loadData} vendorOptions={vendorOptions} />
+                                        <window.EntryReceipts selected={entrySelection} setSelected={setEntrySelection} serverStatus={serverStatus} user={props.user} onRecorded={loadData} vendorOptions={vendorOptions} warehouses={warehouseOptions} defaultWarehouseId={warehouseId} />
                                     </div>
                                 </div>
 

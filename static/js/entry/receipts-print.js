@@ -7,7 +7,7 @@
         return token ? `<meta name="print-auth-token" content="${token}">` : '';
     };
     window.buildEntryReceiptHtml = receipt => {
-        const rows = receipt.items.map((p,i) => `<tr><td>${i+1}</td><td>${esc(p.part_code || 'ثبت نشده')}</td><td>${esc(p.val)}</td><td>${esc(p.package)}</td><td>${esc([p.type,p.watt,p.tolerance,p.tech].filter(Boolean).join(' | '))}</td><td>${esc(p.storage_location || 'ثبت نشده')}</td><td>${esc(p.qty)}</td></tr>`).join('');
+        const rows = receipt.items.map((p,i) => `<tr><td>${i+1}</td><td>${esc(p.part_code || 'ثبت نشده')}</td><td>${esc(p.val)}</td><td>${esc(p.package)}</td><td>${esc([p.type,p.watt,p.tolerance,p.tech].filter(Boolean).join(' | '))}</td><td>${esc([p.storage_location || 'ثبت نشده', p.warehouse].filter(Boolean).join(' — '))}</td><td>${esc(p.qty)}</td></tr>`).join('');
         const heading = receipt.draft ? 'پیش‌نویس ـ ثبت نشده' : 'حواله ورود به انبار';
         const meta = receipt.draft
             ? `<span>تهیه‌کننده: ${esc(receipt.username)}</span><span>این برگه ثبت نشده و ممکن است تغییر کند.</span>`
