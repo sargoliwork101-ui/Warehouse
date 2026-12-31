@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.204
+# نسخه: 0.2.05
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -834,6 +834,59 @@ def register_parts_routes(app, server_state):
                         "usd_date": cache.get("date_str", ""),
                         "usd_updated_at": cache.get("updated_at", 0),
                         "usd_auto_fetch": services.auto_fetch_enabled()})
+
+    # ------------------------------------------------------------------------------
+    # [۰.۲۰۵] بررسی زندهٔ کد قطعه هنگام تایپ
+    # صاحب پروژه: «کد هر قطعه باید در حال تایپ بررسی بشه، اگر تعداد رقم‌ها یا تکراری
+    # بودن ایراد داشت قرمز بشه و زیر متن توضیح بنویسد، اگر اوکی بود سبز بشه.»
+    # این مسیر چیزی نمی‌نویسد؛ فقط همان قواعد ذخیره (part_codes) را گزارش می‌کند.
+    # خروجی: {status: empty|invalid|duplicate|ok, message, code}
+    # ------------------------------------------------------------------------------
+
+    @app.route('/api/parts/code-check', methods=['GET'])
+    def check_part_code() -> Response:
+        raw_code = request.args.get("code", "")
+        raw_part_id = request.args.get("part_id") or ""
+        part_type = request.args.get("type") or ""
+        part_id = None
+        if raw_part_id:
+            try:
+                part_id = int(raw_part_id)
+            except (TypeError, ValueError):
+                return jsonify({"status": "invalid", "message": "شناسهٔ قطعه نامعتبر است.", "code": ""}), 400
+        conn = database.get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            old_code = ""
+            if part_id:
+                cursor.execute("SELECT part_code FROM parts WHERE id = %s", (part_id,))
+                row = cursor.fetchone()
+                old_code = (row or {}).get("part_code") or ""
+            cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+            config_row = cursor.fetchone()
+            component_config = {}
+            if config_row and config_row.get("value"):
+                try:
+                    component_config = json.loads(config_row["value"])
+                except (TypeError, ValueError):
+                    component_config = {}
+            prefix = (component_config.get(part_type) or {}).get("prefix") or "PRT"
+
+            submitted = "".join(ch for ch in str(raw_code) if not ch.isspace())
+            if not submitted:
+                return jsonify({"status": "empty", "message": "خالی بگذارید تا برنامه خودش کد بعدی این دسته را بسازد.", "code": ""})
+            code, error, status = resolve_part_code(cursor, raw_code, prefix, part_id=part_id, old_code=old_code)
+            if error and status == 409:
+                return jsonify({"status": "duplicate", "message": error, "code": ""})
+            if error:
+                return jsonify({"status": "invalid", "message": error, "code": ""})
+            if not code:
+                # کد همان کد قبلیِ همین قطعه است؛ عوض نمی‌شود ولی معتبر است
+                return jsonify({"status": "ok", "message": "همان کد فعلی این قطعه است.", "code": old_code or submitted.upper()})
+            return jsonify({"status": "ok", "message": "این کد آزاد است.", "code": code})
+        finally:
+            cursor.close()
+            conn.close()
 
     @app.route('/api/inventory/stats', methods=['GET'])
     def get_inventory_stats():

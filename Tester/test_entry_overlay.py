@@ -243,7 +243,9 @@ class EntryOverlayStructureTest(unittest.TestCase):
         message = 'کد پس از ذخیره ساخته می‌شود'
         self.assertIn(message, logic)
         self.assertIn('<window.PartCodeEditor', page, 'کادر کد تازه باید در فرم باشد')
-        self.assertIn('خالی = خودکار', page, 'فرم باید بگوید رقم خالی یعنی ساخت خودکار')
+        editor = _read(ROOT / 'static' / 'js' / 'entry' / 'code-editor.js')
+        self.assertIn('خالی = برنامه خودش کد بعدی این دسته را می‌سازد', editor,
+                      'زیر کادر کد باید بگوید رقم خالی یعنی ساخت خودکار')
         self.assertIn('getPartCode(data, globalConfig)', parts)
         self.assertIn("dir={isCodePending ? 'rtl' : 'ltr'}", parts)
 

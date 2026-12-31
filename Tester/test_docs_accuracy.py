@@ -26,7 +26,7 @@ def fa(number):
 
 def current_version():
     head = open(os.path.join(ROOT, "server/core/config.py"), encoding="utf-8").read(2000)
-    match = re.search(r"نسخه:\s*([0-9]+\.[0-9]+)", head)
+    match = re.search(r"نسخه:\s*([0-9]+\.[0-9]+\.[0-9]+)", head)
     assert match, "شماره نسخه در هدر config.py پیدا نشد"
     return match.group(1)
 

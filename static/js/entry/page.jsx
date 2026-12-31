@@ -198,8 +198,9 @@ const EntryPage = (props) => {
                                 onChange={(next) => handleChange('part_code', next)}
                                 disabled={!serverStatus}
                                 error={!!errors.part_code}
+                                partId={formData.id}
+                                partType={formData.type}
                             />
-                            {!formData.id && <span className="hidden md:inline text-[10px] text-gray-400" title="اگر رقم‌ها را خالی بگذارید، برنامه خودش کد بعدی همین دسته را می‌سازد">خالی = خودکار</span>}
                         </div>
                         <window.GuideHelp section="entry" label="ورود قطعه" />
                     </div>

@@ -2,6 +2,9 @@
 """
 @file  Tester/test_version_consistency.py
 @brief قانون ۱۰: شماره نسخه باید در همه فایل‌های نسخه‌دار یکسان باشد
+
+[۰.۲.۰۵] قالب نسخه سه‌بخشی شد (0.2.05): هر ۱۰۰ نسخه، عدد میانی یکی بالا می‌رود
+(۰.۲۰۴ ≡ ۰.۲.۰۴). تصمیم صاحب پروژه: «برای هر ۱۰۰ ورژن یک به قبلی اضافه کن».
 """
 import os
 import re
@@ -22,8 +25,8 @@ VERSIONED_FILES = [
     "static/js/entry/code-editor.js",
 ]
 
-HEADER_RE = re.compile(r"نسخه:\s*([0-9]+\.[0-9]+)")
-README_BADGE_RE = re.compile(r"Version-([0-9]+\.[0-9]+)-")
+HEADER_RE = re.compile(r"نسخه:\s*([0-9]+\.[0-9]+\.[0-9]+)")
+README_BADGE_RE = re.compile(r"Version-([0-9]+\.[0-9]+\.[0-9]+)-")
 
 
 def header_version(path):

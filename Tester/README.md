@@ -1,6 +1,6 @@
-# Tester/ — مجموعه تست خودکار (۱۱۴ فایل `test_*.py` و ۴۹ اسکریپت `ui_*.js`)
+# Tester/ — مجموعه تست خودکار (۱۱۵ فایل `test_*.py` و ۴۹ اسکریپت `ui_*.js`)
 
-شامل **۱۱۴ فایل `test_*.py`** و **۴۹ اسکریپت `ui_*.js`**.
+شامل **۱۱۵ فایل `test_*.py`** و **۴۹ اسکریپت `ui_*.js`**.
 
 ## اجرا (قوانین ۱۳ و ۱۵)
 از **ریشهٔ پروژه** (نه داخل `Tester`)، اجرای کامل با تمام ابزارهای آماده خارج از گیت:
@@ -27,6 +27,7 @@ PYTHONPATH=.venv/test-deps RUN_PRINT_BROWSER_TEST=1 EXCELJS_MODULE=<repo>/node_m
 - `test_backup_download_bridge.py` پل ذخیرهٔ فایل پشتیبان روی کامپیوتر کاربر (`server/core/desktop_download.py`)، اعتبارسنجی نام فایل، انصراف کاربر و اتصال `js_api` پنجرهٔ WebView2 را قفل می‌کند.
 - `test_drag_sort.py` موتور کشیدنِ shared (`core/drag-sort.js`) را با pointer events می‌آزماید؛ ردیف جدول (BOM پروژه) باید جابه‌جا شود و کلیک روی ورودی‌ها نباید کشیدن شود.
 - `test_inventory_warehouse_scope.py` دارایی هر انبار در «موجودی و آمار» را قفل می‌کند: جمع هر انبار از `part_stock`، سهم هر انبار، عدد «بدون انبار» و اینکه کارت‌ها از دامنهٔ انتخاب‌شده بخوانند.
+- `test_part_code_live_check.py` بررسی زندهٔ کد قطعه حین تایپ را قفل می‌کند: چهار حالت `empty/invalid/duplicate/ok`، معاف بودن کد خودِ قطعه، صاحب‌داشتن کد پروژه‌ها، نبودِ نوشتن در دیتابیس، دیبانس و رنگ سبز/قرمز کادر.
 - `test_release_hygiene.py` دست‌نخوردن `static/libs/` (شامل `lucide.min.js` و مقادیر `0.125rem` در `tailwind.js`) را قفل می‌کند.
 - `test_test_deps_rule.py`، `test_full_suite_rule.py` و `test_user_guide_rule.py` قواعد ۱۱ تا ۱۵ در `docs/WORK_RULES.md` را قفل می‌کنند.
 - برای **تست دستی روی ویندوز واقعی** به پوشه [`../validation/`](../validation/README.md) مراجعه کنید.

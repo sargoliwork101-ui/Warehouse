@@ -46,7 +46,7 @@ def _read(path: Path) -> str:
 
 
 def _app_version_from_frontend() -> str:
-    found = re.search(r"const APP_VERSION = '([0-9]+\.[0-9]+)';", _read(MAIN_APP))
+    found = re.search(r"const APP_VERSION = '([0-9]+\.[0-9]+\.[0-9]+)';", _read(MAIN_APP))
     assert found is not None, 'ثابت APP_VERSION در main-application.js پیدا نشد'
     return found.group(1)
 
@@ -114,7 +114,7 @@ class SidebarVersionTest(unittest.TestCase):
 
     def test_app_version_matches_every_versioned_file_and_badge(self):
         version = _app_version_from_frontend()
-        self.assertRegex(version, r'^0\.\d+$', 'شمارهٔ نسخه باید شکل 0.xxx داشته باشد')
+        self.assertRegex(version, r'^0\.\d+\.\d{2}$', 'شمارهٔ نسخه باید شکل 0.x.yy داشته باشد (۰.۲.۰۵)')
         for name in VERSIONED_FILES:
             text = _read(ROOT / name)
             self.assertIn(version, text,

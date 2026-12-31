@@ -62,7 +62,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     assert.strictEqual(digits.tagName, 'INPUT', 'nine digits must be typed by the user');
     assert.strictEqual(digits.value, '', 'new part must start with empty digits so the server generates the code');
     assert.strictEqual(digits.getAttribute('placeholder'), '۹ رقم', 'empty digit box must say what to type');
-    assert(badge.textContent.includes('خالی = خودکار'), 'code badge must explain that empty digits means automatic code');
+    const hint = scope.querySelector('[data-testid="part-code-hint"]');
+    assert(hint, 'live code hint under the box missing');
+    assert(hint.textContent.includes('خودش کد بعدی'), 'hint must explain that empty digits means automatic code');
   };
 
   // ۱. ورود و رفتن به صفحه ورود قطعه
