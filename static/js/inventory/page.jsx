@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.06
+// نسخه: 0.2.07
 // فایل: inventory/page.jsx
 // تهیه کننده: ------
 //
@@ -51,7 +51,7 @@ const WarehouseScopeCard = ({ active, name, isDefault, items, quantity, value, p
         type="button"
         onClick={onSelect}
         data-warehouse-card="1"
-        className={`text-right shrink-0 w-56 glass-panel p-4 rounded-2xl border transition-all duration-300 relative overflow-hidden ${active ? 'border-nexus-primary bg-nexus-primary/10 shadow-lg shadow-nexus-primary/20 -translate-y-0.5' : 'border-white/5 hover:border-white/20 hover:bg-white/5'}`}
+        className={`text-right w-full glass-panel p-4 rounded-2xl border transition-all duration-300 relative overflow-hidden ${active ? 'border-nexus-primary bg-nexus-primary/10 shadow-lg shadow-nexus-primary/20' : 'border-white/5 hover:border-white/20 hover:bg-white/5'}`}
     >
         <div className={`absolute -top-6 -left-6 w-20 h-20 rounded-full blur-2xl ${active ? 'bg-nexus-primary/25' : 'bg-white/5'}`}></div>
         <div className="relative z-10">
@@ -72,7 +72,7 @@ const WarehouseScopeCard = ({ active, name, isDefault, items, quantity, value, p
             </div>
             <div className="flex items-center justify-between text-[10px]">
                 <span className="text-gray-500">ارزش (تومان)</span>
-                <span className="font-mono font-bold text-gray-200 ltr">{formatDecimal(value)}</span>
+                <span className="font-mono font-bold text-gray-200 ltr" data-no-decimals="1">{formatInteger(value)}</span>
             </div>
             {hint && <div className="text-[9px] text-amber-300/80 mt-1">{hint}</div>}
         </div>
@@ -82,7 +82,7 @@ const WarehouseScopeCard = ({ active, name, isDefault, items, quantity, value, p
 const WarehouseScopeBar = ({ warehouses, scope, onSelect, totals, unallocated, unallocatedValue, formatDecimal, formatInteger }) => {
     if (!warehouses || warehouses.length === 0) return null;
     return (
-        <section className="mb-6 animate-in" aria-label="انتخاب انبار برای نمایش آمار">
+        <section className="sticky -top-6 z-30 -mx-6 -mt-6 mb-6 px-6 pt-2 pb-3 backdrop-blur-md bg-[#02040c]/95 border-b border-white/10" aria-label="انتخاب انبار برای نمایش آمار">
             <div className="flex items-center justify-between gap-3 mb-3">
                 <h3 className="text-sm font-black text-gray-300 flex items-center gap-2">
                     <i data-lucide="warehouse" className="w-4 h-4 text-nexus-primary"></i>
@@ -91,7 +91,7 @@ const WarehouseScopeBar = ({ warehouses, scope, onSelect, totals, unallocated, u
                 </h3>
                 <span className="text-[10px] text-gray-500 shrink-0 ltr font-mono">{warehouses.length} انبار</span>
             </div>
-            <div className="flex gap-3 overflow-x-auto custom-scroll pb-2">
+            <div className="grid gap-3 pb-1" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))' }} data-warehouse-grid="1">
                 <WarehouseScopeCard
                     active={scope === 'all'}
                     name="همه انبارها"
@@ -295,7 +295,7 @@ const InventoryPage = () => {
                                 {Object.entries(chartCategories).sort(([, a], [, b]) => b.value - a.value).slice(0, 7).map(([name, data], idx) => (
                                     <div key={name} className="flex items-center gap-4 group">
                                         <div className="w-24 text-left"><span className="text-xs font-bold text-gray-300 block truncate" title={name}>{name}</span></div>
-                                        <div className="flex-1"><div className="h-8 bg-slate-800/50 rounded-lg overflow-hidden relative flex items-center px-3 border border-white/5 group-hover:border-white/10 transition"><div className="absolute left-0 top-0 h-full bg-gradient-to-r from-nexus-primary/40 to-nexus-primary/60 rounded-r-lg transition-all duration-1000 ease-out" style={{ width: `${(data.value / maxCategoryVal) * 100}%` }}></div><span className="relative z-10 text-xs font-mono font-bold text-white ltr">{formatDecimal(data.value)} T</span></div></div>
+                                        <div className="flex-1"><div className="h-8 bg-slate-800/50 rounded-lg overflow-hidden relative border border-white/5 group-hover:border-white/10 transition"><div className="absolute left-0 top-0 h-full bg-gradient-to-r from-nexus-primary/40 to-nexus-primary/60 rounded-r-lg transition-all duration-1000 ease-out" style={{ width: `${(data.value / maxCategoryVal) * 100}%` }}></div><span data-bar-label="1" className="absolute inset-0 z-10 flex items-center justify-center gap-1 text-[11px] font-bold text-white ltr" title={`${formatInteger(data.value)} تومان`}><span className="font-mono">{formatInteger(data.value)}</span><span dir="rtl" className="font-sans text-[10px] text-gray-200">تومان</span></span></div></div>
                                         <div className="w-16 text-right"><span className="text-[10px] bg-white/5 px-2 py-1 rounded text-gray-400 font-mono">{formatInteger(data.count)}</span></div>
                                     </div>
                                 ))}

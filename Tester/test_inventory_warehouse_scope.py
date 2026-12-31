@@ -188,6 +188,49 @@ class InventoryScopeFrontendTest(unittest.TestCase):
         self.assertIn("formatDecimal(totalValueUsd)", source)
         self.assertNotIn("value={formatDecimal(stats.total_value_toman)}", source)
 
+    # [۰.۲.۰۷] ایرادهای ظاهری نوار انتخاب انبار و نمودار «ترکیب سرمایه» به‌دستور صاحب پروژه:
+    # «بالا نمی‌ره زیر نوشته‌های بالایی»، «هم‌اندازهٔ عرض تصویر و داینامیک»، «ارزش بدون اعشار»،
+    # «عدد هر دسته وسط میله، به‌جای T بنویس تومان و بدون ممیز».
+    def test_scope_bar_sticks_under_the_top_of_the_scroll_box(self):
+        source = self.read("inventory", "page.jsx")
+        label_at = source.index("aria-label=\"انتخاب انبار برای نمایش آمار\"")
+        bar = source[source.rindex("<section", 0, label_at):]
+        bar = bar[:bar.index("</section>")]
+        self.assertIn("sticky", bar, "نوار انتخاب انبار باید بالای صفحه بچسبد و زیر نوشته‌ها گم نشود")
+        self.assertIn("-top-6", bar, "چسبیدن باید نوارِ بالای کادر اسکرول را هم بپوشاند")
+        self.assertRegex(bar, r"z-\d+", "نوار باید لایهٔ بالاتر از محتوا داشته باشد تا زیر کارت‌ها نرود")
+
+    def test_scope_cards_fill_the_row_and_are_not_fixed_width(self):
+        source = self.read("inventory", "page.jsx")
+        self.assertIn("repeat(auto-fit, minmax(11rem, 1fr))", source,
+                      "کارت‌های انبار باید پویا و هم‌عرض کل تصویر باشند")
+        self.assertNotIn("shrink-0 w-56", source, "عرض ثابت کارت‌ها باید حذف شود")
+        self.assertNotIn('overflow-x-auto custom-scroll pb-2">\n                <WarehouseScopeCard', source,
+                         "نوار نباید اسکرول افقی داشته باشد")
+
+    def test_scope_card_value_has_no_decimals(self):
+        source = self.read("inventory", "page.jsx")
+        self.assertIn("data-no-decimals", source, "ارزش کارت‌های انبار باید بدون اعشار نوشته شود")
+        card = source[source.index("const WarehouseScopeCard"):]
+        card = card[:card.index("const WarehouseScopeBar")]
+        self.assertIn("formatInteger(value)", card, "ارزش کارت باید عدد صحیح باشد")
+        self.assertNotIn("formatDecimal(value)", card, "ارزش کارت نباید اعشار داشته باشد")
+
+    def test_category_amounts_sit_inside_the_bar_in_toman(self):
+        source = self.read("inventory", "page.jsx")
+        chart = source[source.index("ترکیب سرمایه"):]
+        chart = chart[:chart.index("خلاصه وضعیت") if "خلاصه وضعیت" in chart else len(chart)]
+        self.assertIn("data-bar-label", chart, "مبلغ هر دسته باید داخل خود میله نوشته شود")
+        self.assertIn("formatInteger(data.value)", chart, "مبلغ هر دسته باید بدون ممیز باشد")
+        self.assertNotIn("formatDecimal(data.value)} T", chart, "حرف T باید با «تومان» عوض شود")
+        self.assertIn("تومان", chart)
+        self.assertIn("justify-center", chart, "مبلغ باید وسط میله بیاید")
+
+    def test_compiled_page_contains_the_new_bar(self):
+        compiled = (ROOT / "static" / "compiled" / "inventory" / "page.js").read_text(encoding="utf-8")
+        self.assertIn("data-bar-label", compiled, "فایل پیش‌کامپایل‌شده به‌روز نیست")
+        self.assertIn("repeat(auto-fit, minmax(11rem, 1fr))", compiled)
+
     def test_compiled_page_contains_scope_bar(self):
         compiled = (ROOT / "static" / "compiled" / "inventory" / "page.js").read_text(encoding="utf-8")
         self.assertIn("WarehouseScopeBar", compiled)

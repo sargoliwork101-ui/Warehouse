@@ -173,6 +173,33 @@ class WarehouseStockApiTest(FlowBase):
         data = self.get(f"/api/parts/{part_id}/stock").get_json()
         return next(row["quantity"] for row in data["warehouses"] if row["id"] == warehouse_id)
 
+    def test_part_code_is_the_same_in_every_warehouse(self):
+        """[۰.۲.۰۷] دستور صاحب پروژه: «توی تمام انبارها کد قطعه یکسانه».
+
+        قطعه یکی است و فقط تعدادش بین انبارها پخش می‌شود؛ پس یک ردیف در `parts` داریم،
+        یک کد، و موجودی هر انبار جدا در `part_stock` — نه یک قطعهٔ جدا برای هر انبار.
+        """
+        branch = self.create_warehouse("شعبه")
+        main = self.default_id()
+        self.assertEqual(self.add_part(qty=10, warehouse_id=main).status_code, 200)
+        part_id = self.part_id()
+        code_before = self.part_code()
+        self.assertEqual(self.add_part(qty=2000, warehouse_id=branch).status_code, 200)
+        self.assertEqual(len(self.get("/api/parts").get_json()), 1, "انبار دوم نباید قطعهٔ تازه بسازد")
+        self.assertEqual(self.part_code(), code_before, "کد قطعه در هر دو انبار باید یکی بماند")
+        self.assertEqual(self.get("/api/parts").get_json()[0]["id"], part_id)
+        self.assertEqual(self.stock_of(part_id, main), 10)
+        self.assertEqual(self.stock_of(part_id, branch), 2000)
+        self.assertEqual(self.get("/api/parts").get_json()[0]["quantity"], 2010, "جمع کل = جمع انبارها")
+        # کدهای ثبت‌شده در اسناد و تاریخچه هم همان کد است
+        cursor = self.db.cursor(dictionary=True)
+        try:
+            cursor.execute("SELECT DISTINCT part_code FROM purchase_log WHERE part_id=%s", (part_id,))
+            codes = {row["part_code"] for row in cursor.fetchall() if row.get("part_code")}
+        finally:
+            cursor.close()
+        self.assertEqual(codes, {code_before}, f"کد در تاریخچه هم باید یکی باشد: {codes}")
+
     def test_entry_lands_only_in_chosen_warehouse(self):
         branch = self.create_warehouse("شعبه")
         main = self.default_id()
