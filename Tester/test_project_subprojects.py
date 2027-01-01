@@ -158,6 +158,21 @@ class SubProjectRollupTest(FlowBase):
         self.assertTrue(component.get("code"), "کد زیرپروژه هم باید برگردد")
         self.assertAlmostEqual(float(component["unit_usd"]), 0.5, places=6, msg=str(component))
 
+    def test_duplicate_preserves_subproject_links_and_live_cost(self):
+        child = self.make("زیرپروژهٔ کپی")
+        self.save_details(child, bom=[(self.part_id, 10)], costs=[0.4])
+        parent = self.make("مادر کپی")
+        self.save_details(parent, components=[(child, 2)])
+        response = self.post(f"/api/projects/duplicate/{parent}", {})
+        self.assertEqual(response.status_code, 200, response.get_json())
+        copy = next(row for row in self.get("/api/projects").get_json()
+                    if row["name"].endswith("Copy") and row["id"] != parent)
+        details = self.get(f"/api/projects/{copy['id']}/details").get_json()
+        self.assertEqual(len(details["components"]), 1, str(details.get("components")))
+        self.assertEqual(details["components"][0]["child_id"], child)
+        self.assertEqual(int(details["components"][0]["quantity"]), 2)
+        self.assertAlmostEqual(float(self.row(copy["id"])["unit_cost_usd_live"]), 1.0, places=6)
+
     def test_bom_rows_are_untouched_by_components(self):
         child = self.make("زیر")
         parent = self.make("مادر")

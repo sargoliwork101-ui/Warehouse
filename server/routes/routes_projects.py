@@ -691,7 +691,7 @@ def register_projects_routes(app, server_state):
             return jsonify({"error": "خطای داخلی سرور هنگام کسر موجودی پروژه رخ داد."}), 500
 
     # --------------------------------------------------------------------------
-    # 7. کپی پروژه (Duplicate) - ایجاد نسخه جدید از پروژه به همراه BOM و هزینه‌ها
+    # 7. کپی پروژه (Duplicate) - ایجاد نسخه جدید از پروژه به همراه BOM، هزینه‌ها و زیرپروژه‌ها
     # --------------------------------------------------------------------------
 
     @app.route('/api/projects/duplicate/<int:id>', methods=['POST'])
@@ -736,6 +736,22 @@ def register_projects_routes(app, server_state):
             if cost_items:
                 cost_values = [(new_id, item['description'], item['cost']) for item in cost_items]
                 cursor.executemany("INSERT INTO project_costs (project_id, description, cost) VALUES (%s, %s, %s)", cost_values)
+
+            # 5. کپی لینک زیرپروژه‌ها. فرزندها خودشان کپی نمی‌شوند؛ همان پروژه‌های
+            # موجود با همان تعداد به کپی متصل می‌مانند تا بهای زنده برابر مبدأ باشد.
+            cursor.execute(
+                "SELECT child_id, quantity, sort_order FROM project_components WHERE project_id=%s", (id,)
+            )
+            component_items = cursor.fetchall()
+            if component_items:
+                component_values = [
+                    (new_id, item['child_id'], item['quantity'], item['sort_order'])
+                    for item in component_items
+                ]
+                cursor.executemany(
+                    "INSERT INTO project_components (project_id, child_id, quantity, sort_order) VALUES (%s, %s, %s, %s)",
+                    component_values,
+                )
 
             conn.commit()
             return jsonify({"success": True})

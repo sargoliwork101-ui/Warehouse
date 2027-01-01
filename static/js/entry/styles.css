@@ -328,6 +328,25 @@
     .entry-list-rows [data-testid="entry-project-row"] > div:last-child {
         grid-column: span 2;
     }
+    /* چهار عملیات در ستون باریک نباید فشرده شوند؛ به دو ردیف تقسیم می‌شوند. */
+    .entry-list-rows [data-testid="entry-part-row"] > div:last-child,
+    .entry-list-rows [data-testid="entry-project-row"] > div:last-child {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+    .entry-list-rows [data-testid="entry-part-row"] > div:last-child button,
+    .entry-list-rows [data-testid="entry-project-row"] > div:last-child button {
+        flex-shrink: 0;
+    }
+    .entry-list-rows [data-testid="entry-project-row"] > div { min-width: 0; }
+    .entry-list-rows [data-testid="entry-part-row"] > div:first-child,
+    .entry-list-rows [data-testid="entry-project-row"] > div:first-child,
+    .entry-list-rows [data-testid="entry-project-row"] span { overflow-wrap: anywhere; }
+    .entry-list-rows [data-label="قیمت واحد"],
+    .entry-list-rows [data-label="قیمت دلاری"] {
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+    }
 }
 
 /* در صفحه‌های باریک، sticky کردن پنل‌های بلند فقط فضای ردیف‌ها را می‌بندد.
@@ -392,4 +411,64 @@
     }
     .entry-list-rows [data-testid="entry-part-row"] span,
     .entry-list-rows [data-testid="entry-part-row"] div { overflow-wrap: anywhere; }
+
+    /* ردیف پروژه هم در موبایل همان کارت دوستونی قطعه می‌شود، نه جدول فشردهٔ ۱۲ ستونی. */
+    .entry-list-rows [data-testid="entry-project-row"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 8px;
+        padding: 12px;
+        border-color: rgba(255, 255, 255, 0.08);
+    }
+    .entry-list-rows [data-testid="entry-project-row"] > div {
+        min-width: 0;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+    .entry-list-rows [data-testid="entry-project-row"] > div:nth-child(1),
+    .entry-list-rows [data-testid="entry-project-row"] > div:nth-child(2),
+    .entry-list-rows [data-testid="entry-project-row"] > div:nth-child(3),
+    .entry-list-rows [data-testid="entry-project-row"] > div:nth-child(6),
+    .entry-list-rows [data-testid="entry-project-row"] > div:last-child {
+        grid-column: 1 / -1;
+    }
+    .entry-list-rows [data-testid="entry-project-row"] > div:nth-child(4),
+    .entry-list-rows [data-testid="entry-project-row"] > div:nth-child(5) {
+        grid-column: span 1;
+    }
+    .entry-list-rows [data-testid="entry-project-row"] > div[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 4px;
+        color: #94a3b8;
+        direction: rtl;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1.4;
+    }
+    .entry-list-rows [data-testid="entry-project-row"] > div:last-child {
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+    .entry-list-rows [data-testid="entry-project-row"] > div:last-child button {
+        width: 36px;
+        height: 36px;
+        flex-shrink: 0;
+    }
+    /* فرم ورود محصول بازشده هم به جای ۱۲ ستون باریک، دو ستون خوانا می‌شود. */
+    .entry-list-rows [data-testid="entry-project-row"] + div {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .entry-list-rows [data-testid="entry-project-row"] + div > div { min-width: 0; }
+    .entry-list-rows [data-testid="entry-project-row"] + div > div:nth-child(1),
+    .entry-list-rows [data-testid="entry-project-row"] + div > div:nth-child(2) {
+        grid-column: span 1;
+    }
+    .entry-list-rows [data-testid="entry-project-row"] + div > div:nth-child(3),
+    .entry-list-rows [data-testid="entry-project-row"] + div > div:nth-child(4) {
+        grid-column: 1 / -1;
+    }
 }

@@ -239,6 +239,15 @@ class EntryProjectsStructureTest(unittest.TestCase):
         self.assertIn('/static/js/entry/project-editor.jsx', self.read('index.html'))
         self.assertIn('static/compiled/entry/project-editor.js', self.read('requirements/offline-assets.txt'))
 
+    def test_responsive_css_covers_project_rows_and_expanded_form(self):
+        css = self.read('static/js/entry/styles.css')
+        mobile = css.split('@media (max-width: 767px)', 1)[1]
+        self.assertIn('[data-testid="entry-project-row"]', mobile)
+        self.assertIn('[data-testid="entry-project-row"] + div', mobile)
+        self.assertIn('flex-shrink: 0', mobile)
+        mid_width = css.split('@media (min-width: 768px) and (max-width: 1699px)', 1)[1]
+        self.assertIn('flex-wrap: wrap', mid_width.split('@media', 1)[0])
+
     def test_product_total_stays_one_number_in_lists(self):
         """[۰.۱۹۸] با آمدن تفکیک انبار، عدد کل محصول هنوز یک عدد است و لیست همان را می‌خواند."""
         source = self.read('server/core/product_stock.py')
