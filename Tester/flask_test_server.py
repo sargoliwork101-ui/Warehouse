@@ -25,7 +25,7 @@ import mysql.connector  # noqa: E402
 import server.routes.routes as routes  # noqa: E402
 import server.core.usd_sources as services  # noqa: E402
 from server.core.auth_utils import hash_password  # noqa: E402
-from server.core.config import DEFAULT_COMPONENT_CONFIG
+from server.core.config import DEFAULT_COMPONENT_CONFIG, LEGACY_GENERAL_LOCATIONS
 from server.core import warehouse_stock
 from server.core import warehouses as warehouse_core  # noqa: E402
 from fake_mysql import FakeConnection, FakeMySQLError, create_schema  # noqa: E402
@@ -62,6 +62,8 @@ class TestServer:
         stock_cursor = self.db.cursor(dictionary=True)
         try:
             warehouse_core.ensure_default_warehouse(stock_cursor)
+            # نصب تازه پس از migration 015 همین آدرس‌ها را در انبار اصلی دارد.
+            warehouse_core.import_legacy_addresses(stock_cursor, LEGACY_GENERAL_LOCATIONS)
             warehouse_stock.opening_balances(stock_cursor)
             self.db.commit()
         finally:

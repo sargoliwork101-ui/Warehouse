@@ -20,6 +20,7 @@ static/libs/tailwind.js
 static/logo.png
 static/themes.css
 static/compiled/admin/backup.js
+static/compiled/admin/category-utils.js
 static/compiled/admin/warehouses.js
 static/compiled/admin/logic.js
 static/compiled/admin/icon-picker.js
@@ -66,6 +67,7 @@ static/compiled/log/page.js
 static/compiled/projects/bom.js
 static/compiled/projects/import.js
 static/compiled/projects/deduct-warehouse.js
+static/compiled/projects/form.js
 static/compiled/projects/list.js
 static/compiled/projects/logic.js
 static/compiled/projects/page.js

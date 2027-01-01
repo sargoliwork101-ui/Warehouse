@@ -186,6 +186,7 @@ class WarehouseSchemaTest(unittest.TestCase):
     def test_migration_is_registered(self):
         versions = [version for version, _ in db_migrations.MIGRATIONS]
         self.assertIn("009_warehouses", versions)
+        self.assertIn("015_move_general_locations", versions)
 
     def test_legacy_addresses_are_imported_into_default_warehouse(self):
         """آدرس‌های قدیمی (فهرست تنظیمات + آدرس روی قطعه) بدون تکرار به «انبار اصلی» می‌آیند."""
@@ -211,13 +212,43 @@ class WarehouseSchemaTest(unittest.TestCase):
             cursor.close()
             conn.close()
 
+    def test_move_general_locations_migration_preserves_custom_addresses(self):
+        import json
+        conn = FakeConnection()
+        create_schema(conn)
+        legacy = {
+            "General": {
+                "locations": ["کشوی X1", "کشوی A1"],
+                "usd_decimal_places": 4,
+            }
+        }
+        conn.raw.execute("INSERT INTO app_config (`key`, `value`) VALUES (?, ?)",
+                         ("component_config", json.dumps(legacy, ensure_ascii=False)))
+        conn.raw.execute("INSERT INTO parts (val, quantity, type, part_code, storage_location) "
+                         "VALUES ('10k', 1, 'Resistor', 'RES000000001', 'کشوی قطعه')")
+        conn.commit()
+        for _ in range(2):
+            db_migrations._migration_015_move_general_locations(conn, is_mysql=False)
+        names = [row[0] for row in conn.raw.execute(
+            "SELECT name FROM warehouse_locations ORDER BY sort_order, id").fetchall()]
+        self.assertEqual(names, ["کشوی X1", "کشوی A1", "کشوی قطعه"])
+        stored = json.loads(conn.raw.execute(
+            "SELECT value FROM app_config WHERE `key`='component_config'").fetchone()[0])
+        self.assertNotIn("locations", stored["General"])
+        self.assertEqual(stored["General"]["usd_decimal_places"], 4)
+        self.assertEqual(conn.raw.execute(
+            "SELECT storage_location FROM parts WHERE part_code='RES000000001'").fetchone()[0],
+            "کشوی قطعه")
+        conn.close()
+
     def test_migration_seeds_default_warehouse_with_locations(self):
         import json
-        from server.core.config import DEFAULT_COMPONENT_CONFIG
+        from server.core.config import DEFAULT_COMPONENT_CONFIG, legacy_component_config
+        self.assertNotIn("locations", DEFAULT_COMPONENT_CONFIG["General"])
         conn = FakeConnection()
         create_schema(conn)
         conn.raw.execute("INSERT INTO app_config (`key`, `value`) VALUES (?, ?)",
-                         ("component_config", json.dumps(DEFAULT_COMPONENT_CONFIG)))
+                         ("component_config", json.dumps(legacy_component_config(), ensure_ascii=False)))
         conn.commit()
         for _ in range(2):
             db_migrations.run_migrations(conn, is_mysql=False)
@@ -228,6 +259,11 @@ class WarehouseSchemaTest(unittest.TestCase):
         names = {row[0] for row in conn.raw.execute(
             "SELECT name FROM warehouse_locations").fetchall()}
         self.assertIn("کشوی A1", names)
+        stored = json.loads(conn.raw.execute(
+            "SELECT value FROM app_config WHERE `key`='component_config'").fetchone()[0])
+        self.assertNotIn("locations", stored["General"])
+        self.assertEqual(stored["General"]["usd_decimal_places"],
+                         DEFAULT_COMPONENT_CONFIG["General"]["usd_decimal_places"])
 
 
 class WarehouseFrontendTest(unittest.TestCase):
@@ -265,6 +301,14 @@ class WarehouseFrontendTest(unittest.TestCase):
         page = self.read("static/js/entry/page.jsx")
         self.assertIn("warehouse_id", logic)
         self.assertIn("warehouseOptions", page)
+        self.assertNotIn('globalConfig?.["General"]?.locations', logic,
+                         "فرم ورود نباید دوباره از فهرست قدیمی General استفاده کند")
+
+    def test_general_location_list_is_retired_from_category_editor(self):
+        logic = self.read("static/js/admin/logic.js")
+        self.assertNotIn("'locations': { label:", logic)
+        self.assertIn("key !== 'General'", logic,
+                      "دستهٔ General که فقط فهرست قدیمی آدرس داشت نباید پنل خالی بسازد")
 
     def test_index_and_compiled_are_in_sync(self):
         import subprocess

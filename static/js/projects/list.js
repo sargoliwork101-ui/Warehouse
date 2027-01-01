@@ -19,6 +19,9 @@ window.renderProjectsList = (logic) => {
         liveUsdRate,
         isModalOpen, setIsModalOpen,
         projectForm, setProjectForm,
+        projectCodeError, projectAttributeError,
+        projectCategories, projectFieldKeys, projectListLabels, selectedProjectConfig,
+        openProjectForm, handleProjectCategoryChange, handleProjectAttributeChange,
         activeProject,
         bomItems, setBomItems,
         extraCosts, setExtraCosts,
@@ -76,7 +79,7 @@ window.renderProjectsList = (logic) => {
                         </div>
                         <button 
                             className="bg-nexus-primary hover:bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg flex items-center gap-2"
-                            onClick={() => { setProjectForm({ id: null, name: '', description: '', code: '' }); setIsModalOpen(true); }}
+                            onClick={() => openProjectForm()}
                         >
                             <i data-lucide="plus" className="w-5 h-5"></i> پروژه جدید
                         </button>
@@ -120,7 +123,7 @@ window.renderProjectsList = (logic) => {
                                         {p.code && (
                                             <button onClick={(e) => { e.stopPropagation(); if (window.openProjectStockEntry) window.openProjectStockEntry(p); }} title="ورود محصول به انبار" className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all"><i data-lucide="package-plus" className="w-4 h-4"></i></button>
                                         )}
-                                        <button onClick={(e) => { e.stopPropagation(); setProjectForm(p); setIsModalOpen(true); }} title="ویرایش" className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-500 hover:text-white transition-all"><i data-lucide="edit-3" className="w-4 h-4"></i></button>
+                                        <button onClick={(e) => { e.stopPropagation(); openProjectForm(p); }} title="ویرایش" className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-500 hover:text-white transition-all"><i data-lucide="edit-3" className="w-4 h-4"></i></button>
                                         <button onClick={(e) => handleDeleteProject(e, p.id)} title="حذف" className="p-1.5 rounded-lg text-red-400 hover:bg-red-500 hover:text-white transition-all"><i data-lucide="trash-2" className="w-4 h-4"></i></button>
                                     </div>
                                 </div>
@@ -210,20 +213,52 @@ window.renderProjectsList = (logic) => {
                                     <input className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-white font-bold outline-none focus:border-nexus-primary" value={projectForm.name} onChange={e => setProjectForm({...projectForm, name: e.target.value})} placeholder="نام مدل یا نام مشتری..." />
                                 </div>
                                 <div className="space-y-2">
+                                    <label className="text-xs font-bold text-gray-400 mr-2">دستهٔ پروژه *</label>
+                                    <select data-project-category value={projectForm.category || 'PRJ'}
+                                        onChange={e => handleProjectCategoryChange(e.target.value)}
+                                        className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3 text-white outline-none focus:border-nexus-primary">
+                                        {Object.entries(projectCategories).map(([key, settings]) => (
+                                            <option key={key} value={key}>{settings.label || key} ({key})</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                {projectFieldKeys.length > 0 && (
+                                    <div className="space-y-3 border-t border-white/5 pt-4">
+                                        <h4 className="text-xs font-bold text-gray-400">مشخصات همین دسته</h4>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            {projectFieldKeys.map(key => {
+                                                const field = selectedProjectConfig.fields?.[key] || {};
+                                                const label = field.label || (key === 'paramOptions' && selectedProjectConfig.paramLabel) || projectListLabels[key];
+                                                return <NexusSelect key={key} label={`${label}${field.required ? ' *' : ''}`}
+                                                    options={selectedProjectConfig[key] || []}
+                                                    value={projectForm.attributes?.[key] || ''}
+                                                    onChange={e => handleProjectAttributeChange(key, e.target.value)} />;
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
+                                {projectAttributeError && <p data-project-attribute-error role="alert" className="text-[10px] text-red-300 font-bold">{projectAttributeError}</p>}
+                                <div className="space-y-2">
                                     <label className="text-xs font-bold text-gray-400 mr-2">کد پروژه <span className="text-amber-400">*</span></label>
                                     <div className="flex items-center gap-2">
                                         <input dir="ltr" maxLength={12}
                                             className="flex-1 bg-black/40 border border-white/10 rounded-2xl px-5 py-3 text-center text-white font-mono font-bold tracking-widest outline-none focus:border-nexus-primary"
-                                            value={projectForm.code || ''} onChange={e => setProjectForm({...projectForm, code: e.target.value.toUpperCase().replace(/\s/g, '')})}
+                                            value={projectForm.code || ''}
+                                            data-project-code-error={projectCodeError || undefined}
+                                            onChange={e => {
+                                                setProjectCodeError('');
+                                                setProjectForm({...projectForm, code: e.target.value.toUpperCase().replace(/\s/g, '')});
+                                            }}
                                             placeholder="PRJ000000001" />
                                         <span className="text-[10px] text-gray-500 font-mono shrink-0">{(projectForm.code || '').length} / 12</span>
                                     </div>
                                     {(() => {
                                         const code = (projectForm.code || '').toUpperCase();
-                                        if (!code) return <p className="text-[10px] text-amber-400/90 font-bold mr-2">سه حرف انگلیسی + نه رقم (مثل PRJ000000001) — برای پروژهٔ جدید اجباری است.</p>;
+                                        if (!code) return <p className="text-[10px] text-amber-400/90 font-bold mr-2">سه کاراکتر (حرف/رقم/نماد) + نه رقم (مثل PRJ000000001) — برای پروژهٔ جدید اجباری است.</p>;
                                         if (!/^[^\s\-.]{3}[0-9]{9}$/.test(code)) return <p className="text-[10px] text-rose-400 font-bold mr-2">قالب درست نیست: ۳ کاراکتر (حرف/رقم/نماد) + ۹ رقم، بدون فاصله و خط تیره.</p>;
                                         return <p className="text-[10px] text-emerald-400 font-bold mr-2">✓ قالب درست است؛ یکتایی را سرور هنگام ذخیره بررسی می‌کند.</p>;
                                     })()}
+                                    {projectCodeError && <p data-project-code-error={projectCodeError} role="alert" className="text-[10px] text-red-300 font-bold mr-2">{projectCodeError}</p>}
                                 </div>
                                 <div className="space-y-2">
                                     <label className="text-xs font-bold text-gray-400 mr-2">توضیحات</label>

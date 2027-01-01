@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.2.20
+# نسخه: 0.2.23
 # فایل: config.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -54,11 +54,25 @@ MAX_ENTRY_USD_DECIMAL_PLACES = 6
 # [تگ: پیکربندی پیش‌فرض قطعات]
 # تعریف ساختار نمایش، واحدها، پکیج‌ها و پارامترهای فنی برای هر دسته از قطعات.
 # ------------------------------------------------------------------------------
+DEFAULT_PROJECT_CONFIG = {
+    "PRJ": {
+        "label": "PRJ",
+        "icon": "briefcase",
+        "units": [], "paramOptions": [], "tolerances": [], "packages": [], "techs": [],
+        "list5": [], "list6": [], "list7": [], "list8": [], "list9": [], "list10": [],
+        "fields": {}, "priority": 0, "prefix": "PRJ",
+    }
+}
+
+
+# فقط برای نصب تازه و migration 015؛ بخش فعال General.locations نیست.
+LEGACY_GENERAL_LOCATIONS = ["کشوی A1", "کشوی A2", "کشوی A3", "قفسه B1", "قفسه B2", "جعبه ابزار"]
+
+
 DEFAULT_COMPONENT_CONFIG = {
     "General": {
         "label": "تنظیمات عمومی (General)",
         "icon": "settings",
-        "locations": ["کشوی A1", "کشوی A2", "کشوی A3", "قفسه B1", "قفسه B2", "جعبه ابزار"],
         "units": [], "packages": [], "techs": [], "paramOptions": [],
         "usd_decimal_places": DEFAULT_ENTRY_USD_DECIMAL_PLACES
     },
@@ -112,3 +126,11 @@ DEFAULT_COMPONENT_CONFIG = {
         "techs": ["Wire-to-Board", "Board-to-Board", "Power", "Data", "RF/Coaxial"]
     }
 }
+
+
+def legacy_component_config():
+    """config اولیهٔ نسخه‌های قدیم؛ فقط برای انتقال آدرس‌ها در migration 015."""
+    from copy import deepcopy
+    result = deepcopy(DEFAULT_COMPONENT_CONFIG)
+    result['General']['locations'] = list(LEGACY_GENERAL_LOCATIONS)
+    return result

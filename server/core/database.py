@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.2.20 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.2.23 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -16,7 +16,7 @@ import logging
 import os
 import re
 import threading
-from server.core.config import DB_CONFIG, DEFAULT_COMPONENT_CONFIG, BASE_DIR
+from server.core.config import DB_CONFIG, BASE_DIR, legacy_component_config
 import server.core.db_secrets as db_secrets
 from server.core.auth_utils import hash_password
 from server.core.db_migrations import ensure_column_safe, run_migrations
@@ -278,7 +278,9 @@ def init_db():
             total_price_usd DOUBLE DEFAULT 0,
             total_parts_count INT DEFAULT 0,
             production_count INT DEFAULT 1,
-            code VARCHAR(12) DEFAULT NULL
+            code VARCHAR(12) DEFAULT NULL,
+            category VARCHAR(255) DEFAULT 'PRJ',
+            attributes TEXT
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
 
         # ۸. ایجاد جدول لیست قطعات پروژه (BOM)
@@ -431,7 +433,7 @@ def init_db():
         if not cursor.fetchone():
             cursor.execute(
                 "INSERT INTO app_config (`key`, `value`) VALUES (%s, %s)", 
-                ('component_config', json.dumps(DEFAULT_COMPONENT_CONFIG))
+                ('component_config', json.dumps(legacy_component_config(), ensure_ascii=False))
             )
         
         # [۰.۱۸۷] ایندکس یکتای کد پروژه (کد محصول) در کنار کد قطعه

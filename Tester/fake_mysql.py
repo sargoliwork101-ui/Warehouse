@@ -208,7 +208,9 @@ CREATE TABLE projects (
     total_price_usd REAL DEFAULT 0,
     total_parts_count INTEGER DEFAULT 0,
     production_count INTEGER DEFAULT 1,
-    code VARCHAR(12) DEFAULT NULL
+    code VARCHAR(12) DEFAULT NULL,
+    category VARCHAR(255) DEFAULT 'PRJ',
+    attributes TEXT
 );
 CREATE TABLE project_bom (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

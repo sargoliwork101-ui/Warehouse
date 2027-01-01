@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.2.20
+# نسخه: 0.2.23
 # فایل: server/core/warehouses.py
 #
 # توضیحات کلی فایل:
@@ -255,6 +255,11 @@ def import_legacy_addresses(cursor, config_locations=None) -> int:
             seen.add(clean)
             names.append(clean)
 
+    if isinstance(config_locations, str):
+        config_locations = [config_locations]
+    elif config_locations and not isinstance(config_locations, (list, tuple)):
+        # مقدار نامعتبر قدیمی را به چند آدرس حرف‌به‌حرف تبدیل نمی‌کنیم.
+        config_locations = []
     for item in (config_locations or []):
         push(item)
     cursor.execute(
@@ -286,6 +291,23 @@ def import_legacy_addresses(cursor, config_locations=None) -> int:
         next_order += 1
         added += 1
     return added
+
+
+def retire_general_locations(cursor, component_config) -> bool:
+    """آدرس‌های legacy را منتقل و کلید آن‌ها را از config حذف می‌کند.
+
+    بازگشت `True` یعنی کلید وجود داشته و پس از انتقال موفق حذف شده است.
+    این تابع برای migration و ذخیرهٔ تنظیمات استفاده می‌شود تا هیچ مسیر دیگری
+    دوباره فهرست مشترک آدرس را فعال نکند.
+    """
+    if not isinstance(component_config, dict):
+        return False
+    general = component_config.get('General')
+    if not isinstance(general, dict) or 'locations' not in general:
+        return False
+    import_legacy_addresses(cursor, general.get('locations') or [])
+    general.pop('locations', None)
+    return True
 
 
 def location_belongs(cursor, warehouse_id: int, location: str) -> bool:

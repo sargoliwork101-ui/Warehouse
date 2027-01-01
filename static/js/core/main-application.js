@@ -27,7 +27,7 @@ const { useState, useEffect, useCallback, useMemo, useRef } = React;
 // نسخهٔ نمایش‌داده‌شده در پایین سایدبار (۰.۱۸۳). درخواست صاحب پروژه: «هر بار ورژن می‌دی عددشو
 // اصلاح کن»؛ تستر Tester/test_sidebar_footer.py این عدد را با هدر همهٔ فایل‌های نسخه‌دار و بج
 // README مقایسه می‌کند، پس اگر در آپدیت بعدی فراموش شود، مجموعهٔ تست قرمز می‌شود.
-const APP_VERSION = '0.2.20';
+const APP_VERSION = '0.2.23';
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت اصلی (App)]
@@ -43,7 +43,8 @@ const App = () => {
   const [activeTab, setActiveTab] = useState('dashboard'); // تب فعال فعلی (صفحه‌ای که کاربر می‌بیند)
   const [serverStatus, setServerStatus] = useState(false); // وضعیت اتصال به سرور (آنلاین/آفلاین)
   const [user, setUser] = useState(null); // اطلاعات کاربر لاگین شده
-  const [globalConfig, setGlobalConfig] = useState(null); // تنظیمات دریافتی از سرور
+  const [globalConfig, setGlobalConfig] = useState(null); // تنظیمات قطعات دریافتی از سرور
+  const [projectConfig, setProjectConfig] = useState(null); // تنظیمات مستقل دسته‌های پروژه
   const [showExitConfirm, setShowExitConfirm] = useState(false); // نمایش مودال خروج
   const [exitLoading, setExitLoading] = useState(false); // وضعیت لودینگ هنگام خروج
   const [currentTime, setCurrentTime] = useState(new Date()); // ساعت سیستم
@@ -203,6 +204,9 @@ const App = () => {
     fetchAPI('/settings/config')
       .then(({ ok, data }) => { if (ok && !cancelled) setGlobalConfig(data); })
       .catch(() => {});
+    fetchAPI('/settings/config?scope=projects')
+      .then(({ ok, data }) => { if (ok && !cancelled) setProjectConfig(data); })
+      .catch(() => { if (!cancelled) setProjectConfig({}); });
     return () => { cancelled = true; };
   }, [user]);
   
@@ -442,10 +446,10 @@ const App = () => {
                   ? <InventoryPage />
                   : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="inventory" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {activeTab === 'users' && hasPerm('users') && <UsersPage serverStatus={serverStatus} user={user} />}
-                {activeTab === 'management' && hasPerm('management') && <ManagementPage globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} />}
+                {activeTab === 'management' && hasPerm('management') && <ManagementPage globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} projectConfig={projectConfig} onProjectConfigUpdate={setProjectConfig} />}
                 {activeTab === 'backup' && hasPerm('backup') && <BackupPage />}
                 {activeTab === 'projects' && hasPerm('projects') && (hasLicenseModule('projects')
-                  ? <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} />
+                  ? <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} projectConfig={projectConfig} />
                   : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="projects" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {/* بخش جدید: روت صفحه تنظیمات سرور */}
                 {activeTab === 'server' && hasPerm('management') && (hasLicenseModule('server')

@@ -493,7 +493,7 @@ class EntryOverlayBrowserTest(unittest.TestCase):
             # فیلدهای الزامی فرم را روی قطعهٔ نمونه کامل می‌کنیم تا ذخیرهٔ واقعی از اعتبارسنجی رد شود
             server.db.raw.execute(
                 "UPDATE parts SET package=?, storage_location=?, vendor_name=?, usd_rate=?, watt=?, tolerance=?, tech=?, part_description=? WHERE part_code=?",
-                ('0805', 'A1', 'فروشنده تست', 100000, '0.25W', '1%', 'SMD', 'دقیق و کم‌مصرف', 'RES000000001'),
+                ('0805', 'کشوی A1', 'فروشنده تست', 100000, '0.25W', '1%', 'SMD', 'دقیق و کم‌مصرف', 'RES000000001'),
             )
             server.db.commit()
             proc = subprocess.run(

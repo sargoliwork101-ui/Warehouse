@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 @file  Tester/test_project_code.py
-@brief کد پروژه: دستی، هم‌قالب کدینگ انبار (۳ حرف + ۹ رقم = ۱۲ کاراکتر)، یکتا و اجباری (۰.۱۸۷).
+@brief کد پروژه: دستی، هم‌قالب کدینگ انبار (۳ کاراکتر + ۹ رقم = ۱۲ کاراکتر)، یکتا و اجباری (۰.۱۸۷).
 
 تصمیم‌های صاحب پروژه: «پیشوند قفل نمی‌شه و کاربر هرچی بخواد می‌ذاره»، «کد پروژه‌های قدیمی رو خودم
 می‌دم بعدا سر فرصت» و «از این به بعد کد دادن برای ساخت پروژه اجباری باشه».
 
 قرارداد:
-۱. قالب کد دقیقاً مثل کد انبار است: سه حرف انگلیسی و بعد نه رقم، مجموعاً ۱۲ کاراکتر (`PRJ000000001`).
+۱. قالب کد دقیقاً مثل کد انبار است: سه کاراکتر (حرف، رقم یا نماد مجاز مثل `#` و `_`) و بعد نه رقم، مجموعاً ۱۲ کاراکتر (`PRJ000000001`).
 ۲. کد را کاربر تایپ می‌کند؛ حروف کوچک خودکار بزرگ می‌شوند و فاصلهٔ ابتدا/انتها حذف می‌شود.
 ۳. ساخت پروژهٔ تازه بدون کد پذیرفته نمی‌شود (۴۰۰).
 ۴. کد باید در هر دو فضا یکتا باشد: پروژه‌ها و قطعات انبار (`parts.part_code`).
@@ -108,6 +108,24 @@ class ProjectCodeApiTest(FlowBase):
         self.assertEqual(response.status_code, 409, "کد تکراری بین پروژه‌ها باید رد شود")
         message = (response.get_json() or {}).get("error", "")
         self.assertIn("قبلاً", message, f"پیام باید بگوید قبلاً ثبت شده: {message}")
+
+    def test_duplicate_project_code_is_case_insensitive_for_legacy_rows(self):
+        self.db.raw.execute(
+            "INSERT INTO projects (name, code, category) VALUES ('قدیمی', 'prj000000001', 'PRJ')"
+        )
+        self.db.commit()
+        response = self.create(name="تکراری", code="PRJ000000001")
+        self.assertEqual(response.status_code, 409, response.get_json())
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM projects").fetchone()[0], 1)
+
+    def test_duplicate_part_code_is_case_insensitive_for_legacy_rows(self):
+        self.db.raw.execute(
+            "INSERT INTO parts (val, type, part_code) VALUES ('قدیمی', 'Resistor', 'prt000000001')"
+        )
+        self.db.commit()
+        response = self.create(name="همان کد قطعه", code="PRT000000001")
+        self.assertEqual(response.status_code, 409, response.get_json())
+        self.assertEqual(self.db.raw.execute("SELECT COUNT(*) FROM projects").fetchone()[0], 0)
 
     def test_duplicate_with_part_code_is_rejected(self):
         self.assertEqual(self.post("/api/save", dict(PART)).status_code, 200)

@@ -62,7 +62,7 @@
 1. روی رایانهٔ ساخت، **Inno Setup 6 یک بار نصب باشد** (بخش ۱). بعد از آن همه‌چیز آفلاین است.
 2. ساده‌ترین راه: **`installer\build_all.bat`** — خودش اول نسخهٔ پوشه‌ای/EXE و بعد اینستالر را می‌سازد و خروجی هر دو مرحله را زنده در `installer\build_all.log` ثبت می‌کند.
    راه جایگزینِ مرحله‌ای: اول `installer\build_offline.bat`، بعد فقط `installer\build_installer.bat`.
-3. خروجی اینستالر: `release\HY-Warehouse-Setup-<نسخه>.exe` (مثلاً `HY-Warehouse-Setup-0.2.20.exe`).
+3. خروجی اینستالر: `release\HY-Warehouse-Setup-<نسخه>.exe` (مثلاً `HY-Warehouse-Setup-0.2.23.exe`).
 4. **آپدیت افزایشی روی نصبِ موجود:** بعد از `installer\build_offline.bat`، با `installer\build_update.bat` بستهٔ `release\HY-Warehouse-Update-<نسخه>.exe` ساخته می‌شود؛ این بسته فقط فایل‌های برنامه را جایگزین می‌کند و MySQL و WebView2 همراه را دوباره نصب نمی‌کند. اگر نسخهٔ کامل روی مقصد نصب نباشد، آپدیت با پیام خطا متوقف می‌شود. (اگر نسخه‌ای MySQL یا WebView2 همراه را عوض کرده باشد، به‌جای آپدیت افزایشی همان Setup کامل نصب می‌شود.)
 4. اگر جایی خطا داد، همان `installer\build_all.log` را باز کن؛ آخر هر مرحله خط `END exit=...` و علت دقیق آنجا نوشته شده است.
 

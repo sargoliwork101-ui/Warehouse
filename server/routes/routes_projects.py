@@ -10,6 +10,7 @@
 # ==============================================================================
 
 
+import json
 import time
 from flask import jsonify, request, send_file
 import server.core.warehouse_stock as warehouse_stock
@@ -18,6 +19,14 @@ from server.core.purchase_excel import build_purchase_xlsx
 
 import server.core.database as database
 from server.core.project_codes import resolve_project_code
+from server.core.project_categories import (
+    DEFAULT_PROJECT_CATEGORY,
+    category_prefix,
+    load_project_config,
+    parse_attributes,
+    resolve_category_project_code,
+    validate_attributes,
+)
 from server.core.project_rollup import compute_project_costs, validate_components
 from server.core import product_stock
 from server.core.product_stock import add_receipt, breakdown as product_breakdown, list_moves, load_stock, project_stock
@@ -196,6 +205,8 @@ def register_projects_routes(app, server_state):
             # [۰.۱۸۹] موجودی انبار محصول (فقط از سندهایی که خود کاربر ثبت کرده است)
             stock = load_stock(cursor)
             for r in rows:
+                r['category'] = r.get('category') or DEFAULT_PROJECT_CATEGORY
+                r['attributes'] = parse_attributes(r.get('attributes'))
                 if r.get('last_modified'): r['last_modified'] = str(r['last_modified'])
                 if r.get('created_at'): r['created_at'] = str(r['created_at'])
                 production_count = int(r.get('production_count') or 1)
@@ -218,38 +229,95 @@ def register_projects_routes(app, server_state):
     @app.route('/api/projects/save', methods=['POST'])
     def save_project():
         try:
-            d = request.json
+            d = request.get_json(silent=True)
+            if not isinstance(d, dict):
+                return jsonify({"success": False, "error": "دادهٔ پروژه نامعتبر است", "field": "project"}), 400
             p_id = d.get('id')
             name = d.get('name')
-            desc = d.get('description', '')
-
-            if not name: return jsonify({"error": "نام پروژه الزامی است"}), 400
+            desc = d.get('description', '') or ''
+            if not name:
+                return jsonify({"error": "نام پروژه الزامی است", "field": "name"}), 400
 
             conn = database.get_db_connection()
-            cursor = conn.cursor()
+            cursor = conn.cursor(dictionary=True)
             try:
                 conn.start_transaction()
-                # [۰.۱۸۷] کد پروژه: دستی، هم‌قالب کدینگ انبار (۳ حرف + ۹ رقم)، یکتا در پروژه‌ها و قطعات.
-                # در ویرایش، کد خالی یعنی «دست نزن» تا کد قبلی حفظ شود.
-                code, code_error, status = resolve_project_code(
-                    cursor, d.get("code"), project_id=p_id, required=not bool(p_id)
-                )
+                existing = None
+                if p_id:
+                    cursor.execute("SELECT * FROM projects WHERE id=%s", (p_id,))
+                    existing = cursor.fetchone()
+                    if not existing:
+                        conn.rollback()
+                        return jsonify({"success": False, "error": "پروژه یافت نشد", "field": "id"}), 404
+                existing_code = (existing or {}).get('code') or ''
+                existing_category = (existing or {}).get('category') or DEFAULT_PROJECT_CATEGORY
+                existing_attributes = parse_attributes((existing or {}).get('attributes'))
+                projects_config = load_project_config(cursor)
+
+                # درخواست‌های قدیمی که دسته نمی‌فرستند، دقیقاً قرارداد قبلی کد را
+                # حفظ می‌کنند. فرم جدید همیشه category را می‌فرستد.
+                category_supplied = 'category' in d
+                if category_supplied:
+                    category = str(d.get('category') or DEFAULT_PROJECT_CATEGORY).strip()
+                    if category not in projects_config or not isinstance(projects_config[category], dict):
+                        conn.rollback()
+                        return jsonify({"success": False, "error": "دستهٔ پروژه یافت نشد", "field": "category"}), 400
+                    settings = projects_config[category]
+                else:
+                    if p_id:
+                        category = existing_category
+                    elif DEFAULT_PROJECT_CATEGORY in projects_config:
+                        category = DEFAULT_PROJECT_CATEGORY
+                    else:
+                        # اگر دستهٔ پیش‌فرض حذف شده باشد، کلاینت قدیمی بدون
+                        # category هم به جای ساخت ردیف ناسازگار از دستهٔ موجود استفاده می‌کند.
+                        category = next(iter(projects_config), DEFAULT_PROJECT_CATEGORY)
+                    settings = projects_config.get(category) or {}
+                prefix = category_prefix(category, settings)
+
+                if 'attributes' in d:
+                    attributes, attribute_error = validate_attributes(settings, d.get('attributes'))
+                    if attribute_error:
+                        conn.rollback()
+                        return jsonify({"success": False, "error": attribute_error, "field": "attributes"}), 400
+                elif p_id and category == existing_category:
+                    attributes = existing_attributes
+                else:
+                    attributes = {}
+
+                if category_supplied:
+                    code, code_error, status = resolve_category_project_code(
+                        cursor, d.get('code'), existing_code, prefix,
+                        project_id=p_id, required=not bool(p_id),
+                    )
+                else:
+                    code, code_error, status = resolve_project_code(
+                        cursor, d.get('code'), project_id=p_id, required=not bool(p_id)
+                    )
                 if code_error:
                     conn.rollback()
-                    return jsonify({"success": False, "error": code_error}), status
+                    field = 'prefix' if status == 400 and 'پیشوند' in code_error else 'code'
+                    return jsonify({"success": False, "error": code_error, "field": field}), status
+                if code is None and p_id:
+                    code = existing_code or None
+                attributes_json = json.dumps(attributes, ensure_ascii=False)
                 if p_id:
-                    if code is None:
-                        cursor.execute("UPDATE projects SET name=%s, description=%s WHERE id=%s", (name, desc, p_id))
-                    else:
-                        cursor.execute("UPDATE projects SET name=%s, description=%s, code=%s WHERE id=%s",
-                                       (name, desc, code, p_id))
+                    cursor.execute(
+                        "UPDATE projects SET name=%s, description=%s, category=%s, attributes=%s, code=%s WHERE id=%s",
+                        (name, desc, category, attributes_json, code, p_id),
+                    )
                     pid = p_id
                 else:
-                    cursor.execute("INSERT INTO projects (name, description, code) VALUES (%s, %s, %s)",
-                                   (name, desc, code))
+                    cursor.execute(
+                        "INSERT INTO projects (name, description, code, category, attributes) VALUES (%s, %s, %s, %s, %s)",
+                        (name, desc, code, category, attributes_json),
+                    )
                     pid = cursor.lastrowid
                 conn.commit()
-                return jsonify({"success": True, "id": pid, "code": code})
+                return jsonify({
+                    "success": True, "id": pid, "code": code,
+                    "category": category, "attributes": attributes,
+                })
             except Exception:
                 conn.rollback()
                 raise
@@ -282,6 +350,8 @@ def register_projects_routes(app, server_state):
             cursor.execute("SELECT * FROM projects WHERE id=%s", (id,))
             project = cursor.fetchone()
             if not project: return jsonify({"error": "پروژه یافت نشد"}), 404
+            project['category'] = project.get('category') or DEFAULT_PROJECT_CATEGORY
+            project['attributes'] = parse_attributes(project.get('attributes'))
 
             # تبدیل تاریخ‌های پروژه به رشته
             if project.get('last_modified'): project['last_modified'] = str(project['last_modified'])
@@ -579,9 +649,14 @@ def register_projects_routes(app, server_state):
             conv_rate = original.get('conversion_rate', 0)
             p_profit = original.get('part_profit', 0)
 
+            # دسته و مشخصات پویا نیز متعلق به خود پروژه‌اند؛ در کپی نباید
+            # به دستهٔ پیش‌فرض PRJ یا attributes خالی برگردند. کد کپی نمی‌شود،
+            # چون یکتایی سراسری کد قطعه/پروژه باید حفظ بماند.
             cursor.execute(
-                "INSERT INTO projects (name, description, conversion_rate, part_profit, created_at, last_modified) VALUES (%s, %s, %s, %s, NOW(), NOW())",
-                (new_name, original.get('description', ''), conv_rate, p_profit)
+                "INSERT INTO projects (name, description, conversion_rate, part_profit, category, attributes, created_at, last_modified) VALUES (%s, %s, %s, %s, %s, %s, NOW(), NOW())",
+                (new_name, original.get('description', ''), conv_rate, p_profit,
+                 original.get('category') or DEFAULT_PROJECT_CATEGORY,
+                 json.dumps(parse_attributes(original.get('attributes')), ensure_ascii=False))
             )
             new_id = cursor.lastrowid
 

@@ -18,7 +18,7 @@ from typing import Any
 
 from server.core.product_stock import opening_balances as product_opening_balances
 from server.core.warehouse_stock import opening_balances, reconcile_with_totals
-from server.core.warehouses import import_legacy_addresses
+from server.core.warehouses import import_legacy_addresses, retire_general_locations
 
 logger = logging.getLogger(__name__)
 
@@ -599,6 +599,76 @@ def _migration_013_product_stock_warehouse(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_014_project_categories(conn, is_mysql: bool) -> None:
+    """دستهٔ مستقل پروژه و انتقال همهٔ پروژه‌های موجود به `PRJ` (۰.۲.۲۱).
+
+    ستون‌ها افزودنی و idempotent‌اند. کد موجود پروژه بازنویسی نمی‌شود؛ اصلاح
+    پیشوند در اولین ویرایش یا تغییر پیشوند دسته، با حفظ نه رقم انجام می‌شود.
+    """
+    from server.core.config import DEFAULT_PROJECT_CONFIG
+    from server.core.project_categories import PROJECT_CONFIG_KEY
+
+    ensure_column_safe(conn, "projects", "category", "VARCHAR(255) DEFAULT 'PRJ'", is_mysql=is_mysql)
+    ensure_column_safe(conn, "projects", "attributes", "TEXT", is_mysql=is_mysql)
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT `key` FROM app_config WHERE `key` = %s", (PROJECT_CONFIG_KEY,))
+        config_row = cursor.fetchone()
+        if not config_row:
+            cursor.execute(
+                "INSERT INTO app_config (`key`, `value`) VALUES (%s, %s)",
+                (PROJECT_CONFIG_KEY, json.dumps(DEFAULT_PROJECT_CONFIG, ensure_ascii=False)),
+            )
+            # در اولین اجرای این مهاجرت، همهٔ پروژه‌های قدیمی (حتی اگر ستون
+            # category از قبل با مقدار دیگری وجود داشته باشد) به PRJ می‌روند.
+            cursor.execute("UPDATE projects SET category = 'PRJ'")
+        else:
+            # اجراهای بعدی idempotent‌اند و دسته‌های کاربرپسند را بازنویسی نمی‌کنند.
+            cursor.execute("UPDATE projects SET category = 'PRJ' WHERE category IS NULL OR category = ''")
+        cursor.execute("UPDATE projects SET attributes = '{}' WHERE attributes IS NULL")
+        conn.commit()
+    finally:
+        cursor.close()
+
+
+def _migration_015_move_general_locations(conn, is_mysql: bool) -> None:
+    """انتقال فهرست مشترک آدرس‌ها و بازنشستگی کلید قدیمی `General.locations`.
+
+    مهاجرت‌های 009 و 011 پیش‌تر این آدرس‌ها را به `warehouse_locations` آورده‌اند.
+    این مهاجرت برای دیتابیس‌هایی که آن مهاجرت‌ها قبلاً ثبت شده‌اند هم اجرا می‌شود:
+    هر آدرسی که هنوز در جدول انبار نیست اضافه می‌کند و فقط بعد از موفقیت انتقال،
+    کلید قدیمی را از JSON تنظیمات حذف می‌کند. `parts.storage_location` و سایر
+    تنظیمات General دست‌نخورده می‌مانند.
+    """
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute("SELECT `value` FROM app_config WHERE `key` = %s", ('component_config',))
+        row = cursor.fetchone()
+        if not row or not row.get('value'):
+            conn.commit()
+            return
+        try:
+            stored = json.loads(row['value'])
+        except (TypeError, ValueError):
+            # JSON خراب را بازنویسی نمی‌کنیم؛ دادهٔ کاربر نباید با یک مهاجرت از بین برود.
+            conn.commit()
+            return
+        general = stored.get('General') if isinstance(stored, dict) else None
+        if not isinstance(general, dict) or 'locations' not in general:
+            conn.commit()
+            return
+
+        # اگر انتقال استثنا بدهد، به‌روزرسانی JSON و ثبت migration انجام نمی‌شود.
+        if retire_general_locations(cursor, stored):
+            cursor.execute(
+                "UPDATE app_config SET `value` = %s WHERE `key` = %s",
+                (json.dumps(stored, ensure_ascii=False), 'component_config'),
+            )
+        conn.commit()
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -613,6 +683,8 @@ MIGRATIONS = (
     ("011_legacy_addresses", _migration_011_legacy_addresses),
     ("012_stock_to_main_warehouse", _migration_012_stock_to_main_warehouse),
     ("013_product_stock_warehouse", _migration_013_product_stock_warehouse),
+    ("014_project_categories", _migration_014_project_categories),
+    ("015_move_general_locations", _migration_015_move_general_locations),
 )
 
 
@@ -668,30 +740,50 @@ def next_part_code(cursor, prefix: str, part_type: str | None = None) -> str:
     # ببیند؛ محدود کردن آن به part_type می‌تواند کد دستهٔ دیگر را تکرار کند.
     # part_type برای سازگاری با فراخوان‌های قدیمی نگه داشته شده است.
     cursor.execute(
-        "SELECT part_code FROM parts WHERE SUBSTR(part_code, 1, %s) = %s",
+        "SELECT part_code FROM parts WHERE UPPER(SUBSTR(part_code, 1, %s)) = UPPER(%s)",
         (len(clean_prefix), clean_prefix),
     )
     existing_nums = []
-    for existing_row in cursor.fetchall():
+    used_codes = set()
+    for existing_row in cursor.fetchall() or []:
         existing_code = existing_row["part_code"] if isinstance(existing_row, dict) else existing_row[0]
         if not existing_code:
             continue
         if not isinstance(existing_code, str):
             raise ValueError("کد قطعه قبلی نامعتبر است؛ پیش از ثبت قطعه جدید آن را بررسی کنید.")
-        suffix = existing_code[len(clean_prefix):]
+        normalized_code = existing_code.strip().upper()
+        used_codes.add(normalized_code)
+        suffix = normalized_code[len(clean_prefix):] if normalized_code.startswith(clean_prefix.upper()) else ""
         if suffix and suffix.isdigit():
             existing_nums.append(int(suffix))
             continue
         # اگر کد با پیشوندی طولانی‌تر شروع شده باشد (مثلاً TRA… برای پیشوند T)،
         # متعلق به آن پیشوند است و نباید به‌عنوان کد خراب پیشوند کوتاه‌تر رد شود.
-        if re.fullmatch(r".+?\d+", existing_code):
+        if re.fullmatch(r".+?\d+", normalized_code):
             continue
         raise ValueError(
             "کد قطعه قبلی نامعتبر است؛ پیش از ثبت قطعه جدید آن را بررسی کنید."
         )
+
+    # کد پروژه هم در همان فضای یکتای انبار است. شمارندهٔ قطعه به‌تنهایی
+    # نمی‌تواند از برخورد با کد پروژه جلوگیری کند؛ بنابراین پروژه‌ها هم در
+    # حداکثر عدد و فهرست کدهای استفاده‌شده دیده می‌شوند.
+    cursor.execute("SELECT code FROM projects")
+    for project_row in cursor.fetchall() or []:
+        project_code = project_row["code"] if isinstance(project_row, dict) else project_row[0]
+        if not project_code or not isinstance(project_code, str):
+            continue
+        normalized_code = project_code.strip().upper()
+        used_codes.add(normalized_code)
+        if normalized_code.startswith(clean_prefix.upper()):
+            suffix = normalized_code[len(clean_prefix):]
+            if suffix.isdigit():
+                existing_nums.append(int(suffix))
     existing_num = max(existing_nums, default=0)
 
     next_num = max(counter_num, existing_num) + 1
+    while f"{clean_prefix}{str(next_num).zfill(9)}".upper() in used_codes:
+        next_num += 1
     if row is not None:
         cursor.execute("UPDATE code_counters SET last_num = %s WHERE prefix = %s", (next_num, clean_prefix))
     else:

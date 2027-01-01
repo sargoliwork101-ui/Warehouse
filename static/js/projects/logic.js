@@ -10,7 +10,7 @@
 
 // [۰.۲.۱۲] `globalConfig` از صفحهٔ اصلی می‌آید تا آیکون دسته/لیست (انتخاب‌شده در «مدیریت لیست‌ها»)
 // در ردیف‌های BOM هم دیده شود؛ اگر نرسد، آیکون پیش‌فرض همان لیست نمایش داده می‌شود.
-window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
+window.useProjectsLogic = (user, serverStatus, globalConfig = null, projectConfig = null) => {
     // وارد کردن توابع React از محیط سراسری
     const { useState, useEffect, useCallback, useMemo } = React;
 
@@ -19,7 +19,6 @@ window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
     const toShamsi = window.toShamsi;
     const notify = window.useNotify ? window.useNotify() : { show: (t, m) => console.log(t, m) };
     const dialog = window.useDialog ? window.useDialog() : { ask: () => Promise.resolve(true) };
-
     // [SECTION 2] تعریف وضعیت‌ها (State Definitions)
     
     // --- وضعیت‌های کلی صفحه ---
@@ -39,9 +38,10 @@ window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
     const [usdUpdatedAt, setUsdUpdatedAt] = useState(0);
     const [usdLoading, setUsdLoading] = useState(true);
     // --- وضعیت‌های مربوط به فرم و مودال ---
-    const [isModalOpen, setIsModalOpen] = useState(false); 
-    const [projectForm, setProjectForm] = useState({ id: null, name: '', description: '', code: '' }); 
-
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const { projectForm, setProjectForm, projectCodeError, setProjectCodeError, projectAttributeError, setProjectAttributeError,
+        projectCategories, projectFieldKeys, projectListLabels, selectedProjectConfig,
+        openProjectForm, handleProjectCategoryChange, handleProjectAttributeChange } = window.useProjectForm(projectConfig, setIsModalOpen);
     // --- وضعیت‌های پروژه فعال (Active Project) ---
     const [activeProject, setActiveProject] = useState(null); 
     const [bomItems, setBomItems] = useState([]); 
@@ -186,19 +186,29 @@ window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
             setLoading(false);
         }
     };
-
     const handleSaveProject = async () => {
         if (!projectForm.name.trim()) return notify.show('خطا', 'نام پروژه الزامی است', 'error');
+        const missingRequired = projectFieldKeys.find(key => selectedProjectConfig.fields?.[key]?.required
+            && !String(projectForm.attributes?.[key] || '').trim());
+        if (missingRequired) {
+            const message = `فیلد «${selectedProjectConfig.fields[missingRequired].label || projectListLabels[missingRequired]}» الزامی است.`;
+            setProjectAttributeError(message); return notify.show('خطا', message, 'error');
+        }
         // [۰.۱۸۷] ساخت پروژهٔ تازه بدون کد ممنوع؛ قالب و یکتایی را سرور تعیین می‌کند
-        if (!projectForm.id && !(projectForm.code || '').trim()) return notify.show('کد پروژه لازم است', 'کد پروژه الزامی است: سه حرف انگلیسی و نه رقم (نمونه: PRJ000000001).', 'error');
+        if (!projectForm.id && !(projectForm.code || '').trim()) {
+            const message = 'کد پروژه الزامی است: سه کاراکتر پیشوند دسته و نه رقم (نمونه: PRJ000000001).';
+            setProjectCodeError(message); return notify.show('کد پروژه لازم است', message, 'error');
+        }
         try {
             const { ok, data } = await fetchAPI('/projects/save', { method: 'POST', body: projectForm });
             // [۰.۱۸۴] تایید فقط با success خودِ سرور
             if (ok && data && data.success === true) {
-                setIsModalOpen(false);
-                loadProjects();
-                notify.show('موفقیت', 'پروژه با موفقیت در سیستم H&Y ثبت شد.', 'success');
-            } else { notify.show('ثبت انجام نشد', (data && (data.error || data.message)) || 'سرور ثبت پروژه را تایید نکرد.', 'error'); }
+                setProjectCodeError(''); setProjectAttributeError(''); setIsModalOpen(false);
+                loadProjects(); notify.show('موفقیت', 'پروژه با موفقیت در سیستم H&Y ثبت شد.', 'success');
+            } else {
+                const message = (data && (data.error || data.message)) || 'سرور ثبت پروژه را تایید نکرد.'; if (data?.field === 'attributes') setProjectAttributeError(message); else if (data?.field === 'code' || data?.field === 'prefix') setProjectCodeError(message);
+                notify.show('ثبت انجام نشد', message, 'error');
+            }
         } catch (e) { notify.show('خطا', 'خطای شبکه در ذخیره پروژه', 'error'); }
     };
 
@@ -446,6 +456,9 @@ window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
         },
         isModalOpen, setIsModalOpen,
         projectForm, setProjectForm,
+        projectCodeError, projectAttributeError,
+        projectCategories, projectFieldKeys, projectListLabels, selectedProjectConfig,
+        openProjectForm, handleProjectCategoryChange, handleProjectAttributeChange,
         activeProject, setActiveProject,
         bomItems, setBomItems,
         extraCosts, setExtraCosts,

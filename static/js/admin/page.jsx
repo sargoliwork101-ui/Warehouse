@@ -63,13 +63,18 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message }) => {
     );
 };
 
-const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
+const ManagementPage = ({ globalConfig, onConfigUpdate, projectConfig, onProjectConfigUpdate }) => {
+    const [configScope, setConfigScope] = useState('parts');
+    const projectCategories = projectConfig || {};
+    const activeConfig = configScope === 'projects' ? projectCategories : (globalConfig || {});
+    const activeConfigUpdate = configScope === 'projects' ? onProjectConfigUpdate : onConfigUpdate;
+    const externalConfig = configScope === 'projects' ? (globalConfig || {}) : projectCategories;
     // ------------------------------------------------------------------------------------------------
     // [تگ: اتصال به منطق]
     // فراخوانی هوک منطق برای دریافت داده‌ها و توابع مورد نیاز
     // ------------------------------------------------------------------------------------------------
     const {
-        sortedKeys, selectedType, config, newItems, listLabels, listKeys,
+        sortedKeys, selectedType, config, newItems, listLabels, listKeys, prefixError,
         // مودال‌ها و مقادیر
         renameModal, addCategoryModal, deleteCategoryModal, inputValue,
         deleteItemModal, // اضافه شده
@@ -82,7 +87,12 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
         setRenameModal, setAddCategoryModal, setDeleteCategoryModal, setDeleteItemModal,
         // [۰.۲.۱۱] آیکون دسته و لیست‌ها
         iconPicker, openIconPicker, closeIconPicker, currentIconName, applyIcon
-    } = window.useAdminManagementLogic({ globalConfig, onConfigUpdate });
+    } = window.useAdminManagementLogic({
+        globalConfig: activeConfig,
+        onConfigUpdate: activeConfigUpdate || (() => {}),
+        scope: configScope,
+        externalConfig,
+    });
     const [previewOpen, setPreviewOpen] = useState(false);
     // [۰.۱۹۰] دو بخش جدا: دسته‌بندی‌ها و انبارها (آدرس‌های هر انبار)
     const [activeSection, setActiveSection] = useState('categories');
@@ -131,8 +141,8 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                     <div className="glass-panel border border-emerald-500/30 rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-scale-in" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-white/[0.02] shrink-0">
                             <div>
-                                <h3 className="text-base font-bold text-white">پیش‌نمایش فرم ورود قطعه — {cfg.label}</h3>
-                                <p className="text-[11px] text-gray-400 mt-0.5">دقیقاً مطابق چیدمان و جایگاه فیلدها در صفحه ورود قطعه (فقط نمایشی)</p>
+                <h3 className="text-base font-bold text-white">پیش‌نمایش فرم {configScope === 'projects' ? 'پروژه' : 'ورود قطعه'} — {cfg.label}</h3>
+                <p className="text-[11px] text-gray-400 mt-0.5">ترتیب و جایگاه فیلدهای همین گروه (فقط نمایشی)</p>
                             </div>
                             <button type="button" onClick={() => setPreviewOpen(false)} className="text-gray-300 hover:text-white text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10">بستن ×</button>
                         </div>
@@ -223,6 +233,10 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
             {/* هدر صفحه */}
             <header className="h-16 flex justify-between items-center shrink-0 gap-4">
                 <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl p-1">
+                    <button onClick={() => { setConfigScope('parts'); setActiveSection('categories'); }} className={`px-3 py-2 rounded-lg text-sm font-bold transition ${configScope === 'parts' ? 'bg-nexus-primary text-white' : 'text-gray-400 hover:text-white'}`}>قطعات</button>
+                    <button onClick={() => { setConfigScope('projects'); setActiveSection('categories'); }} className={`px-3 py-2 rounded-lg text-sm font-bold transition ${configScope === 'projects' ? 'bg-nexus-primary text-white' : 'text-gray-400 hover:text-white'}`}>پروژه‌ها</button>
+                </div>
+                <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl p-1">
                     <button onClick={() => setActiveSection('categories')} className={`px-4 py-2 rounded-lg text-sm font-bold transition ${activeSection === 'categories' ? 'bg-nexus-primary text-white' : 'text-gray-400 hover:text-white'}`}>دسته‌بندی‌ها</button>
                     <button onClick={() => setActiveSection('warehouses')} className={`px-4 py-2 rounded-lg text-sm font-bold transition ${activeSection === 'warehouses' ? 'bg-nexus-primary text-white' : 'text-gray-400 hover:text-white'}`}>انبارها</button>
                 </div>
@@ -278,12 +292,14 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                         <i data-lucide="eye" className="w-3.5 h-3.5"></i>
                                         <span>پیش‌نمایش لیست</span>
                                     </button>
-                                    {selectedType !== 'General' && (
+                                    {(configScope === 'projects' || selectedType !== 'General') && (
                                         <div className="flex flex-col items-end">
                                             <label className="text-[10px] text-nexus-accent font-bold uppercase tracking-widest mb-1">پیشوند کدینگ (۳ کاراکتر)</label>
                                             <input 
                                                 dir="ltr"
-                                                className="nexus-input w-24 px-3 py-1.5 text-center font-mono font-bold text-nexus-accent uppercase" 
+                                                className={`nexus-input w-24 px-3 py-1.5 text-center font-mono font-bold uppercase ${prefixError ? '!border-red-500 text-red-300' : 'text-nexus-accent'}`}
+                                                data-prefix-error={prefixError || undefined}
+                                                aria-describedby={prefixError ? 'prefix-error-message' : undefined}
                                                 maxLength={3} 
                                                 placeholder="#A1" 
                                                 title="هر سه کاراکتری که بخواهی: حرف، رقم، # یا _ (مثل 12A، _AB، #R1). فقط فاصله و خط تیره مجاز نیست."
@@ -291,6 +307,11 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                                 value={config[selectedType].prefix || ''} 
                                                 onChange={(e) => handlePrefixChange(e.target.value)} 
                                             />
+                                            {prefixError && (
+                                                <p id="prefix-error-message" data-prefix-error={prefixError} role="alert" className="text-[10px] leading-4 text-red-300 font-bold mt-1 max-w-64 text-right">
+                                                    {prefixError}
+                                                </p>
+                                            )}
                                         </div>
                                     )}
                                 </div>

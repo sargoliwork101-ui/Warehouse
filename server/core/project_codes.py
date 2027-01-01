@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# نسخه: 0.2.20
+# نسخه: 0.2.23
 """
 قواعد کد پروژه (۰.۱۸۷)
 
@@ -54,7 +54,7 @@ def find_code_owner(cursor, code: str, project_id: Any = None, part_id: Any = No
 
     `project_id` / `part_id` یعنی «این ردیف خودش صاحب کد است و تکراری حساب نمی‌شود» (ویرایش).
     """
-    cursor.execute("SELECT id, name FROM projects WHERE code = %s", (code,))
+    cursor.execute("SELECT id, name FROM projects WHERE UPPER(code) = UPPER(%s)", (code,))
     row = cursor.fetchone()
     if row:
         owner_id = row["id"] if isinstance(row, dict) else row[0]
@@ -63,7 +63,7 @@ def find_code_owner(cursor, code: str, project_id: Any = None, part_id: Any = No
         if not same_project:
             return f"این کد قبلاً برای پروژهٔ «{owner_name}» ثبت شده است."
 
-    cursor.execute("SELECT id, val FROM parts WHERE part_code = %s", (code,))
+    cursor.execute("SELECT id, val FROM parts WHERE UPPER(part_code) = UPPER(%s)", (code,))
     row = cursor.fetchone()
     if row:
         owner_id = row["id"] if isinstance(row, dict) else row[0]

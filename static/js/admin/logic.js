@@ -33,15 +33,16 @@ const listLabels = {
     'list7': { label: 'فیلد ۷', icon: 'list' },
     'list8': { label: 'فیلد ۸', icon: 'list' },
     'list9': { label: 'فیلد ۹', icon: 'list' },
-    'list10': { label: 'فیلد ۱۰', icon: 'list' },
-    'locations': { label: 'آدرس‌های انبار (General)', icon: 'map-pin' }
+    'list10': { label: 'فیلد ۱۰', icon: 'list' }
 };
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: هوک منطق اصلی]
 // این تابع تمام لاجیک را کپسوله کرده و خروجی‌های لازم برای View را برمی‌گرداند.
 // ----------------------------------------------------------------------------------------------------
-window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
+window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate, scope = 'parts', externalConfig = null }) => {
+    const isProjectScope = scope === 'projects';
+    const configUrl = isProjectScope ? '/settings/config?scope=projects' : '/settings/config';
     
     // ------------------------------------------------------------------------------------------------
     // [تگ: مدیریت وضعیت (State)]
@@ -60,6 +61,7 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     // [۰.۲.۱۱] انتخاب آیکون دسته یا هر لیست داخل دسته (scope: 'category' | 'list')
     const [iconPicker, setIconPicker] = useState({ open: false, scope: 'category', listName: '' });
     const [inputValue, setInputValue] = useState('');
+    const [prefixError, setPrefixError] = useState('');
 
     // [۰.۱۹۶] Drag & Drop مشترک: آینهٔ وضعیت برای خواندن تازه‌ترین مقدار داخل رویدادها
     const configRef = useRef(config);
@@ -77,16 +79,23 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     // دریافت تنظیمات اولیه و مرتب‌سازی دسته‌ها.
     // ------------------------------------------------------------------------------------------------
     useEffect(() => {
+        setPrefixError('');
         if (globalConfig && Object.keys(globalConfig).length > 0) {
             setConfig(globalConfig);
-            const keys = Object.keys(globalConfig);
+            // General فقط اعشار دلار را دارد که در پنل سرور مدیریت می‌شود؛
+            // آدرس‌ها پس از مهاجرت در تب انبارها هستند.
+            const keys = Object.keys(globalConfig).filter(key => isProjectScope || key !== 'General');
             // مرتب‌سازی کلیدها بر اساس فیلد priority به صورت نزولی
             const sorted = keys.sort((a, b) => (globalConfig[b].priority || 0) - (globalConfig[a].priority || 0));
             setSortedKeys(sorted);
-            // انتخاب اولین دسته در صورتی که هیچ دسته‌ای انتخاب نشده باشد
-            if (!selectedType && sorted.length > 0) setSelectedType(sorted[0]);
+            // هنگام تغییر گروه قطعات/پروژه‌ها، دستهٔ گروه قبلی نباید انتخاب بماند.
+            setSelectedType(previous => sorted.includes(previous) ? previous : (sorted[0] || null));
+        } else {
+            setConfig({});
+            setSortedKeys([]);
+            setSelectedType(null);
         }
-    }, [globalConfig]);
+    }, [globalConfig, scope]);
 
     // بروزرسانی آیکون‌ها
     if (typeof useLucide === 'function') {
@@ -108,7 +117,7 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     };
 
     const openDeleteCategoryModal = (key) => {
-        if (key === 'General') return notify.show('خطا', 'حذف تنظیمات عمومی مجاز نیست.', 'error');
+        if (!isProjectScope && key === 'General') return notify.show('خطا', 'حذف تنظیمات عمومی مجاز نیست.', 'error');
         setDeleteCategoryModal({ open: true, key });
     };
 
@@ -283,14 +292,20 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     // [تگ: عملیات ذخیره‌سازی]
     // ------------------------------------------------------------------------------------------------
     const handleSave = async () => {
+        if (prefixError) {
+            notify.show('پیشوند تکراری', prefixError, 'error');
+            return;
+        }
         if (await dialog.ask("ذخیره تنظیمات", "آیا از ذخیره تغییرات اطمینان دارید؟", "warning")) {
             try { 
-                const { ok, data } = await fetchAPI('/settings/config', { method: 'POST', body: config }); 
+                const { ok, data } = await fetchAPI(configUrl, { method: 'POST', body: config });
                 // [۰.۱۸۴] تایید فقط با success خودِ سرور
                 if (ok && data && data.success === true) { 
+                    setPrefixError('');
                     onConfigUpdate(config); 
                     notify.show('موفقیت', "تنظیمات ذخیره شد.", 'success'); 
                 } else {
+                    if (data && data.field === 'prefix') setPrefixError(data.error || 'پیشوند معتبر نیست.');
                     notify.show('ذخیره انجام نشد', (data && (data.error || data.message)) || 'سرور ذخیرهٔ تنظیمات را تایید نکرد.', 'error');
                 } 
             } catch (e) { 
@@ -311,13 +326,15 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
             const newConfig = { ...config }; 
             delete newConfig[keyToDelete];
             
-            const { ok } = await fetchAPI('/settings/config', { method: 'POST', body: newConfig });
+            const { ok, data } = await fetchAPI(configUrl, { method: 'POST', body: newConfig });
             if (ok) { 
                 setConfig(newConfig); 
                 setSortedKeys(sortedKeys.filter(k => k !== keyToDelete)); 
                 if (selectedType === keyToDelete) setSelectedType(sortedKeys[0]); 
                 onConfigUpdate(newConfig); 
                 notify.show('موفقیت', 'حذف شد.', 'success'); 
+            } else {
+                notify.show('حذف انجام نشد', (data && data.error) || 'سرور حذف را تایید نکرد.', 'error');
             }
         } catch (e) { notify.show('خطا', 'مشکل سرور', 'error'); }
         setDeleteCategoryModal({ open: false, key: '' });
@@ -329,9 +346,10 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     const handleRenameSubmit = async (newVal) => {
         if (!newVal || newVal === renameModal.oldVal) return setRenameModal({ ...renameModal, open: false });
         try {
-            const { ok } = await fetchAPI('/settings/rename', { 
+            const { ok, data } = await fetchAPI('/settings/rename', {
                 method: 'POST', 
                 body: { 
+                    scope,
                     mode: renameModal.type, 
                     oldVal: renameModal.oldVal, 
                     newVal, 
@@ -339,6 +357,7 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
                     listName: renameModal.listName 
                 } 
             });
+            if (!ok && data && data.field === 'prefix') setPrefixError(data.error || 'پیشوند معتبر نیست.');
             
             if (ok) {
                 notify.show('موفقیت', 'تغییر نام انجام شد.', 'success');
@@ -371,30 +390,30 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
 
     const handleAddCategorySubmit = async (newVal) => {
         if (!newVal || config[newVal]) return setAddCategoryModal(false);
-        
-        const newConfig = { ...config, 
-            [newVal]: { 
-            label: newVal, icon: 'box', 
-            tolerances: [],
-            units: [], packages: [], techs: [], paramOptions: [], 
+        const prefix = window.AdminCategoryUtils.nextCategoryPrefix(newVal, config, externalConfig);
+        if (!prefix) { setPrefixError('برای دستهٔ جدید یک پیشوند سه کاراکتری یکتا در دسترس نیست.'); return; }
+        const newConfig = { ...config, [newVal]: {
+            label: newVal, icon: isProjectScope ? 'briefcase' : 'box', tolerances: [], fields: {},
+            units: [], packages: [], techs: [], paramOptions: [],
             list5: [], list6: [], list7: [], list8: [], list9: [], list10: [],
-            paramLabel: 'Parameter', priority: 0, prefix: 'PRT' 
+            paramLabel: 'Parameter', priority: 0, prefix
         }};
         
         try { 
-            const { ok } = await fetchAPI('/settings/config', { method: 'POST', body: newConfig }); 
-            if (ok) { 
-                setConfig(newConfig); 
-                onConfigUpdate(newConfig); 
-                setSortedKeys([...sortedKeys, newVal]); 
-                setSelectedType(newVal); 
-                notify.show('موفقیت', 'اضافه شد.', 'success'); 
+            const { ok, data } = await fetchAPI(configUrl, { method: 'POST', body: newConfig });
+            if (ok && data?.success === true) {
+                setPrefixError(''); setConfig(newConfig); onConfigUpdate(newConfig);
+                setSortedKeys([...sortedKeys, newVal]); setSelectedType(newVal);
+                notify.show('موفقیت', 'اضافه شد.', 'success');
+            } else {
+                if (data?.field === 'prefix') setPrefixError(data.error || 'پیشوند تکراری است.');
+                notify.show('اضافه نشد', data?.error || 'سرور دسته را تایید نکرد.', 'error');
             } 
-        } catch(e){}
+        } catch(e){ notify.show('خطا', 'مشکل شبکه', 'error'); }
         setAddCategoryModal(false);
     };
     
-    const baseListKeys = selectedType ? Object.keys(listLabels).filter(key => (selectedType === 'General' ? key === 'locations' : key !== 'locations')) : [];
+    const baseListKeys = selectedType ? Object.keys(listLabels).filter(key => key !== 'locations') : [];
     const savedFieldOrder = (selectedType && Array.isArray(config[selectedType]?.fieldOrder)) ? config[selectedType].fieldOrder : [];
     const listKeys = [
         ...savedFieldOrder.filter(k => baseListKeys.includes(k)),
@@ -421,9 +440,10 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     // و برنامه هم آن‌ها را بخشی از پیشوند نمی‌شناسد؛ بقیهٔ کاراکترها دست‌نخورده می‌مانند.
     const handlePrefixChange = (val) => {
         if (!selectedType) return;
-        const newConfig = { ...config };
-        newConfig[selectedType].prefix = String(val || "")
+        const prefix = String(val || "")
             .replace(/[\s\-.]+/g, "").toUpperCase().substring(0, 3);
+        const newConfig = { ...config, [selectedType]: { ...config[selectedType], prefix } };
+        setPrefixError(window.AdminCategoryUtils.prefixConflict(newConfig, selectedType, prefix, externalConfig));
         setConfig(newConfig);
     };
 
@@ -442,6 +462,7 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
         deleteCategoryModal,
         deleteItemModal, // اضافه شده
         inputValue,
+        prefixError,
         listLabels,
         listKeys,
 

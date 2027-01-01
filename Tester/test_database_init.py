@@ -4,6 +4,7 @@
 @brief تست ساخت جداول، مهاجرت ستون‌ها و کاربر ادمین اولیه (database.py)
 @note  با SQLite در حافظه اجرا می‌شود؛ به MySQL واقعی نیاز ندارد.
 """
+import json
 import os
 import sqlite3
 import sys
@@ -152,6 +153,12 @@ class DatabaseInitTest(unittest.TestCase):
         database.init_db()
         row = self.db.raw.execute("SELECT COUNT(*) FROM app_config WHERE `key`='component_config'").fetchone()[0]
         self.assertEqual(row, 1)
+        stored = json.loads(self.db.raw.execute(
+            "SELECT value FROM app_config WHERE `key`='component_config'").fetchone()[0])
+        self.assertNotIn('locations', stored['General'])
+        names = {row[0] for row in self.db.raw.execute(
+            "SELECT name FROM warehouse_locations").fetchall()}
+        self.assertIn('کشوی A1', names)
 
     def test_missing_columns_are_added(self):
         # جدول قدیمی بدون ستون‌های list5..list10

@@ -229,11 +229,12 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     useEffect(() => { if (typeof fetchAPI !== 'function') return; fetchAPI('/warehouses').then(res => { if (!res.ok || !Array.isArray(res.data)) return; setWarehouses(res.data); const preferred = res.data.find(w => w.is_default) || res.data[0]; setWarehouseId(prev => prev || (preferred ? preferred.id : "")); }).catch(() => {}); }, []);
     useEffect(() => { if (!warehouseId || typeof fetchAPI !== 'function') { setWarehouseLocations([]); return; } fetchAPI(`/warehouses/${warehouseId}/locations`).then(res => setWarehouseLocations(res.ok && Array.isArray(res.data) ? res.data.map(r => r.name) : [])).catch(() => setWarehouseLocations([])); }, [warehouseId]);
     const locationOptions = useMemo(() => {
-        const shared = globalConfig?.["General"]?.locations;
-        const options = [...(warehouseLocations.length > 0 ? warehouseLocations : (Array.isArray(shared) ? shared : []))];
+        // آدرس‌های قدیمی پس از مهاجرت در warehouse_locations هستند؛
+        // از فهرست مشترک General.locations دوباره استفاده نمی‌کنیم.
+        const options = [...warehouseLocations];
         if (formData.location && !options.includes(formData.location)) options.push(formData.location);
         return options;
-    }, [globalConfig, formData.location, warehouseLocations]);
+    }, [formData.location, warehouseLocations]);
 
     useLucide([filteredParts.length, formData.type, duplicates.length, mergeCandidates.length, activeFilterPopup, specConditions.length]);
 

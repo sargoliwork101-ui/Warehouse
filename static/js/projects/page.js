@@ -10,8 +10,8 @@
 // خودِ منطق در «projects/logic.js» است و دست‌نخورده مانده.
 // ====================================================================================================
 
-const ProjectsPage = ({ user, serverStatus, globalConfig }) => {
-    const logic = window.useProjectsLogic(user, serverStatus, globalConfig);
+const ProjectsPage = ({ user, serverStatus, globalConfig, projectConfig }) => {
+    const logic = window.useProjectsLogic(user, serverStatus, globalConfig, projectConfig);
 
     if (logic.view === 'list') {
         return window.renderProjectsList(logic);

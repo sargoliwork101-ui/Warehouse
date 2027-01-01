@@ -125,6 +125,192 @@ def _forbidden_users():
     return jsonify({"error": "دسترسی مدیریت کاربران لازم است."}), 403
 
 
+def _active_component_config(value):
+    """کپیِ تنظیمات فعال؛ کلید legacy آدرس فقط برای مهاجرت در DB می‌ماند."""
+    from copy import deepcopy
+    if not isinstance(value, dict):
+        return value
+    result = deepcopy(value)
+    general = result.get('General')
+    if isinstance(general, dict):
+        general.pop('locations', None)
+    return result
+
+
+def _stored_component_config(cursor):
+    """تنظیمات قطعه را برای بررسی یکتایی پیشوند بین دو گروه می‌خواند."""
+    from copy import deepcopy
+
+    cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
+    row = cursor.fetchone()
+    raw = row.get('value') if isinstance(row, dict) else (row[0] if row else None)
+    try:
+        stored = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        stored = {}
+    result = deepcopy(config.DEFAULT_COMPONENT_CONFIG)
+    if isinstance(stored, dict):
+        result.update(stored)
+    return result
+
+
+def _project_config_error(message, field='prefix', status=400):
+    return jsonify({'success': False, 'error': message, 'field': field}), status
+
+
+def _validate_project_config(value):
+    if not isinstance(value, dict):
+        return _project_config_error('تنظیمات دسته‌های پروژه معتبر نیست.', 'config')
+    from server.core.project_categories import prefix_text
+    for category, settings in value.items():
+        if not isinstance(category, str) or not category.strip() or not isinstance(settings, dict):
+            return _project_config_error('نام یا تنظیمات دستهٔ پروژه معتبر نیست.', 'category')
+        prefix = prefix_text(settings.get('prefix'))
+        if len(prefix) != 3 or any(ch.isspace() or ch in '-.' for ch in prefix):
+            return _project_config_error(
+                f'پیشوند دستهٔ «{category}» باید سه کاراکتر بدون فاصله، خط تیره یا نقطه باشد.',
+                'prefix',
+            )
+    return None
+
+
+def _rewrite_project_prefixes(cursor, old_config, new_config):
+    """با تغییر پیشوند، فقط کدهای همان دسته و نه رقم پایانی را عوض می‌کند."""
+    from server.core.project_categories import code_with_prefix, prefix_text
+    from server.core.project_codes import find_code_owner
+
+    for category, old_settings in (old_config or {}).items():
+        if category not in (new_config or {}) or not isinstance(old_settings, dict):
+            continue
+        new_settings = new_config[category]
+        if not isinstance(new_settings, dict):
+            continue
+        old_prefix = prefix_text(old_settings.get('prefix'))
+        new_prefix = prefix_text(new_settings.get('prefix'))
+        if not old_prefix or not new_prefix or old_prefix == new_prefix or len(new_prefix) != 3:
+            continue
+        cursor.execute("SELECT id, code FROM projects WHERE category = %s", (category,))
+        for row in cursor.fetchall() or []:
+            project_id = row['id'] if isinstance(row, dict) else row[0]
+            old_code = row.get('code') if isinstance(row, dict) else row[1]
+            if not old_code:
+                continue
+            # کدِ رکوردهای legacy ممکن است پیشوند دستهٔ دیگری داشته باشد؛
+            # چون خود ردیف داخل همین دسته است، هنگام تغییر پیشوند دسته
+            # فقط نه رقم پایانی را نگه می‌داریم و پیشوند را اصلاح می‌کنیم.
+            new_code = code_with_prefix(old_code, new_prefix)
+            if not new_code or new_code == old_code:
+                continue
+            owner = find_code_owner(cursor, new_code, project_id=project_id)
+            if owner:
+                return {'field': 'code', 'error': owner}
+            cursor.execute("UPDATE projects SET code = %s WHERE id = %s", (new_code, project_id))
+    return None
+
+
+def _rename_project_settings(data):
+    """تغییر نام دسته/آیتم پروژه در همان `/api/settings/rename` موجود."""
+    from server.core.project_categories import (
+        load_project_config, parse_attributes, save_project_config,
+    )
+
+    mode = data.get('mode')
+    old_val = data.get('oldVal')
+    new_val = data.get('newVal')
+    category = data.get('category')
+    list_name = data.get('listName')
+    if not old_val or not new_val:
+        return jsonify({'error': 'مقادیر نمی‌توانند خالی باشند'}), 400
+    conn = database.get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        conn.start_transaction()
+        value = load_project_config(cursor)
+        if mode == 'category':
+            if old_val not in value:
+                conn.rollback()
+                return jsonify({'error': 'دسته یافت نشد'}), 404
+            if new_val in value:
+                conn.rollback()
+                return jsonify({'error': 'دسته جدید از قبل وجود دارد', 'field': 'category'}), 400
+            value[new_val] = value.pop(old_val)
+            value[new_val]['label'] = new_val
+            cursor.execute("UPDATE projects SET category = %s WHERE category = %s", (new_val, old_val))
+        elif mode == 'item':
+            if category not in value or not isinstance(value[category].get(list_name), list):
+                conn.rollback()
+                return jsonify({'error': 'دسته یا لیست یافت نشد'}), 404
+            target_list = value[category][list_name]
+            if old_val not in target_list:
+                conn.rollback()
+                return jsonify({'error': 'آیتم یافت نشد'}), 404
+            target_list[target_list.index(old_val)] = new_val
+            cursor.execute("SELECT id, attributes FROM projects WHERE category = %s", (category,))
+            for row in cursor.fetchall() or []:
+                attributes = parse_attributes(row.get('attributes'))
+                if attributes.get(list_name) != old_val:
+                    continue
+                attributes[list_name] = new_val
+                cursor.execute(
+                    "UPDATE projects SET attributes = %s WHERE id = %s",
+                    (json.dumps(attributes, ensure_ascii=False), row['id']),
+                )
+        else:
+            conn.rollback()
+            return jsonify({'error': 'حالت تغییر نام نامعتبر است'}), 400
+        save_project_config(cursor, value)
+        conn.commit()
+        return jsonify({'success': True})
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def _save_project_config(value):
+    from server.core.project_categories import (
+        load_project_config, save_project_config, validate_global_prefixes,
+    )
+
+    invalid = _validate_project_config(value)
+    if invalid:
+        return invalid
+    conn = database.get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        conn.start_transaction()
+        old_value = load_project_config(cursor)
+        parts_value = _stored_component_config(cursor)
+        conflict = validate_global_prefixes(parts_value, value)
+        if conflict:
+            conn.rollback()
+            return _project_config_error(conflict['error'], conflict['field'], 409)
+        # حذف دسته‌ای که هنوز پروژه دارد، ردیف‌ها را بی‌دسته رها نمی‌کند.
+        for category in set(old_value) - set(value):
+            cursor.execute("SELECT id FROM projects WHERE category = %s LIMIT 1", (category,))
+            if cursor.fetchone():
+                conn.rollback()
+                return _project_config_error(
+                    f'دستهٔ «{category}» هنوز پروژه دارد؛ ابتدا دستهٔ پروژه‌ها را تغییر دهید.',
+                    'category', 409,
+                )
+        rewrite_error = _rewrite_project_prefixes(cursor, old_value, value)
+        if rewrite_error:
+            conn.rollback()
+            return _project_config_error(rewrite_error['error'], rewrite_error['field'], 409)
+        save_project_config(cursor, value)
+        conn.commit()
+        return jsonify({'success': True})
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+
 def register_admin_routes(app, server_state):
     @app.route('/api/users', methods=['GET'])
     def get_users():
@@ -293,6 +479,15 @@ def register_admin_routes(app, server_state):
 
     @app.route('/api/settings/config', methods=['GET'])
     def get_config():
+        if request.args.get('scope') == 'projects':
+            from server.core.project_categories import load_project_config
+            conn = database.get_db_connection()
+            cursor = conn.cursor(dictionary=True)
+            try:
+                return jsonify(load_project_config(cursor))
+            finally:
+                cursor.close()
+                conn.close()
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
@@ -305,8 +500,8 @@ def register_admin_routes(app, server_state):
                 general = stored_config.get('General')
                 if isinstance(general, dict):
                     general.setdefault('usd_decimal_places', config.DEFAULT_ENTRY_USD_DECIMAL_PLACES)
-                return jsonify(stored_config)
-            return jsonify(config.DEFAULT_COMPONENT_CONFIG)
+                return jsonify(_active_component_config(stored_config))
+            return jsonify(_active_component_config(config.DEFAULT_COMPONENT_CONFIG))
         finally:
             cursor.close()
             conn.close()
@@ -318,16 +513,37 @@ def register_admin_routes(app, server_state):
     @app.route('/api/settings/config', methods=['POST'])
     def save_config():
         try:
-            new_config = request.json
+            payload = request.get_json(silent=True)
+            scope = request.args.get('scope')
+            new_config = payload
+            # هم query scope و هم wrapperِ `{scope, config}` برای کلاینت‌های تست/قدیمی
+            # پذیرفته می‌شود؛ بدنهٔ خام تنظیمات قطعه بدون تغییر می‌ماند.
+            if isinstance(payload, dict) and 'scope' in payload and 'config' in payload:
+                scope = payload.get('scope') or scope
+                new_config = payload.get('config')
+            scope = scope or 'parts'
+            if scope not in ('parts', 'projects'):
+                return jsonify({'error': 'گروه تنظیمات نامعتبر است', 'field': 'scope'}), 400
+            if scope == 'projects':
+                return _save_project_config(new_config)
+            if not isinstance(new_config, dict):
+                return jsonify({'error': 'تنظیمات ارسالی معتبر نیست.', 'field': 'config'}), 400
             try:
                 _normalize_entry_usd_decimal_places(new_config)
             except ValueError as exc:
-                return jsonify({'error': str(exc)}), 400
+                return jsonify({'error': str(exc), 'field': 'config'}), 400
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
             try:
+                from server.core.project_categories import load_project_config, validate_global_prefixes
+                project_value = load_project_config(cursor)
+                conflict = validate_global_prefixes(new_config, project_value)
+                if conflict:
+                    conn.rollback()
+                    return _project_config_error(conflict['error'], conflict['field'], 409)
                 cursor.execute("SELECT `value` FROM app_config WHERE `key` = 'component_config'")
                 old_row = cursor.fetchone()
+                old_config = {}
                 if old_row:
                     old_config = json.loads(old_row['value'])
                     # کلاینت‌های قدیمی ممکن است هنوز فیلد جدید را نفرستند؛
@@ -346,6 +562,24 @@ def register_admin_routes(app, server_state):
                                 # [۰.۲.۱۸] پیشوند می‌تواند «_» یا «%» داشته باشد؛ بدون ESCAPE،
                                 # الگوی LIKE کدهای دسته‌های دیگر را هم عوض می‌کرد.
                                 like_pattern = f"{_like_escape(old_prefix)}%"
+                                # پیش از هر آپدیت، کدهای حاصل را در هر دو جدول
+                                # بررسی می‌کنیم؛ ایندکس یکتای parts به‌تنهایی
+                                # نمی‌تواند برخورد با projects را متوقف کند.
+                                from server.core.project_codes import find_code_owner
+                                cursor.execute(
+                                    "SELECT id, part_code FROM parts WHERE type = %s AND part_code LIKE %s ESCAPE '='",
+                                    (category, like_pattern),
+                                )
+                                for part_row in cursor.fetchall() or []:
+                                    part_id = part_row['id'] if isinstance(part_row, dict) else part_row[0]
+                                    old_code = part_row.get('part_code') if isinstance(part_row, dict) else part_row[1]
+                                    if not old_code:
+                                        continue
+                                    new_code = f"{new_prefix}{old_code[len(old_prefix):]}"
+                                    owner = find_code_owner(cursor, new_code, part_id=part_id)
+                                    if owner:
+                                        conn.rollback()
+                                        return _project_config_error(owner, 'code', 409)
                                 cursor.execute(
                                     "UPDATE parts SET part_code = CONCAT(%s, SUBSTR(part_code, %s)) WHERE type = %s AND part_code LIKE %s ESCAPE '='",
                                     (new_prefix, len(old_prefix) + 1, category, like_pattern)
@@ -354,6 +588,13 @@ def register_admin_routes(app, server_state):
                                     "UPDATE purchase_log SET part_code = CONCAT(%s, SUBSTR(part_code, %s)) WHERE type = %s AND part_code LIKE %s ESCAPE '='",
                                     (new_prefix, len(old_prefix) + 1, category, like_pattern)
                                 )
+
+                # هر آدرس legacy که در config قبلی یا payload مانده باشد، ابتدا
+                # به انبار منتقل و سپس از JSON فعال حذف می‌شود. دو منبع جدا
+                # انتقال می‌یابند تا حذف فهرست از کلاینت قدیمی، آدرس‌ها را از بین نبرد.
+                from server.core.warehouses import retire_general_locations
+                retire_general_locations(cursor, old_config)
+                retire_general_locations(cursor, new_config)
 
                 # استفاده از ON DUPLICATE KEY UPDATE در MySQL برای شبیه‌سازی Replace
                 cursor.execute(
@@ -378,6 +619,12 @@ def register_admin_routes(app, server_state):
             d = request.json
             mode = d.get('mode'); old_val = d.get('oldVal'); new_val = d.get('newVal'); category = d.get('category'); list_name = d.get('listName')
             if not old_val or not new_val: return jsonify({"error": "مقادیر نمی‌توانند خالی باشند"}), 400
+            if (d.get('scope') or request.args.get('scope')) == 'projects':
+                return _rename_project_settings(d)
+            # فهرست قدیمی آدرس دیگر بخشی از تنظیمات قطعات نیست. این درخواست
+            # نباید با تغییر متن آزاد parts.storage_location، دادهٔ انبار را عوض کند.
+            if mode == 'item' and category == 'General' and list_name == 'locations':
+                return jsonify({'error': 'آدرس‌ها از تب «انبارها» مدیریت می‌شوند؛ فهرست قدیمی General.locations بازنشسته شده است.'}), 400
 
             conn = database.get_db_connection()
             cursor = conn.cursor(dictionary=True)
@@ -389,6 +636,10 @@ def register_admin_routes(app, server_state):
                     conn.rollback()
                     return jsonify({"error": "خطا در بارگذاری تنظیمات"}), 500
                 config = json.loads(row['value'])
+                # هر تغییر نام دیگر تنظیمات هم، اگر کلید legacy هنوز مانده باشد،
+                # ابتدا آدرس‌های آن را به انبار منتقل می‌کند.
+                from server.core.warehouses import retire_general_locations
+                retire_general_locations(cursor, config)
 
                 affected_where = None
                 affected_params = ()
@@ -412,17 +663,12 @@ def register_admin_routes(app, server_state):
                         conn.rollback()
                         return jsonify({"error": "آیتم یافت نشد"}), 404
                     idx = target_list.index(old_val); target_list[idx] = new_val
-                    col_map = {'packages': 'package', 'techs': 'tech', 'locations': 'storage_location', 'paramOptions': 'watt'}
+                    col_map = {'packages': 'package', 'techs': 'tech', 'paramOptions': 'watt'}
                     if list_name in col_map:
                         db_col = col_map[list_name]
-                        if category == 'General' and list_name == 'locations':
-                            cursor.execute(f"UPDATE parts SET `{db_col}` = %s WHERE `{db_col}` = %s", (new_val, old_val))
-                            affected_where = f"`{db_col}` = %s"
-                            affected_params = (new_val,)
-                        else:
-                            cursor.execute(f"UPDATE parts SET `{db_col}` = %s WHERE `{db_col}` = %s AND type = %s", (new_val, old_val, category))
-                            affected_where = f"`{db_col}` = %s AND type = %s"
-                            affected_params = (new_val, category)
+                        cursor.execute(f"UPDATE parts SET `{db_col}` = %s WHERE `{db_col}` = %s AND type = %s", (new_val, old_val, category))
+                        affected_where = f"`{db_col}` = %s AND type = %s"
+                        affected_params = (new_val, category)
 
                 if affected_where:
                     cursor.execute(

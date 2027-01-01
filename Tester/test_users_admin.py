@@ -306,12 +306,15 @@ class UsersTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         config = response.get_json()
         self.assertEqual(config['General']['usd_decimal_places'], 3)
+        self.assertNotIn('locations', config['General'],
+                         'فهرست قدیمی آدرس نباید در قرارداد فعال تنظیمات برگردد')
 
         config['General']['usd_decimal_places'] = 2
         response = self.post('/api/settings/config', config)
         self.assertEqual(response.status_code, 200)
         saved = self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='component_config'").fetchone()[0]
         self.assertEqual(json.loads(saved)['General']['usd_decimal_places'], 2)
+        self.assertNotIn('locations', json.loads(saved)['General'])
         self.assertEqual(self.client.get('/api/settings/config', headers=self.headers).get_json()['General']['usd_decimal_places'], 2)
 
         # کلاینت قدیمی که این فیلد را نمی‌شناسد، مقدار ذخیره‌شده را پاک نمی‌کند.
@@ -319,6 +322,48 @@ class UsersTest(unittest.TestCase):
         legacy_config['General'].pop('usd_decimal_places')
         self.assertEqual(self.post('/api/settings/config', legacy_config).status_code, 200)
         self.assertEqual(self.client.get('/api/settings/config', headers=self.headers).get_json()['General']['usd_decimal_places'], 2)
+
+    def test_legacy_locations_are_moved_even_when_client_omits_them(self):
+        legacy = json.loads(json.dumps(DEFAULT_COMPONENT_CONFIG))
+        legacy['General']['locations'] = ['کشوی قدیمی']
+        self.db.raw.execute(
+            "UPDATE app_config SET `value`=? WHERE `key`='component_config'",
+            (json.dumps(legacy, ensure_ascii=False),),
+        )
+        self.db.commit()
+        config = json.loads(json.dumps(legacy))
+        config['General'].pop('locations')
+
+        response = self.post('/api/settings/config', config)
+        self.assertEqual(response.status_code, 200, response.get_json())
+        stored = json.loads(self.db.raw.execute(
+            "SELECT `value` FROM app_config WHERE `key`='component_config'").fetchone()[0])
+        self.assertNotIn('locations', stored['General'])
+        names = {row[0] for row in self.db.raw.execute(
+            "SELECT name FROM warehouse_locations").fetchall()}
+        self.assertIn('کشوی قدیمی', names)
+
+    def test_legacy_location_rename_cannot_rewrite_part_address(self):
+        legacy = json.loads(json.dumps(DEFAULT_COMPONENT_CONFIG))
+        legacy['General']['locations'] = ['کشوی قدیمی']
+        self.db.raw.execute(
+            "UPDATE app_config SET `value`=? WHERE `key`='component_config'",
+            (json.dumps(legacy, ensure_ascii=False),),
+        )
+        self.db.raw.execute(
+            "INSERT INTO parts (val, quantity, type, part_code, storage_location) "
+            "VALUES ('10k', 1, 'Resistor', 'RES000000001', 'کشوی قدیمی')"
+        )
+        self.db.commit()
+
+        response = self.post('/api/settings/rename', {
+            'mode': 'item', 'category': 'General', 'listName': 'locations',
+            'oldVal': 'کشوی قدیمی', 'newVal': 'کشوی جدید',
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.db.raw.execute(
+            "SELECT storage_location FROM parts WHERE part_code='RES000000001'").fetchone()[0],
+            'کشوی قدیمی')
 
     def test_usd_decimal_setting_rejects_invalid_values_without_saving(self):
         before = self.db.raw.execute("SELECT `value` FROM app_config WHERE `key`='component_config'").fetchone()[0]
