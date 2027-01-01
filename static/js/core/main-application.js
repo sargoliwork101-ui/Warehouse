@@ -442,7 +442,7 @@ const App = () => {
               <ErrorBoundary>
                 {activeTab === 'dashboard' && <DashboardPage setView={setActiveTab} user={user} hasPerm={hasPerm} licenseModules={licenseStatus ? licenseStatus.modules : null} />}
                 {activeTab === 'entry' && hasPerm('entry') && (hasLicenseModule('entry')
-                  ? <EntryPage setView={setActiveTab} serverStatus={serverStatus} user={user} globalConfig={globalConfig} />
+                  ? <EntryPage setView={setActiveTab} serverStatus={serverStatus} user={user} globalConfig={globalConfig} projectConfig={projectConfig} />
                   : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="entry" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {activeTab === 'withdraw' && hasPerm('withdraw') && (hasLicenseModule('withdraw')
                   ? <WithdrawPage user={user} serverStatus={serverStatus} />

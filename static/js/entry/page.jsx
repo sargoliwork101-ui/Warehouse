@@ -25,6 +25,7 @@ const EntryPage = (props) => {
     const listScrollRef = useRef(null);
     const newPartRowRef = useRef(null);
     const dialog = useDialog();
+    const notify = useNotify();
 
     // حالت مقایسهٔ قطعه‌ها (هوک و اجزای مشترک در core/parts-compare.jsx)
     const compare = window.usePartsCompare();
@@ -92,7 +93,7 @@ const EntryPage = (props) => {
         if (hasMoreParts) loadMoreParts();
     }, [renderLimit, visibleParts.length, renderStep, hasMoreParts, loadMoreParts]);
     // [۰.۱۹۷] همان کادر جست‌وجو پروژه‌ها را هم پیدا می‌کند؛ ورود محصول از همین صفحه انجام می‌شود.
-    const projectEntry = window.useProjectEntry({ tokens: entrySearchTokens, codeFilter });
+    const projectEntry = window.useProjectEntry({ tokens: entrySearchTokens, codeFilter, projectConfig: props.projectConfig, notify });
 
     // بارگذاری خودکار ۱۰۰ تای بعدی فقط از اسکرول داخلی لیست قطعات داخل کارت.
     useEffect(() => {
@@ -112,7 +113,7 @@ const EntryPage = (props) => {
     }, [hasMoreParts, renderLimit, visibleParts.length, handleNeedMoreRows]);
 
     // بازآفرینی آیکون‌های داخل صفحهٔ بازشونده و ردیف‌های تازه‌بارگذاری‌شدهٔ SQL.
-    useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length, renderedParts.length, compareMode, compareParts.length, showCompare]);
+    useLucide([isFormOpen, formData.id, duplicates.length, formData.purchase_links.length, renderedParts.length, compareMode, compareParts.length, showCompare, projectEntry.rows.length]);
 
     const openNewPartOverlay = useCallback(() => {
         resetForm(true);
@@ -418,7 +419,8 @@ const EntryPage = (props) => {
 
                                 <div ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1 min-h-0" onScroll={handleListScroll}>
                                 <div className="entry-list-rows p-2 space-y-0.5">
-                                    <window.EntryProjectRows rows={projectEntry.rows} warehouses={warehouseOptions} onReceive={projectEntry.receive} />
+                                    <window.EntryProjectRows rows={projectEntry.rows} warehouses={warehouseOptions} onReceive={projectEntry.receive}
+                                        onDuplicate={projectEntry.duplicate} onDelete={projectEntry.remove} onChanged={projectEntry.refresh} projectConfig={props.projectConfig} globalConfig={globalConfig} serverStatus={serverStatus} />
                                     {renderedParts.length > 0 ? (
                                         renderedParts.map(p => {
                                             const pCode = getPartCode(p, globalConfig);

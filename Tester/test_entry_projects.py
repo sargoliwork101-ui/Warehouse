@@ -6,9 +6,11 @@
        نمی‌شود، و هر ورود یک سند در `product_moves` می‌گذارد. موجودی محصول در فاز ۱ هنوز
        یک عدد کل است (تفکیک انبار کار فاز ۲ است).
 """
+import json
 import unittest
 
 from server.core import product_stock
+from server.core import usd_sources as usd_services
 from test_integration_flows import FlowBase
 
 
@@ -110,6 +112,88 @@ class ProductReceiptFlowTest(FlowBase):
                          'هیچ موجودی خودکار ساخته نمی‌شود')
 
 
+class ProjectEntryPriceFlowTest(FlowBase):
+    """قیمت ردیف پروژه از BOM فعلی سرور می‌آید، نه از عکس ذخیره‌شده."""
+
+    def setUp(self):
+        super().setUp()
+        self.assertEqual(self.add_part(qty=100, price='1000', usd_rate='100000').status_code, 200)
+        self.part_id = self.get('/api/parts').get_json()[0]['id']
+        self.child_id = self.create_project('زیرپروژهٔ ورودی').get_json()['id']
+        self.parent_id = self.create_project('مادر ورودی', description='توضیح مادر').get_json()['id']
+        self.save_details(self.child_id, [(self.part_id, 10)], [0.4])
+        self.save_details(self.parent_id, [(self.part_id, 5)], [0.2], [(self.child_id, 2)])
+        self.parent_code = next(row['code'] for row in self.get('/api/projects').get_json()
+                                if row['id'] == self.parent_id)
+        self._old_cache_rate = usd_services.USD_CACHE.get('price')
+        usd_services.USD_CACHE['price'] = 0
+        self.db.raw.execute(
+            "INSERT INTO app_config (`key`, `value`) VALUES ('last_usd_info', ?)",
+            (json.dumps({'price': 100000, 'date_str': '2026-12-28', 'updated_at': 1}),),
+        )
+        self.db.commit()
+
+    def tearDown(self):
+        usd_services.USD_CACHE['price'] = self._old_cache_rate
+        super().tearDown()
+
+    def save_details(self, project_id, bom, costs, components=()):
+        response = self.post('/api/projects/save_details', {
+            'project_id': project_id,
+            'bom': [{'part_id': part_id, 'required_qty': quantity} for part_id, quantity in bom],
+            'costs': [{'description': 'هزینهٔ جانبی', 'cost': cost} for cost in costs],
+            'conversion_rate': 0,
+            'part_profit': 0,
+            'total_price_usd': 0,
+            'total_count': 1,
+            'production_count': 1,
+            'components': [{'child_id': child_id, 'quantity': quantity} for child_id, quantity in components],
+        })
+        self.assertEqual(response.status_code, 200, response.get_json())
+
+    def search(self, rate='200000'):
+        suffix = f'&usd_rate={rate}' if rate is not None else ''
+        rows = self.get(f'/api/projects/search?q={self.parent_code}{suffix}').get_json()
+        return next(row for row in rows if row['id'] == self.parent_id)
+
+    def test_search_returns_full_bom_cost_in_usd_and_toman_from_server(self):
+        row = self.search()
+        # ۰.۰۵ قطعات مادر + ۰.۲ جانبی + ۲ × (۰.۱ قطعات فرزند + ۰.۴ جانبی) = ۱.۲۵
+        self.assertAlmostEqual(float(row['unit_cost_usd_live']), 1.25, places=6, msg=str(row))
+        self.assertAlmostEqual(float(row['parts_usd_live']), 0.05, places=6)
+        self.assertAlmostEqual(float(row['costs_usd_live']), 0.2, places=6)
+        self.assertAlmostEqual(float(row['subprojects_usd_live']), 1.0, places=6)
+        self.assertEqual(float(row['unit_cost_toman_live']), 250000.0)
+        self.assertEqual(float(row['usd_rate']), 200000.0)
+        self.assertEqual(row['description'], 'توضیح مادر')
+
+    def test_price_follows_part_price_without_rewriting_bom(self):
+        before = [{key: item[key] for key in ('bom_id', 'part_id', 'required_qty', 'sort_order')}
+                  for item in self.get(f'/api/projects/{self.parent_id}/details').get_json()['bom']]
+        self.assertEqual(self.add_part(id=self.part_id, qty=200, price='2000').status_code, 200)
+        row = self.search(rate='100000')
+        # قیمت تازهٔ قطعه: مادر ۰.۱ + ۰.۲ + ۲ × (۰.۲ + ۰.۴) = ۱.۵ دلار
+        self.assertAlmostEqual(float(row['unit_cost_usd_live']), 1.5, places=6, msg=str(row))
+        self.assertEqual(float(row['unit_cost_toman_live']), 150000.0)
+        after = [{key: item[key] for key in ('bom_id', 'part_id', 'required_qty', 'sort_order')}
+                 for item in self.get(f'/api/projects/{self.parent_id}/details').get_json()['bom']]
+        self.assertEqual(after, before, 'خواندن قیمت نباید BOM را بازنویسی کند')
+
+    def test_missing_rate_keeps_usd_price_and_waits_for_toman(self):
+        self.db.raw.execute("DELETE FROM app_config WHERE `key`='last_usd_info'")
+        self.db.commit()
+        usd_services.USD_CACHE['price'] = 0
+        row = self.search(rate=None)
+        self.assertAlmostEqual(float(row['unit_cost_usd_live']), 1.25, places=6)
+        self.assertIsNone(row['unit_cost_toman_live'])
+        self.assertIsNone(row['usd_rate'])
+
+    def test_invalid_rate_is_rejected(self):
+        response = self.get(f'/api/projects/search?q={self.parent_code}&usd_rate=0')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('نرخ دلار', response.get_json()['error'])
+
+
 class EntryProjectsStructureTest(unittest.TestCase):
     """قفل ساختاری: یک فرم ورود برای قطعه و محصول، با ردیف پروژهٔ رنگ‌متفاوت"""
 
@@ -140,6 +224,20 @@ class EntryProjectsStructureTest(unittest.TestCase):
         self.assertIn('/static/js/entry/project-receive.js', self.read('index.html'))
         self.assertIn('static/compiled/entry/project-receive.js',
                       self.read('requirements/offline-assets.txt'))
+
+    def test_project_rows_use_server_prices_and_all_row_actions(self):
+        source = self.read('static/js/entry/project-receive.js')
+        for token in ('unit_cost_usd_live', 'unit_cost_toman_live', 'data-project-price-toman',
+                      'data-project-price-usd', 'onDuplicate', 'onDelete', 'EntryProjectEditor'):
+            self.assertIn(token, source)
+        self.assertIn('aria-label={`ویرایش پروژه', source)
+        self.assertIn('aria-label={`کپی پروژه', source)
+        self.assertIn('aria-label={`حذف پروژه', source)
+        self.assertNotIn('unit_cost_usd_live *', source, 'محاسبهٔ قیمت نباید در مرورگر انجام شود')
+
+    def test_project_editor_is_registered_offline(self):
+        self.assertIn('/static/js/entry/project-editor.jsx', self.read('index.html'))
+        self.assertIn('static/compiled/entry/project-editor.js', self.read('requirements/offline-assets.txt'))
 
     def test_product_total_stays_one_number_in_lists(self):
         """[۰.۱۹۸] با آمدن تفکیک انبار، عدد کل محصول هنوز یک عدد است و لیست همان را می‌خواند."""

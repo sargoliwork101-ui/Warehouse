@@ -11,9 +11,11 @@
 
 
 import json
+import math
 import time
 from flask import jsonify, request, send_file
 import server.core.warehouse_stock as warehouse_stock
+from server.core import usd_sources as usd_services
 from server.core.warehouses import resolve_entry_warehouse
 from server.core.purchase_excel import build_purchase_xlsx
 
@@ -31,6 +33,46 @@ from server.core.project_rollup import compute_project_costs, validate_component
 from server.core import product_stock
 from server.core.product_stock import add_receipt, breakdown as product_breakdown, list_moves, load_stock, project_stock
 from server.routes.routes_common import current_username, get_current_jalali_date
+
+
+def _valid_project_usd_rate(value):
+    """نرخ دلار معتبر؛ صفر به معنای «نرخ در دسترس نیست» است، نه نرخ ساختگی ۱۰۰."""
+    try:
+        rate = float(str(value).replace(',', ''))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(rate) or rate <= 0 or rate > 1_000_000_000:
+        return None
+    return rate
+
+
+def _project_search_usd_rate(cursor, raw_rate=None):
+    """نرخ را فقط از ورودی معتبر یا کش/آخرین نرخ ذخیره‌شدهٔ سرور می‌خواند.
+
+    جست‌وجوی صفحهٔ ورود نباید با هر کلیدواژه به اینترنت متصل شود. اگر نرخ واقعی
+    موجود نباشد، قیمت تومانی را `None` برمی‌گردانیم تا رابط کاربری منتظر بماند.
+    """
+    if raw_rate not in (None, ''):
+        rate = _valid_project_usd_rate(raw_rate)
+        if rate is None:
+            return 0, 'نرخ دلار نامعتبر است؛ یک عدد مثبت وارد کنید.'
+        return rate, None
+
+    cached_rate = _valid_project_usd_rate(usd_services.USD_CACHE.get('price') or 0)
+    if cached_rate:
+        return cached_rate, None
+
+    # همان `last_usd_info` که سرویس نرخ دلار ذخیره می‌کند؛ بدون اتصال شبکه و بدون
+    # تغییر نرخ تاریخی خرید قطعات.
+    cursor.execute("SELECT `value` FROM app_config WHERE `key` = %s", ('last_usd_info',))
+    row = cursor.fetchone() or {}
+    raw_value = row.get('value') if isinstance(row, dict) else None
+    try:
+        saved = json.loads(raw_value or '{}')
+    except (TypeError, ValueError, json.JSONDecodeError):
+        saved = {}
+    rate = _valid_project_usd_rate((saved or {}).get('price') or 0)
+    return rate or 0, None
 
 
 def register_projects_routes(app, server_state):
@@ -77,7 +119,11 @@ def register_projects_routes(app, server_state):
 
     @app.route('/api/projects/search', methods=['GET'])
     def search_projects():
-        """جست‌وجوی پروژه‌ها با نام یا کد، برای ثبت ورود محصول از همان صفحهٔ ورود قطعه."""
+        """جست‌وجوی پروژه + بهای لحظه‌ای هر عدد، برای همان صفحهٔ ورود قطعه.
+
+        قیمت از BOM فعلی سرور (`compute_project_costs`) ساخته می‌شود؛ عکس
+        `projects.total_price_usd` و محاسبهٔ مرورگر مبنای نمایش نیست.
+        """
         query = str(request.args.get("q") or "").strip()
         try:
             limit = int(request.args.get("limit") or 12)
@@ -89,9 +135,12 @@ def register_projects_routes(app, server_state):
         conn = database.get_db_connection()
         cursor = conn.cursor(dictionary=True)
         try:
+            usd_rate, rate_error = _project_search_usd_rate(cursor, request.args.get('usd_rate'))
+            if rate_error:
+                return jsonify({'error': rate_error}), 400
             like = f"%{query}%"
             cursor.execute(
-                "SELECT p.id, p.name, p.code, COALESCE(ps.quantity, 0) AS quantity "
+                "SELECT p.id, p.name, p.code, p.description, COALESCE(ps.quantity, 0) AS quantity "
                 "FROM projects p LEFT JOIN product_stock ps ON ps.project_id = p.id "
                 "WHERE p.name LIKE %s OR UPPER(COALESCE(p.code, '')) LIKE UPPER(%s) "
                 "ORDER BY (UPPER(COALESCE(p.code, '')) = UPPER(%s)) DESC, p.name ASC "
@@ -99,16 +148,30 @@ def register_projects_routes(app, server_state):
                 (like, like, query, limit),
             )
             rows = cursor.fetchall() or []
-            return jsonify([
-                {
-                    "id": int(row["id"]),
-                    "name": row.get("name") or "",
-                    "code": row.get("code") or "",
-                    "has_code": bool(row.get("code")),
-                    "quantity": int(row.get("quantity") or 0),
-                }
-                for row in rows
-            ])
+            live_costs = compute_project_costs(cursor)
+            result = []
+            for row in rows:
+                project_id = int(row['id'])
+                live = live_costs.get(project_id, {})
+                unit_usd = round(float(live.get('unit_usd', 0.0)), 6)
+                # تبدیل تومان هم در سرور انجام می‌شود. نبود نرخ واقعی، عدد ساختگی
+                # نمی‌سازد و رابط کاربری متن انتظار را نشان می‌دهد.
+                unit_toman = round(unit_usd * usd_rate, 2) if usd_rate > 0 else None
+                result.append({
+                    'id': project_id,
+                    'name': row.get('name') or '',
+                    'code': row.get('code') or '',
+                    'description': row.get('description') or '',
+                    'has_code': bool(row.get('code')),
+                    'quantity': int(row.get('quantity') or 0),
+                    'parts_usd_live': round(float(live.get('parts_usd', 0.0)), 6),
+                    'costs_usd_live': round(float(live.get('costs_usd', 0.0)), 6),
+                    'subprojects_usd_live': round(float(live.get('subprojects_usd', 0.0)), 6),
+                    'unit_cost_usd_live': unit_usd,
+                    'unit_cost_toman_live': unit_toman,
+                    'usd_rate': round(usd_rate, 2) if usd_rate > 0 else None,
+                })
+            return jsonify(result)
         finally:
             cursor.close(); conn.close()
 

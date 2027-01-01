@@ -2,21 +2,25 @@
 // نسخه: 0.2.24
 // فایل: entry/project-receive.js
 //
-// توضیحات کلی ماژول:
-// «ورود محصول از همان صفحهٔ ورود قطعه» (فاز ۱).
-// تا ۰.۱۹۶ ورود محصول فقط از کارت پروژه در صفحهٔ مدیریت پروژه‌ها ممکن بود؛ حالا همان کادر
-// جست‌وجوی صفحهٔ ورود، هم قطعه و هم پروژه را با «نام یا کد» پیدا می‌کند و ردیف پروژه در
-// همان فهرست با پس‌زمینهٔ متفاوت (نیلی، هم‌خانوادهٔ تم) نشان داده می‌شود.
-//   • کد پروژه فقط در صفحهٔ مدیریت پروژه‌ها تعیین می‌شود؛ این‌جا فقط تعداد و انبار وارد می‌شود.
-//   • سند ورود همان اندپوینت محصول است (`POST /api/projects/<id>/stock_in`) و نام انبار در
-//     متن سند می‌آید. موجودی محصول هنوز یک عدد کل است (تفکیک انبار در فاز ۲).
-//   • هیچ موجودی خودکار ساخته نمی‌شود؛ فقط با ثبت خود کاربر (قانون ۱۶).
+// ردیف پروژه در همان فهرست ورود قطعه؛ قیمت هر عدد از پاسخ سرور می‌آید.
+// جست‌وجو، ورود محصول، ویرایش، کپی و حذف همان قابلیت‌های ردیف قطعه را دارند.
+// این فایل هیچ محاسبهٔ قیمتی در مرورگر انجام نمی‌دهد و BOM را تغییر نمی‌دهد.
 // ====================================================================================================
 
-window.useProjectEntry = ({ tokens = [], codeFilter = '', notify } = {}) => {
-    const { useState, useEffect, useMemo } = React;
+window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig } = {}) => {
+    const { useState, useEffect, useMemo, useCallback } = React;
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
+    const dialog = window.useDialog ? window.useDialog() : {
+        ask: (title, message) => Promise.resolve(typeof window.confirm === 'function' ? window.confirm(`${title}\n\n${message}`) : false),
+    };
+    const notifyApi = notify || (window.useNotify ? window.useNotify() : { show: (title, message) => console.log(title, message) });
+    // نرخ انتخابی کاربر فقط به عنوان ورودی به سرور فرستاده می‌شود؛ قیمت در سرور حساب می‌شود.
+    const manualUsd = window.useManualUsd ? window.useManualUsd(() => {}) : { selection: null };
+    const lastUsd = window.readLastUsdInfo ? window.readLastUsdInfo() : null;
+    const selectedRate = Number(manualUsd.selection?.price || (lastUsd && lastUsd.price) || 0);
+    const refresh = useCallback(() => setReloadKey(value => value + 1), []);
 
     // عبارت جست‌وجو: اولین شرط متنی (نام/کد/مشخصات/توضیحات) یا فیلتر کد
     const query = useMemo(() => {
@@ -31,7 +35,9 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify } = {}) => {
         const timer = setTimeout(async () => {
             setLoading(true);
             try {
-                const { ok, data } = await window.fetchAPI(`/projects/search?q=${encodeURIComponent(query)}`);
+                const rateQuery = Number.isFinite(selectedRate) && selectedRate > 0
+                    ? `&usd_rate=${encodeURIComponent(String(selectedRate))}` : '';
+                const { ok, data } = await window.fetchAPI(`/projects/search?q=${encodeURIComponent(query)}${rateQuery}`);
                 if (cancelled) return;
                 setRows(ok && Array.isArray(data) ? data : []);
             } catch (error) {
@@ -41,7 +47,7 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify } = {}) => {
             }
         }, 250);
         return () => { cancelled = true; clearTimeout(timer); };
-    }, [query]);
+    }, [query, selectedRate, reloadKey]);
 
     // ثبت ورود محصول؛ تایید فقط از پاسخ سرور
     const receive = async (project, { quantity, warehouseId, note }) => {
@@ -49,35 +55,82 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify } = {}) => {
         if (!project) return { ok: false, error: 'پروژه انتخاب نشده است.' };
         if (!amount || amount <= 0) return { ok: false, error: 'تعداد باید عدد صحیح و بزرگ‌تر از صفر باشد.' };
         if (!project.has_code) return { ok: false, error: 'این پروژه کد محصول ندارد؛ اول در صفحهٔ مدیریت پروژه‌ها کدش را ثبت کنید.' };
-        const { ok, data } = await window.fetchAPI(`/projects/${project.id}/stock_in`, {
-            method: 'POST',
-            body: { quantity: amount, note, warehouse_id: warehouseId || null },
-        });
-        if (ok && data && data.success === true) {
-            setRows(previous => previous.map(row => (
-                row.id === project.id ? { ...row, quantity: data.stock_quantity } : row
-            )));
-            const place = data.warehouse && data.warehouse.name ? ` در انبار «${data.warehouse.name}»` : '';
-            if (notify && notify.show) {
-                notify.show('ثبت شد', `${amount} عدد${place} به موجودی «${project.name}» اضافه شد؛ موجودی فعلی: ${data.stock_quantity} عدد.`, 'success');
+        try {
+            const { ok, data } = await window.fetchAPI(`/projects/${project.id}/stock_in`, {
+                method: 'POST',
+                body: { quantity: amount, note, warehouse_id: warehouseId || null },
+            });
+            if (ok && data && data.success === true) {
+                setRows(previous => previous.map(row => (
+                    row.id === project.id ? { ...row, quantity: data.stock_quantity } : row
+                )));
+                const place = data.warehouse && data.warehouse.name ? ` در انبار «${data.warehouse.name}»` : '';
+                if (notifyApi && notifyApi.show) {
+                    notifyApi.show('ثبت شد', `${amount} عدد${place} به موجودی «${project.name}» اضافه شد؛ موجودی فعلی: ${data.stock_quantity} عدد.`, 'success');
+                }
+                return { ok: true, data };
             }
-            return { ok: true, data };
+            const message = (data && data.error) || 'ثبت ورود محصول انجام نشد.';
+            if (notifyApi && notifyApi.show) notifyApi.show('ثبت نشد', message, 'error');
+            return { ok: false, error: message };
+        } catch (error) {
+            const message = 'ارتباط با سرور برقرار نشد.';
+            if (notifyApi && notifyApi.show) notifyApi.show('ثبت نشد', message, 'error');
+            return { ok: false, error: message };
         }
-        const message = (data && data.error) || 'ثبت ورود محصول انجام نشد.';
-        if (notify && notify.show) notify.show('ثبت نشد', message, 'error');
-        return { ok: false, error: message };
     };
 
-    return { query, rows, loading, receive };
+    const duplicate = async (project) => {
+        if (!project) return { ok: false };
+        if (!await dialog.ask('کپی پروژه', 'آیا از ایجاد نسخه کپی از این پروژه و BOM آن مطمئن هستید؟')) return { ok: false, cancelled: true };
+        try {
+            const { ok, data } = await window.fetchAPI(`/projects/duplicate/${project.id}`, { method: 'POST' });
+            if (ok && data && data.success === true) {
+                refresh();
+                if (notifyApi && notifyApi.show) notifyApi.show('کپی شد', 'نسخهٔ کپی پروژه با BOM آن ساخته شد.', 'success');
+                return { ok: true, data };
+            }
+            const message = (data && data.error) || 'کپی پروژه انجام نشد.';
+            if (notifyApi && notifyApi.show) notifyApi.show('خطا', message, 'error');
+            return { ok: false, error: message };
+        } catch (error) {
+            if (notifyApi && notifyApi.show) notifyApi.show('خطا', 'ارتباط با سرور برقرار نشد.', 'error');
+            return { ok: false };
+        }
+    };
+
+    const remove = async (project) => {
+        if (!project) return { ok: false };
+        if (!await dialog.ask('حذف پروژه', 'آیا از حذف این پروژه و لیست BOM آن مطمئن هستید؟', 'danger')) return { ok: false, cancelled: true };
+        try {
+            const { ok, data } = await window.fetchAPI(`/projects/delete/${project.id}`, { method: 'DELETE' });
+            if (ok && data && data.success === true) {
+                refresh();
+                if (notifyApi && notifyApi.show) notifyApi.show('حذف شد', 'پروژه و BOM آن حذف گردید.', 'success');
+                return { ok: true, data };
+            }
+            const message = (data && data.error) || 'حذف پروژه انجام نشد.';
+            if (notifyApi && notifyApi.show) notifyApi.show('خطا', message, 'error');
+            return { ok: false, error: message };
+        } catch (error) {
+            if (notifyApi && notifyApi.show) notifyApi.show('خطا', 'ارتباط با سرور برقرار نشد.', 'error');
+            return { ok: false };
+        }
+    };
+
+    return { query, rows, loading, receive, duplicate, remove, refresh, projectConfig };
 };
 
-// ردیف‌های پروژه در همان فهرست قطعات؛ پس‌زمینهٔ متفاوت تا با یک نگاه معلوم باشد پروژه است
-window.EntryProjectRows = ({ rows = [], warehouses = [], onReceive }) => {
+// ردیف‌های پروژه در همان فهرست قطعات؛ ستون‌ها و عملیات هم‌خانوادهٔ ردیف قطعه‌اند.
+window.EntryProjectRows = ({
+    rows = [], warehouses = [], onReceive, onDuplicate, onDelete,
+    projectConfig = null, globalConfig = null, serverStatus = true, onChanged,
+}) => {
     const { useState } = React;
     const [openId, setOpenId] = useState(null);
+    const [editingId, setEditingId] = useState(null);
     const [drafts, setDrafts] = useState({});
 
-    if (!rows.length) return null;
     const draftOf = (id) => drafts[id] || { quantity: '', warehouseId: '', note: '' };
     const update = (id, patch) => setDrafts(previous => ({ ...previous, [id]: { ...draftOf(id), ...patch } }));
 
@@ -90,33 +143,50 @@ window.EntryProjectRows = ({ rows = [], warehouses = [], onReceive }) => {
         }
     };
 
+    const closeEditor = () => setEditingId(null);
+    const savedEditor = () => {
+        setEditingId(null);
+        if (onChanged) onChanged();
+    };
+
     return (
         <>
             {rows.map(project => {
                 const draft = draftOf(project.id);
                 const isOpen = String(openId) === String(project.id);
+                const tomanPrice = project.unit_cost_toman_live;
+                const usdPrice = project.unit_cost_usd_live;
+                const usdLabel = window.formatEntryUsdPrice
+                    ? window.formatEntryUsdPrice(usdPrice, globalConfig)
+                    : (usdPrice == null ? '—' : Number(usdPrice).toFixed(3));
                 return (
                     <div key={`project-row-${project.id}`} className="rounded-lg border border-indigo-500/25 bg-indigo-500/10 hover:bg-indigo-500/15 transition-all">
                         <div
                             data-testid="entry-project-row"
                             onClick={() => setOpenId(isOpen ? null : project.id)}
+                            onDoubleClick={event => {
+                                if (event.target.closest('button, a, input, select, textarea')) return;
+                                setEditingId(project.id);
+                            }}
                             className="grid grid-cols-12 gap-2 items-center py-1.5 px-2 cursor-pointer"
                         >
                             <div dir="ltr" className="col-span-2 text-right text-indigo-300 font-mono text-[14px] font-bold tracking-tighter">
                                 {project.code || '—'}
                             </div>
-                            <div className="col-span-3 text-right flex flex-col justify-center gap-1">
+                            <div className="col-span-3 text-right flex flex-col justify-center gap-1" data-icon-target="category">
                                 <div className="flex items-center gap-2">
-                                    <span className="text-white text-lg font-black">{project.name}</span>
+                                    <span className="text-white text-lg font-black ltr font-sans tracking-wide">{project.name}</span>
                                     <span className="text-[10px] font-bold text-indigo-200 bg-indigo-500/25 border border-indigo-400/40 rounded px-1.5 py-0.5">پروژه</span>
                                 </div>
                                 <div className="text-[10px] text-indigo-200/70">
                                     {project.has_code ? 'کد محصول ثبت شده است' : 'بدون کد محصول — اول در صفحهٔ پروژه‌ها کد بدهید'}
                                 </div>
                             </div>
-                            <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">محصول ساخته‌شده</div>
+                            <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">
+                                {project.description ? <span title={project.description} className="block truncate">{project.description}</span> : <span className="text-gray-600">—</span>}
+                            </div>
                             <div data-label="تعداد" className="col-span-1 text-center">
-                                {/* [۰.۱۹۸] عدد جمع کل است؛ با کلیک، سهم هر انبار باز می‌شود */}
+                                {/* عدد جمع کل است؛ با کلیک، سهم هر انبار باز می‌شود */}
                                 {window.StockBreakdown ? (
                                     <window.StockBreakdown
                                         partId={project.id}
@@ -128,17 +198,52 @@ window.EntryProjectRows = ({ rows = [], warehouses = [], onReceive }) => {
                                     <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-xs font-bold font-mono">{project.quantity}</span>
                                 )}
                             </div>
-                            <div className="col-span-2 text-center text-[11px] text-indigo-200/80">موجودی محصول</div>
-                            <div className="col-span-1 text-center text-[11px] text-indigo-200/80">قیمت پروژه‌ای</div>
-                            <div className="col-span-1 text-center">
+                            <div data-label="قیمت واحد" className="col-span-2 text-center text-xs text-amber-400 ltr font-mono" data-project-price-toman={project.id}>
+                                {tomanPrice != null ? (
+                                    <>{Number(tomanPrice).toLocaleString()} <span className="text-[10px]">تومان</span></>
+                                ) : <span className="text-[10px] text-gray-500">در انتظار نرخ دلار…</span>}
+                            </div>
+                            <div data-label="قیمت دلاری" className="col-span-1 text-center text-xs text-sky-400 font-mono" data-project-price-usd={project.id}>
+                                <span dir="ltr" className="inline-flex items-center justify-center gap-1">
+                                    {usdPrice != null && <i data-lucide="dollar-sign" aria-hidden="true" className="w-3 h-3 shrink-0"></i>}
+                                    <span>{usdLabel}</span>
+                                </span>
+                            </div>
+                            <div className="col-span-1 flex justify-center gap-1" data-project-actions={project.id}>
                                 <button
                                     type="button"
-                                    onClick={(event) => { event.stopPropagation(); setOpenId(isOpen ? null : project.id); }}
+                                    onClick={event => { event.stopPropagation(); setOpenId(isOpen ? null : project.id); }}
+                                    disabled={!serverStatus || !project.has_code}
+                                    title={project.has_code ? 'افزودن موجودی' : 'ابتدا کد محصول را در صفحهٔ پروژه‌ها ثبت کنید'}
                                     aria-label={`ورود محصول ${project.name}`}
-                                    className="px-2 py-1 rounded-lg bg-indigo-500/30 hover:bg-indigo-500 text-white text-[11px] font-bold transition"
+                                    className="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                                 >
-                                    ورود
+                                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
                                 </button>
+                                <button
+                                    type="button"
+                                    onClick={event => { event.stopPropagation(); setEditingId(project.id); }}
+                                    disabled={!serverStatus}
+                                    title="ویرایش پروژه"
+                                    aria-label={`ویرایش پروژه ${project.name}`}
+                                    className="w-7 h-7 rounded-full bg-nexus-primary/20 text-nexus-primary hover:bg-nexus-primary hover:text-white flex items-center justify-center transition-all shadow-lg hover:shadow-primary/50 disabled:opacity-30 disabled:cursor-not-allowed"
+                                ><i data-lucide="pencil" className="w-5 h-5"></i></button>
+                                <button
+                                    type="button"
+                                    onClick={event => { event.stopPropagation(); if (onDuplicate) onDuplicate(project); }}
+                                    disabled={!serverStatus}
+                                    title="کپی پروژه"
+                                    aria-label={`کپی پروژه ${project.name}`}
+                                    className="w-7 h-7 rounded-full bg-amber-500/20 text-amber-400 hover:bg-amber-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+                                ><svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg></button>
+                                <button
+                                    type="button"
+                                    onClick={event => { event.stopPropagation(); if (onDelete) onDelete(project); }}
+                                    disabled={!serverStatus}
+                                    title="حذف پروژه"
+                                    aria-label={`حذف پروژه ${project.name}`}
+                                    className="w-7 h-7 rounded-full bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                                ><i data-lucide="trash-2" className="w-5 h-5"></i></button>
                             </div>
                         </div>
                         {isOpen && (
@@ -188,6 +293,14 @@ window.EntryProjectRows = ({ rows = [], warehouses = [], onReceive }) => {
                     </div>
                 );
             })}
+            {editingId && window.EntryProjectEditor && (
+                <window.EntryProjectEditor
+                    projectId={editingId}
+                    projectConfig={projectConfig}
+                    onClose={closeEditor}
+                    onSaved={savedEditor}
+                />
+            )}
         </>
     );
 };
