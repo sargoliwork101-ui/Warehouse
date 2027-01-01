@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.19
+// نسخه: 0.2.20
 // فایل: core/spec-line.jsx
 //
 // توضیحات کلی ماژول:
@@ -56,18 +56,17 @@ window.SpecLine = ({ item, config = null, variant = 'inline', showType = false, 
 
     const chip = variant === 'badges';
     return (
-        <div data-testid={testId} data-spec-line={variant} className={className || (chip ? 'flex flex-wrap gap-1 mt-1' : 'flex flex-wrap gap-2 text-[11px] text-gray-400 items-center')}>
+        <div data-testid={testId} data-spec-line={variant} className={className || (chip ? 'flex flex-wrap gap-1 mt-1' : 'flex flex-wrap gap-2 text-[10px] text-gray-400 items-center')}>
             {all.map(part => (
                 <span
                     key={part.list}
                     data-spec-list={part.list}
                     title={part.value}
                     className={chip
-                        ? `inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/10 bg-white/5 text-[10px] font-bold ${part.tone}`
+                        ? `inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/10 bg-white/5 text-[9px] font-bold ${part.tone}`
                         : `flex items-center gap-1 ${part.tone}`}
                 >
-                    {/* [۰.۲.۱۹] آیکون‌ها ۱۲→۱۴ پیکسل (+۱۷٪) و نشان‌های کادردار ۱۰→۱۲ (+۲۰٪) درشت شدند */}
-                    <window.IconSvg name={part.icon} className={chip ? 'w-3 h-3 shrink-0' : 'w-3.5 h-3.5 shrink-0'} />
+                    <window.IconSvg name={part.icon} className={chip ? 'w-2.5 h-2.5 shrink-0' : 'w-3 h-3 shrink-0'} />
                     <span className="truncate max-w-[110px]">{part.value}</span>
                 </span>
             ))}
@@ -94,7 +93,7 @@ window.specPrintText = (item, config) => {
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     return (window.specEntries(item, config) || []).map(entry => {
         const icon = entry.icon && window.IconCatalog && window.IconCatalog.svgMarkup
-            ? window.IconCatalog.svgMarkup(entry.icon, 12) + ' ' : '';
+            ? window.IconCatalog.svgMarkup(entry.icon, 11) + ' ' : '';
         return icon + esc(entry.value);
     }).join(' | ');
 };

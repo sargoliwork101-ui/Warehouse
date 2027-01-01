@@ -1,6 +1,6 @@
 @echo off
 rem ====================================================================================================
-rem نسخه: 0.2.19
+rem نسخه: 0.2.20
 rem فایل: installer/build_update.bat
 rem ساخت بستهٔ آپدیت افزایشی (UpdateOnly) با Inno Setup 6 — همان شکل مقاوم build_installer.bat.
 rem

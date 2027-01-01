@@ -1,6 +1,6 @@
 @echo off
 rem ====================================================================================================
-rem نسخه: 0.2.19
+rem نسخه: 0.2.20
 rem فایل: installer/build_installer.bat
 rem ساخت اینستالر آفلاین با Inno Setup 6 (از build_all.bat یا build_update.bat صدا زده می‌شود).
 rem

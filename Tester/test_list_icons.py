@@ -776,16 +776,16 @@ class FieldIconMapTest(unittest.TestCase):
 
 @unittest.skipIf(not node_available(), 'Node.js نصب نیست')
 class MechanicalSymbolTest(unittest.TestCase):
-    """۰.۲.۱۹ — نمادهای مکانیکی + درشت‌تر شدن آیکون‌های نمایش.
+    """۰.۲.۲۰ — نمادهای مکانیکی + بازگشت چیدمان فشردهٔ نمایش.
 
     خواستهٔ صاحب پروژه:
       • «به لیست آیکون‌ها چند نماد مکانیکی هم اضافه کن، مثل پیچ، مته، الماس برش، دستگاه تراش و …»
         ⇒ هشت نماد خطی تازه (مته، قلاویز، الماس برش، دستگاه تراش، چرخ‌دنده، بلبرینگ، فنر، کولیس)
         در همان فایل نمادها، گروه جدا «مکانیک و ماشین‌کاری» در پنجرهٔ انتخاب، کلیدواژهٔ جستجوی
         فارسی، و نگاشت «دسته/فیلد → نماد» تا انبار مکانیکی هم آیکون درست بگیرد.
-      • «در قسمت نمایش آیکون‌ها را یکم درشت‌تر کن که واضح‌تر دیده شوند، حدود ۱۰٪ یا بیشتر»
-        ⇒ خط مشخصات (`core/spec-line.jsx`) نشان‌های ۱۲ پیکسلی را ۱۴ پیکسل (+۱۷٪) و نشان‌های
-        کادردار ۱۰ پیکسلی را ۱۲ پیکسل (+۲۰٪) می‌کشد؛ اندازهٔ چاپ هم ۱۱→۱۲.
+      • «آیکون‌ها را برگردون مثل قبل و اندازهٔ نوشتش را هم چک کن»:
+        ⇒ خط مشخصات (`core/spec-line.jsx`) همان اندازه‌های ۱۲/۱۰ پیکسلی آیکون و متن ۱۰/۹ پیکسلی
+        قبل از ۰.۲.۱۹ را نگه می‌دارد؛ اندازهٔ چاپ ۱۱ و آیکون برچسب فرم ۱۲ پیکسل است.
     """
 
     @classmethod
@@ -867,19 +867,27 @@ class MechanicalSymbolTest(unittest.TestCase):
                                                'gear', 'bearing', 'spring', 'caliper')]
         self.assertEqual(len(set(bodies)), len(bodies), 'هیچ دو نماد مکانیکی نباید هم‌شکل باشند')
 
-    def test_display_icons_are_ten_percent_bigger(self):
-        """آیکون‌های جدول‌ها/ردیف‌ها باید درشت‌تر از قبل باشند (خواستهٔ صاحب پروژه)."""
+    def test_display_icons_restore_previous_compact_layout(self):
+        """اندازهٔ آیکون و متن باید همان چیدمان قبل از ۰.۲.۱۹ باشد."""
         source = code_only(SPEC_LINE)
-        self.assertIn("'w-3.5 h-3.5 shrink-0'", source,
-                      'آیکون خط مشخصات باید از ۱۲ به ۱۴ پیکسل (+۱۷٪) بزرگ شود')
+        self.assertIn('text-[10px] text-gray-400 items-center', source,
+                      'متن خط مشخصات باید به ۱۰ پیکسل برگردد')
+        self.assertIn('text-[9px] font-bold', source,
+                      'متن نشان‌های کادردار باید به ۹ پیکسل برگردد')
         self.assertIn("'w-3 h-3 shrink-0'", source,
-                      'آیکون نشان‌های کادردار باید از ۱۰ به ۱۲ پیکسل (+۲۰٪) بزرگ شود')
-        self.assertNotIn("'w-2.5 h-2.5 shrink-0'", source,
-                         'اندازهٔ کوچک قبلی نباید بماند')
-        self.assertIn('text-[11px]', source, 'متن خط مشخصات هم باید یک پله درشت‌تر شود')
-        self.assertIn('svgMarkup(entry.icon, 12)', source, 'اندازهٔ آیکون در چاپ هم باید بزرگ‌تر شود')
-        self.assertIn('className="w-3.5 h-3.5 shrink-0"', read(UI_COMPONENTS),
-                      'آیکون کنار برچسب فیلدهای فرم هم باید درشت‌تر شود')
+                      'آیکون خط مشخصات باید دوباره ۱۲ پیکسل باشد')
+        self.assertIn("'w-2.5 h-2.5 shrink-0'", source,
+                      'آیکون نشان‌های کادردار باید دوباره ۱۰ پیکسل باشد')
+        self.assertNotIn("'w-3.5 h-3.5 shrink-0'", source,
+                         'اندازهٔ درشت ۱۴ پیکسلی نباید در ردیف بماند')
+        self.assertNotIn('text-[11px] text-gray-400 items-center', source,
+                         'اندازهٔ متن بزرگ‌شده نباید چیدمان را شلوغ کند')
+        self.assertIn('svgMarkup(entry.icon, 11)', source, 'اندازهٔ آیکون چاپ باید ۱۱ پیکسل باشد')
+        ui = read(UI_COMPONENTS)
+        self.assertIn('<window.IconSvg name={icon} className="w-3 h-3 shrink-0" />', ui,
+                      'آیکون کنار برچسب فیلدهای فرم باید دوباره ۱۲ پیکسل باشد')
+        self.assertNotIn('<window.IconSvg name={icon} className="w-3.5 h-3.5 shrink-0" />', ui,
+                         'اندازهٔ درشت برچسب فرم نباید برگردد')
 
 
 
