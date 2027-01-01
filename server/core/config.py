@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.2.14
+# نسخه: 0.2.15
 # فایل: config.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -63,49 +63,49 @@ DEFAULT_COMPONENT_CONFIG = {
         "usd_decimal_places": DEFAULT_ENTRY_USD_DECIMAL_PLACES
     },
     "Resistor": {
-        "label": "مقاومت (Resistor)", "icon": "zap", "units": ["R", "k", "M"],
+        "label": "مقاومت (Resistor)", "icon": "symbol-resistor", "units": ["R", "k", "M"],
         "paramLabel": "توان (Watt)",
         "paramOptions": ["1/8W", "1/4W", "1/2W", "1W", "2W", "5W", "10W"],
         "packages": ["0402", "0603", "0805", "1206", "2512", "Axial Small", "Axial Large"],
         "techs": ["Thick Film", "Thin Film", "Metal Film", "Wirewound", "Carbon Film"]
     },
     "Capacitor": {
-        "label": "خازن (Capacitor)", "icon": "battery-charging", "units": ["pF", "nF", "uF", "mF"],
+        "label": "خازن (Capacitor)", "icon": "symbol-capacitor", "units": ["pF", "nF", "uF", "mF"],
         "paramLabel": "ولتاژ (Voltage)",
         "paramOptions": ["6.3V", "10V", "16V", "25V", "35V", "50V", "100V", "250V", "400V", "1KV"],
         "packages": ["0402", "0603", "0805", "1206", "Radial D5", "Radial D8", "Radial D10", "Tantalum A", "Tantalum B"],
         "techs": ["Ceramic (MLCC)", "Electrolytic", "Tantalum", "Film", "Supercapacitor"]
     },
     "Inductor": {
-        "label": "سلف (Inductor)", "icon": "Activity", "units": ["uH", "mH", "H"],
+        "label": "سلف (Inductor)", "icon": "symbol-inductor", "units": ["uH", "mH", "H"],
         "paramLabel": "جریان (Current)",
         "paramOptions": ["100mA", "500mA", "1A", "2A", "5A"],
         "packages": ["0603", "0805", "1206", "CD43", "CD54", "CD75", "Axial"],
         "techs": ["Wirewound", "Multilayer", "Power Core", "Shielded"]
     },
     "Diode": {
-        "label": "دیود (Diode)", "icon": "arrow-right-circle", "units": ["-"],
+        "label": "دیود (Diode)", "icon": "symbol-diode", "units": ["-"],
         "paramLabel": "ولتاژ/جریان",
         "paramOptions": ["Low Power", "High Speed", "Schottky", "Zener"],
         "packages": ["SOD-123", "SOD-323", "SMA", "SMB", "SMC", "DO-35", "DO-41", "TO-220"],
         "techs": ["Rectifier", "Zener", "Schottky", "Switching", "TVS", "Bridge", "LED"]
     },
     "Transistor": {
-        "label": "ترانزیستور (Transistor)", "icon": "cpu", "units": ["-"],
+        "label": "ترانزیستور (Transistor)", "icon": "symbol-transistor", "units": ["-"],
         "paramLabel": "Rating",
         "paramOptions": ["Small Signal", "Power"],
         "packages": ["SOT-23", "SOT-223", "TO-92", "TO-220", "DPAK", "D2PAK"],
         "techs": ["BJT (NPN)", "BJT (PNP)", "MOSFET (N-Ch)", "MOSFET (P-Ch)", "IGBT", "JFET"]
     },
     "IC": {
-        "label": "آی‌سی (IC)", "icon": "box-select", "units": ["-"],
+        "label": "آی‌سی (IC)", "icon": "symbol-ic", "units": ["-"],
         "paramLabel": "نوع پکیج",
         "paramOptions": ["Standard", "Interface", "Power", "Logic", "MCU"],
         "packages": ["DIP-8", "DIP-14", "DIP-16", "SOIC-8", "SOIC-14", "SOIC-16", "SOT-23-5", "SOT-23-6", "TQFP", "QFN", "BGA"],
         "techs": ["Linear", "Digital", "Mixed Signal", "Memory", "Processor"]
     },
     "Connector": {
-        "label": "کانکتور (Connector)", "icon": "link-2", "units": ["Pin"],
+        "label": "کانکتور (Connector)", "icon": "symbol-connector", "units": ["Pin"],
         "paramLabel": "Pitch",
         "paramOptions": ["1.27mm", "2.00mm", "2.54mm", "3.81mm", "5.08mm"],
         "packages": ["Header Male", "Header Female", "XH", "PH", "KF301", "DB9", "USB-C", "Micro-USB"],

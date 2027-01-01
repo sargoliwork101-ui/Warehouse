@@ -145,19 +145,11 @@ window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
 
     // [SECTION 5] کامپوننت‌های کمکی داخلی
     // هر نشانِ مشخصات، آیکون همان لیست را هم دارد (آیکونی که کاربر در «مدیریت لیست‌ها» انتخاب کرده)
-    const specIcon = (listName, item) => (window.IconCatalog
-        ? window.IconCatalog.listIcon(globalConfig && globalConfig[item && item.type], listName)
-        : null);
-    const SpecBadges = ({ item }) => {
-        return (
-            <div className="flex flex-wrap gap-1 mt-1">
-                {item.package && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-blue-500/10 text-blue-400 rounded text-[9px] font-bold border border-blue-500/10"><window.IconSvg name={specIcon('packages', item)} className="w-2.5 h-2.5" />{item.package}</span>}
-                {item.watt && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/10 text-amber-400 rounded text-[9px] font-bold border border-amber-500/10"><window.IconSvg name={specIcon('paramOptions', item)} className="w-2.5 h-2.5" />{item.watt}</span>}
-                {item.tolerance && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-purple-500/10 text-purple-400 rounded text-[9px] font-bold border border-purple-500/10"><window.IconSvg name={specIcon('tolerances', item)} className="w-2.5 h-2.5" />{item.tolerance}</span>}
-                {item.tech && <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 rounded text-[9px] font-bold border border-emerald-500/10"><window.IconSvg name={specIcon('techs', item)} className="w-2.5 h-2.5" />{item.tech}</span>}
-            </div>
-        );
-    };
+    // [۰.۲.۱۵] نشانه‌های مشخصات از `core/spec-line.jsx` می‌آید: آیکون هر ۱۰ لیست + آدرس،
+    // نه فقط چهار لیست پکیج/توان/تولرانس/تکنولوژی.
+    const SpecBadges = ({ item }) => (
+        <window.SpecLine item={item} config={globalConfig} variant="badges" testId="bom-spec-badges" />
+    );
 
     // [SECTION 6] سیستم چاپ
     const handlePrintBOM = () => {
@@ -388,12 +380,12 @@ window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
     };
     const handlePrintShortages = () => {
         if (!shortageData || !shortageInfo) return;
-        try { window.openShortagePrint({ items: shortageData, ...shortageInfo, finalQuantities, liveUsdRate }); }
+        try { window.openShortagePrint({ items: shortageData, ...shortageInfo, finalQuantities, liveUsdRate, config: globalConfig }); }
         catch (error) { notify.show('خطا', 'پنجره چاپ باز نشد؛ اجازه باز شدن پنجره چاپ را بررسی کنید.', 'error'); }
     };
     const handleExportShortages = async () => {
         if (!shortageData || !shortageInfo) return;
-        try { await window.downloadPurchaseXlsx({items: shortageData, info: shortageInfo, finalQuantities, liveUsdRate, apiUrl: API_URL, token: getAuthToken()}); }
+        try { await window.downloadPurchaseXlsx({items: shortageData, info: { ...shortageInfo, config: globalConfig }, finalQuantities, liveUsdRate, apiUrl: API_URL, token: getAuthToken()}); }
         catch (error) { notify.show('خطا', 'ساخت فایل اکسل انجام نشد؛ دوباره تلاش کنید.', 'error'); }
     };
     // [SECTION 8] محاسبات

@@ -105,9 +105,15 @@ class WithdrawShortageTest(FlowBase):
     def test_cart_items_show_package_location_type_and_stock(self):
         # کارت هر ردیف سبد خروج باید کنار مقدار و کد، دسته/بسته‌بندی/آدرس انبار/
         # مشخصات و موجودی انبار را هم نشان دهد (نه فقط val و کد).
-        code = (Path(__file__).resolve().parent.parent / 'static/js/withdraw/page.js').read_text(encoding='utf8')
-        for term in ('item.package', 'item.storage_location', 'item.quantity', 'item.type', 'موجودی انبار'):
+        # [۰.۲.۱۵] خودِ مشخصات (دسته، پکیج، آدرس و ۱۰ لیست دیگر) با `window.SpecLine`
+        # رندر می‌شود تا آیکون هر لیست کنار مقدارش بیاید؛ موجودی همچنان متن صریح است.
+        root = Path(__file__).resolve().parent.parent / 'static/js'
+        code = (root / 'withdraw/page.js').read_text(encoding='utf8')
+        for term in ('<window.SpecLine item={item} config={globalConfig} showType', 'item.quantity', 'موجودی این انبار'):
             self.assertIn(term, code, f'اطلاعات قطعه در کارت سبد نیست: {term}')
+        spec = (root / 'core/spec-line.jsx').read_text(encoding='utf8')
+        for key in ("'packages'", "'tolerances'", "'list5'", "'list10'", "'locations'"):
+            self.assertIn(key, spec, f'خط مشخصات لیست {key} را نشان نمی‌دهد')
 
     def test_receipt_builder_receives_current_user(self):
         root = Path(__file__).resolve().parent.parent / 'static/js'

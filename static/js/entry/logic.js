@@ -317,12 +317,11 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
 
         DYNAMIC_FIELDS_MAP.forEach(field => {
             const fieldConfig = typeConfig.fields?.[field.key];
-            const isDefaultVisible = ['units','paramOptions','packages','techs'].includes(field.key);
-            const isVisible = typeof fieldConfig?.visible === 'boolean' ? fieldConfig.visible : isDefaultVisible;
+            const fieldVisible = isVisible(field.key); // [۰.۲.۱۵] قاعدهٔ نمایش
             const isDefaultRequired = ['units','packages'].includes(field.key);
             const isRequired = typeof fieldConfig?.required === 'boolean' ? fieldConfig.required : isDefaultRequired;
 
-            if (isVisible && isRequired) {
+            if (fieldVisible && isRequired) {
                 if (!formData[field.stateKey]) newErrors[field.stateKey] = true;
             }
         });
@@ -460,11 +459,12 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return label + (isRequired ? " *" : "");
     };
 
-    // [۰.۲.۱۲] فقط true/false صریح تصمیم کاربر است؛ آیکون فیلد را پنهان نمی‌کند.
+    // [۰.۲.۱۵] فقط true/false صریح پنهان می‌کند؛ هر لیستی که گزینه دارد هم پیش‌فرض دیده می‌شود
     const isVisible = (key) => {
         const fConfig = currentConfig.fields?.[key];
+        if (typeof fConfig?.visible === 'boolean') return fConfig.visible;
         const isBase = ['units', 'paramOptions', 'packages', 'techs', 'tolerances'].includes(key);
-        return typeof fConfig?.visible === 'boolean' ? fConfig.visible : isBase;
+        return isBase || (Array.isArray(currentConfig[key]) && currentConfig[key].length > 0);
     };
 
     return {

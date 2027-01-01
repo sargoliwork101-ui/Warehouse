@@ -78,8 +78,7 @@ class EntryOverlayStructureTest(unittest.TestCase):
         positions = [header_block.index(header) for header in headers]
         self.assertEqual(positions, sorted(positions), 'ترتیب ستون‌ها باید کد ← مشخصات ← توضیحات ← تعداد ← قیمت‌ها ← عملیات باشد')
         for token in (
-            'p.val', 'p.package', 'p.type', 'p.watt', 'p.tolerance',
-            'p.tech', 'p.storage_location', 'p.quantity', 'p.toman_price', 'p.usd_rate',
+            'p.val', 'p.quantity', 'p.toman_price', 'p.usd_rate',
             'p.part_description', 'data-label="توضیحات"',
             'purchasePrice / purchaseUsdRate', 'purchaseUsdPrice',
             'title="افزودن موجودی"', 'title="ویرایش"', 'title="حذف"',
@@ -87,6 +86,14 @@ class EntryOverlayStructureTest(unittest.TestCase):
             'grid grid-cols-12 gap-2 items-center py-1.5 px-2', 'space-y-0.5',
         ):
             self.assertIn(token, page, f'جزئیات نمایش فعلی ردیف ({token}) باید حفظ شود')
+        # [۰.۲.۱۵] مشخصات قطعه (پکیج/پارامتر/تولرانس/تکنولوژی/فیلد ۵ تا ۱۰/آدرس) با خط مشترک
+        # رندر می‌شود تا آیکون هر لیست کنار مقدارش بیاید؛ پس همان فیلدها در spec-line.jsx هستند.
+        self.assertIn('<window.SpecLine item={p} config={globalConfig} showType', page,
+                      'ردیف قطعه باید مشخصات و آیکون همهٔ لیست‌ها را نشان دهد')
+        spec = (ROOT / 'static' / 'js' / 'core' / 'spec-line.jsx').read_text(encoding='utf-8')
+        for token in ("'package'", "'watt'", "'tolerance'", "'tech'",
+                      "'list5'", "'list10'", "'storage_location'"):
+            self.assertIn(token, spec, f'خط مشخصات فیلد {token} را نشان نمی‌دهد')
 
     def test_usd_column_uses_historical_purchase_rate_not_todays_rate(self):
         page = _read(PAGE)

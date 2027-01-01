@@ -82,7 +82,7 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
                             ${bomItems.map((item, idx) => {
                                 const unitUSD = parseFloat(item.toman_price || 0) / parseFloat(item.usd_rate || 1);
                                 const totalNeeded = item.required_qty * productionCount;
-                                const specs = [item.package, item.watt, item.tolerance, item.tech].filter(Boolean).join(' | ');
+                                const specs = window.specPrintText ? window.specPrintText(item, globalConfig) : '';
                                 // موجودی همان لحظه باز شدن پروژه است؛ ستون تازه هیچ درخواست یا محاسبه سروری ندارد.
                                 const inStock = Number(item.inventory_qty || 0);
                                 const shortage = Math.max(0, totalNeeded - inStock);
@@ -163,14 +163,14 @@ window.buildBOMPrintHtml = ({ bomItems, productionCount, activeProject, liveUsdR
 };
 
 // برگه مستقل خرید از آخرین پاسخ کسری سرور؛ هیچ نرخ یا موجودی جدیدی تولید نمی‌کند.
-window.buildShortagePrintHtml = ({ items, projectName, count, checkedAt, finalQuantities = {}, liveUsdRate }) => {
+window.buildShortagePrintHtml = ({ items, projectName, count, checkedAt, finalQuantities = {}, liveUsdRate, config = null }) => {
     const authHeader = window.printAuthMeta();
     const escape = value => String(value == null || value === '' ? '—' : value)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     const checked = Number(checkedAt) > 0 ? new Date(Number(checkedAt) * 1000).toLocaleString('fa-IR') : 'نامشخص';
     const rows = items.map((item, index) => {
-        const specs = [item.package, item.watt, item.tolerance, item.tech].filter(Boolean).join(' | ');
+        const specs = window.specPrintText ? window.specPrintText(item, config) : '';
         const suggested = Math.ceil(Number(item.missing) * 11 / 10);
         const price = Number(item.last_purchase_price), oldRate = Number(item.last_purchase_usd_rate), rate = Number(liveUsdRate);
         const validPurchase = Number.isFinite(price) && price > 0 && Number.isFinite(oldRate) && oldRate > 0;

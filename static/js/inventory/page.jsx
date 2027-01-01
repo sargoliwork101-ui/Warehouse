@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.14
+// نسخه: 0.2.15
 // فایل: inventory/page.jsx
 // تهیه کننده: ------
 //
@@ -392,8 +392,9 @@ const InventoryPage = () => {
                                                         )}
                                                         {pCode}
                                                     </td>
-                                                    <td className="px-4 py-3"><div className="flex flex-col"><span className="font-bold text-white ltr font-mono text-right">{item.val}</span><span className="text-[10px] text-gray-500 flex items-center gap-1">{item.pkg || '-'} | <window.IconSvg name={window.IconCatalog.categoryIcon(config, item.type)} className="w-3 h-3" />{item.type}</span></div></td>
-                                                    <td className="px-4 py-3 text-xs text-gray-400"><div className="flex flex-wrap gap-1">{item.watt && <span className="bg-white/5 px-1 rounded">{item.watt}</span>}{item.tolerance && <span className="text-purple-400 font-bold bg-purple-500/5 px-1.5 rounded">{item.tolerance}</span>}{item.tech && <span className="text-gray-500 block w-full truncate max-w-[100px]">{item.tech}</span>}</div></td>
+                                                    {/* [۰.۲.۱۵] آیکون همهٔ لیست‌های این قطعه کنار مقدارشان */}
+                                                    <td className="px-4 py-3"><div className="flex flex-col"><span className="font-bold text-white ltr font-mono text-right">{item.val}</span></div></td>
+                                                    <td className="px-4 py-3 text-xs text-gray-400"><window.SpecLine item={item} config={config} showType variant="badges" testId="inventory-shortage-specs" /></td>
                                                     <td className="px-4 py-3 text-center font-bold text-rose-400 font-mono">{formatInteger(item.qty)}</td>
                                                     <td className="px-4 py-3 text-center text-gray-500 font-mono">{item.min == null ? 'نامشخص' : formatInteger(item.min)}</td>
                                                     <td className="px-4 py-3"><div className="w-20 h-1.5 bg-gray-800 rounded-full overflow-hidden mx-auto"><div className={`h-full rounded-full ${criticalRatio === 0 ? 'bg-rose-600' : 'bg-orange-500'}`} style={{ width: `${Math.min(criticalRatio * 100, 100)}%` }}></div></div></td>

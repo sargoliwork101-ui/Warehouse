@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.14
+// نسخه: 0.2.15
 // فایل: core/icon-catalog.js
 //
 // توضیحات کلی ماژول:
@@ -16,6 +16,40 @@
 window.IconCatalog = (() => {
     // [تگ: گروه‌بندی آیکون‌ها] هر آیتم: [نام آیکون لوکال، کلیدواژه‌های فارسی برای جستجو]
     const GROUPS = [
+        // [۰.۲.۱۵] نمادهای خطی خودِ برنامه (core/icon-symbols.js) — شکل واقعی قطعه، نه آیکون عمومی
+        { title: 'نمادهای الکترونیکی', items: [
+            ['symbol-resistor', 'مقاومت مقاومت الکتریکی اهم resistors'],
+            ['symbol-potentiometer', 'مقاومت متغیر پتانسیومتر ولوم'],
+            ['symbol-capacitor', 'خازن فاراد capacitor'],
+            ['symbol-capacitor-polarized', 'خازن الکترولیتی قطبی'],
+            ['symbol-inductor', 'سلف سیم‌پیچ کویل هانری'],
+            ['symbol-transformer', 'ترانسفورماتور ترانس'],
+            ['symbol-diode', 'دیود یکسوساز'],
+            ['symbol-led', 'دیود نورانی ال‌ای‌دی'],
+            ['symbol-thyristor', 'تریستور'],
+            ['symbol-triac', 'تریاک'],
+            ['symbol-transistor', 'ترانزیستور'],
+            ['symbol-mosfet', 'ماسفت فت'],
+            ['symbol-ic', 'آی‌سی آی سی تراشه'],
+            ['symbol-microcontroller', 'میکروکنترلر میکرو'],
+            ['symbol-crystal', 'کریستال کوارتز رزوناتور'],
+            ['symbol-oscillator', 'اسیلاتور نوسان‌ساز'],
+            ['symbol-connector', 'کانکتور سوکت رابط'],
+            ['symbol-header', 'هدر پین‌هدر'],
+            ['symbol-speaker', 'بلندگو اسپیکر'],
+            ['symbol-buzzer', 'بازر بلندگوی کوچک'],
+            ['symbol-spacer', 'اسپیسر فاصله‌انداز'],
+            ['symbol-pcb', 'برد مدار چاپی'],
+            ['symbol-battery', 'باتری سلول'],
+            ['symbol-fuse', 'فیوز'],
+            ['symbol-switch', 'کلید سوییچ'],
+            ['symbol-relay', 'رله'],
+            ['symbol-motor', 'موتور'],
+            ['symbol-antenna', 'آنتن'],
+            ['symbol-ground', 'زمین اتصال بدنه'],
+            ['symbol-sensor', 'سنسور حسگر'],
+            ['symbol-jumper', 'جامپر پرش'],
+        ] },
         { title: 'برق و الکترونیک', items: [
             ['zap', 'برق ولتاژ جریان جرقه آمپر ولت مقاومت'],
             ['zap-off', 'قطع برق بی‌برق'],
@@ -332,6 +366,52 @@ window.IconCatalog = (() => {
         locations: 'آدرس‌های انبار',
     };
 
+    // [تگ: نماد هر دسته] با نگاه به برچسب/کلید دسته، نماد خطی درست انتخاب می‌شود
+    // (خازن → نماد خازن، دیود → نماد دیود، …) تا هیچ دسته‌ای آیکون بی‌ربط نگیرد.
+    const CATEGORY_SYMBOLS = [
+        [['مقاومت', 'resistor', 'rheostat', 'پتانسیومتر', 'potentiometer'], 'symbol-resistor'],
+        [['خازن', 'capacitor', 'کاپاسیتور'], 'symbol-capacitor'],
+        [['سلف', 'inductor', 'choke', 'کویل', 'coil'], 'symbol-inductor'],
+        [['ترانس', 'transformer'], 'symbol-transformer'],
+        [['دیود', 'diode', 'یکسوساز', 'rectifier'], 'symbol-diode'],
+        [['led', 'ال ای دی', 'ال‌ای‌دی', 'نورانی'], 'symbol-led'],
+        [['تریستور', 'thyristor', 'scr'], 'symbol-thyristor'],
+        [['تریاک', 'triac'], 'symbol-triac'],
+        [['ترانزیستور', 'transistor', 'bjt'], 'symbol-transistor'],
+        [['ماسفت', 'mosfet', 'fet', 'igbt'], 'symbol-mosfet'],
+        [['آی سی', 'آی‌سی', 'ای سی', 'ic', 'چیپ', 'chip', 'logic'], 'symbol-ic'],
+        [['میکرو', 'microcontroller', 'mcu', 'پردازنده'], 'symbol-microcontroller'],
+        [['کریستال', 'crystal', 'کوارتز', 'رزوناتور', 'resonator'], 'symbol-crystal'],
+        [['اسیلاتور', 'oscillator', 'نوسان'], 'symbol-oscillator'],
+        [['کانکتور', 'connector', 'سوکت', 'socket', 'رابط'], 'symbol-connector'],
+        [['هدر', 'header', 'پین هدر'], 'symbol-header'],
+        [['بلندگو', 'speaker', 'اسپیکر'], 'symbol-speaker'],
+        [['بازر', 'buzzer'], 'symbol-buzzer'],
+        [['اسپیسر', 'spacer', 'فاصله', 'standoff'], 'symbol-spacer'],
+        [['برد', 'pcb', 'board', 'مدار چاپی'], 'symbol-pcb'],
+        [['باتری', 'battery', 'سلول'], 'symbol-battery'],
+        [['فیوز', 'fuse'], 'symbol-fuse'],
+        [['کلید', 'switch', 'سوییچ'], 'symbol-switch'],
+        [['رله', 'relay'], 'symbol-relay'],
+        [['موتور', 'motor'], 'symbol-motor'],
+        [['آنتن', 'antenna'], 'symbol-antenna'],
+        [['زمین', 'ground'], 'symbol-ground'],
+        [['سنسور', 'sensor', 'حسگر'], 'symbol-sensor'],
+        [['جامپر', 'jumper'], 'symbol-jumper'],
+    ];
+
+    // آیکون‌های عمومی که در نسخه‌های پیشین پیش‌فرض بودند و شکل قطعه را نمی‌رساندند
+    // (مثلاً خازن با آیکون باتری، دیود با فلش). اگر کاربر خودش عوض نکرده باشد، به نماد درست می‌رود.
+    const LEGACY_GENERIC = ['zap', 'battery', 'battery-charging', 'battery-full', 'battery-low',
+        'battery-medium', 'activity', 'arrow-right-circle', 'circle-arrow-right', 'cpu',
+        'box-select', 'link-2', 'box', 'list', 'tag', 'component', 'microchip'];
+
+    const symbolFor = (nameOrLabel, key) => {
+        const hay = normalize(key + ' ' + nameOrLabel);
+        const found = CATEGORY_SYMBOLS.find(([words]) => words.some(word => hay.includes(normalize(word))));
+        return found ? found[1] : '';
+    };
+
     // [تگ: جستجو] نرمال‌سازی فارسی/عربی و لاتین تا «ي/ك» و حروف بزرگ/کوچک نتیجه را عوض نکند
     const normalize = (value) => String(value || '')
         .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ')
@@ -362,18 +442,33 @@ window.IconCatalog = (() => {
     };
 
     // آیکون یک دسته: با کلید دسته یا با برچسب فارسی آن (جدول‌های آماری با برچسب می‌آیند)
+    //  ۱) اگر کاربر آیکون خودش را انتخاب کرده، همان می‌ماند.
+    //  ۲) اگر آیکون ذخیره‌شده یکی از آیکون‌های عمومی قدیمی باشد (مثل باتری برای خازن)،
+    //     نماد خطی درستِ همان دسته جایگزین می‌شود.
+    //  ۳) اگر هیچ آیکونی ذخیره نشده باشد، از روی برچسب/کلید دسته نماد انتخاب می‌شود.
     const categoryIcon = (config, nameOrLabel) => {
         const entries = Object.entries(config || {});
-        const exact = entries.find(([key]) => key === nameOrLabel);
-        if (exact) return (exact[1] && exact[1].icon) || 'box';
-        const byLabel = entries.find(([, value]) => value && (
-            value.label === nameOrLabel || String(value.label || '').startsWith(String(nameOrLabel || '\u0000'))
-        ));
-        return (byLabel && byLabel[1] && byLabel[1].icon) || 'box';
+        const hit = entries.find(([key]) => key === nameOrLabel)
+            || entries.find(([, value]) => value && (
+                value.label === nameOrLabel || String(value.label || '').startsWith(String(nameOrLabel || '\u0000'))
+            ));
+        const key = hit ? hit[0] : '';
+        const stored = hit && hit[1] ? hit[1].icon : '';
+        const label = hit && hit[1] ? (hit[1].label || '') : '';
+        const symbol = symbolFor(nameOrLabel + ' ' + label, key);
+        if (stored && LEGACY_GENERIC.indexOf(stored) === -1) return stored;
+        return symbol || stored || 'box';
     };
 
     // [چاپ] همان آیکون به شکل رشتهٔ SVG برای گزارش‌های HTML (بدون React و بدون شبکه)
     const svgMarkup = (name, size = 14) => {
+        const symbols = window.IconSymbols || null;
+        const shapesOf = (node) => node.map(([tag, attrs]) => '<' + tag + ' ' + Object.entries(attrs)
+            .map(([attr, value]) => attr + '="' + value + '"').join(' ') + ' />').join('');
+        const wrap = (shapes) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size
+            + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+            + 'stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px">' + shapes + '</svg>';
+        if (symbols && name && symbols[name]) return wrap(shapesOf(symbols[name]));
         const library = (window.lucide && window.lucide.icons) || null;
         if (!library) return '';
         const keys = Object.keys(library);
@@ -385,16 +480,12 @@ window.IconCatalog = (() => {
         const key = keys.find(item => kebabOf(item) === target) || keys.find(item => item.toLowerCase() === target);
         const node = key ? library[key] : null;
         if (!node) return '';
-        const shapes = node.map(([tag, attrs]) => '<' + tag + ' ' + Object.entries(attrs)
-            .map(([attr, value]) => attr + '="' + value + '"').join(' ') + ' />').join('');
-        return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size
-            + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
-            + 'stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px">' + shapes + '</svg>';
+        return wrap(shapesOf(node));
     };
 
     return {
         GROUPS, LIST_DEFAULTS, LIST_LABELS, FLAT,
-        normalize, search, exists, listIcon, categoryIcon, svgMarkup,
+        normalize, search, exists, listIcon, categoryIcon, svgMarkup, symbolFor, LEGACY_GENERIC,
         labelOf: (name) => (FLAT.find(item => item.name === normalize(name)) || {}).keywords || name,
         total: FLAT.length,
     };

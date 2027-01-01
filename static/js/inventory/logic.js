@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.14
+// نسخه: 0.2.15
 // فایل: inventory/logic.js
 // تهیه کننده: ------
 //
@@ -194,12 +194,8 @@ window.useInventoryLogic = () => {
             ? printIcon(window.IconCatalog.categoryIcon(config, type)) : '');
 
         stats.shortages.forEach((item, index) => {
-            const specs = [
-                item.type,
-                item.watt ? item.watt : null,
-                item.tolerance ? item.tolerance : null,
-                item.tech ? item.tech : null
-            ].filter(Boolean).join(' | ');
+            // [۰.۲.۱۵] در چاپ هم آیکون همهٔ لیست‌های پرشده می‌آید (نه فقط دسته/توان/تولرانس/تکنولوژی)
+            const specs = window.specPrintText ? window.specPrintText(item, config) : '';
 
             const pCode = getPartCodeInv(item, config);
             // مقدار خالی در یک قطعه واقعی نباید ستون‌های چاپ را جابه‌جا کند؛ پس همان خط تیره می‌آید.

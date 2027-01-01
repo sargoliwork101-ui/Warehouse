@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.14
+// نسخه: 0.2.15
 // فایل: core/icon-svg.jsx
 //
 // توضیحات کلی ماژول:
@@ -19,6 +19,9 @@ const iconSvgKebab = (name) => String(name || '')
     .toLowerCase();
 
 const iconSvgFind = (name) => {
+    // [۰.۲.۱۵] نمادهای خطی الکترونیک (core/icon-symbols.js) بر کتابخانهٔ عمومی مقدم‌اند
+    const symbols = window.IconSymbols || null;
+    if (symbols && name && symbols[name]) return symbols[name];
     const library = (window.lucide && window.lucide.icons) || null;
     if (!library || !name) return null;
     if (!Object.keys(iconSvgLookup).length) {

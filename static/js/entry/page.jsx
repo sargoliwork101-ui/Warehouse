@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.14
+// نسخه: 0.2.15
 // فایل: EntryPage.jsx
 // تغییرات: [۰.۲.۰۶] ساخت تدریجی فهرست — صفحه با ۲۰ ردیف باز می‌شود و با اسکرول کامل می‌شود.
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۶ستونه و تمام فیلترها/دکمه‌های فعلی.
@@ -434,18 +434,12 @@ const EntryPage = (props) => {
                                                         )}
                                                         {pCode}
                                                     </div>
-                                                    <div className="col-span-3 text-right flex flex-col justify-center gap-1">
+                                                    {/* [۰.۲.۱۵] آیکون همهٔ لیست‌های این قطعه (نه فقط ۴ تا) با خط مشخصات مشترک */}
+                                                    <div className="col-span-3 text-right flex flex-col justify-center gap-1" data-icon-target="category">
                                                         <div className="flex items-center gap-2">
                                                             <span className="text-white text-lg font-black ltr font-sans tracking-wide">{p.val}</span>
-                                                            <span className="text-xs text-nexus-accent font-bold px-1.5 py-0.5 bg-nexus-accent/10 rounded">{p.package}</span>
                                                         </div>
-                                                        <div className="flex flex-wrap gap-2 text-[10px] text-gray-400 items-center">
-                                                            {p.type && <span className="flex items-center gap-1 text-blue-300 font-bold" data-icon-target="category"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, p.type)} className="w-3 h-3" />{p.type}</span>}
-                                                            {p.watt && <span className="flex items-center gap-1"><window.IconSvg name={window.IconCatalog.listIcon(globalConfig[p.type], 'paramOptions')} className="w-3 h-3 text-yellow-500" />{p.watt}</span>}
-                                                            {p.tolerance && <span className="text-purple-400 font-bold">{p.tolerance}</span>}
-                                                            {p.tech && <span className="text-gray-500 border-x border-gray-700 px-2">{p.tech}</span>}
-                                                            {p.storage_location && <span className="flex items-center gap-1 text-orange-300 bg-orange-500/10 px-1 rounded border border-orange-500/20"><window.IconSvg name={window.IconCatalog.listIcon(globalConfig[p.type], 'locations')} className="w-3 h-3" />{p.storage_location}</span>}
-                                                        </div>
+                                                        <window.SpecLine item={p} config={globalConfig} showType variant="inline" testId="entry-part-specs" />
                                                     </div>
                                                     <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">
                                                         {p.part_description ? <span title={p.part_description} className="block truncate">{p.part_description}</span> : <span className="text-gray-600">—</span>}

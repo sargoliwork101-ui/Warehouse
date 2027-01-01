@@ -34,6 +34,8 @@ ASSETS = ROOT / 'requirements' / 'offline-assets.txt'
 LUCIDE = ROOT / 'static' / 'libs' / 'lucide.min.js'
 SETTINGS_ROUTE = ROOT / 'server' / 'routes' / 'routes_admin.py'
 ICON_SVG = ROOT / 'static' / 'js' / 'core' / 'icon-svg.jsx'
+SYMBOLS = ROOT / 'static' / 'js' / 'core' / 'icon-symbols.js'
+SPEC_LINE = ROOT / 'static' / 'js' / 'core' / 'spec-line.jsx'
 ENTRY_PAGE = ROOT / 'static' / 'js' / 'entry' / 'page.jsx'
 ENTRY_PARTS = ROOT / 'static' / 'js' / 'entry' / 'parts.js'
 UI_COMPONENTS = ROOT / 'static' / 'js' / 'core' / 'ui-components.js'
@@ -64,13 +66,18 @@ def node_available() -> bool:
     return shutil.which('node') is not None
 
 
-@unittest.skipIf(not node_available(), 'Node.js نصب نیست')
-class IconCatalogRuntimeTest(unittest.TestCase):
-    """اجرای واقعی فهرست آیکون‌ها کنار همان لوکال آفلاین پروژه."""
+CATALOG_DATA = {}
 
-    @classmethod
-    def setUpClass(cls):
-        script = r"""
+
+def catalog_data():
+    """اجرای یک‌بارهٔ فهرست آیکون‌ها با Node؛ نتیجه بین کلاس‌های آزمون مشترک است."""
+    if 'data' not in CATALOG_DATA:
+        CATALOG_DATA['data'] = _run_catalog_script()
+    return CATALOG_DATA['data']
+
+
+def _run_catalog_script():
+    script = r"""
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
@@ -86,6 +93,9 @@ const lucide = lucideModule.exports;
 const window = { lucide };
 const ctx = { window, console };
 vm.createContext(ctx);
+// [۰.۲.۱۵] نمادهای خطی الکترونیک همین پروژه، پیش از فهرست آیکون‌ها
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/js/core/icon-symbols.js'), 'utf8'), ctx);
+const SYM = window.IconSymbols || {};
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/js/core/icon-catalog.js'), 'utf8'), ctx);
 const C = window.IconCatalog;
 
@@ -96,7 +106,10 @@ const kebab = (name) => name
 const known = {};
 Object.keys(lucide.icons || {}).forEach((key) => { known[kebab(key)] = true; known[key.toLowerCase()] = true; });
 
-const missing = C.GROUPS.flatMap((group) => group.items.map(([name]) => name)).filter((name) => !known[kebab(name)]);
+// نام‌های symbol-* از فایل خودِ برنامه می‌آیند، نه لوکال؛ پس آن‌ها هم «موجود» حساب می‌شوند
+const missing = C.GROUPS.flatMap((group) => group.items.map(([name]) => name))
+  .filter((name) => !known[kebab(name)] && !SYM[name]);
+const symbols = SYM;
 const defaults = C.LIST_DEFAULTS;
 const defaultValues = Object.values(defaults);
 
@@ -117,23 +130,49 @@ console.log(JSON.stringify({
   iconPicked: C.listIcon({ fields: { units: { icon: 'activity' } } }, 'units'),
   iconUnknown: C.listIcon({}, 'list99'),
   perCategoryDifferent: [
-    C.listIcon({ fields: { list5: { icon: 'zap' } } }, 'list5'),
-    C.listIcon({ fields: { list5: { icon: 'wheat' } } }, 'list5'),
+C.listIcon({ fields: { list5: { icon: 'zap' } } }, 'list5'),
+C.listIcon({ fields: { list5: { icon: 'wheat' } } }, 'list5'),
   ],
   categoryByKey: C.categoryIcon({ Resistor: { icon: 'zap', label: 'مقاومت (Resistor)' } }, 'Resistor'),
   categoryByLabel: C.categoryIcon({ Resistor: { icon: 'zap', label: 'مقاومت (Resistor)' } }, 'مقاومت (Resistor)'),
   categoryFallback: C.categoryIcon({}, 'ناشناس'),
   svgMarkup: C.svgMarkup('zap', 12),
   svgUnknown: C.svgMarkup('no-such-icon-xyz'),
+  svgSymbol: C.svgMarkup('symbol-capacitor', 12),
+  symbolFlat: Object.keys(SYM).filter((name) => !C.exists(name)),
+  symbolCount: Object.keys(SYM).length,
+  symbolEmpty: Object.entries(SYM).filter(([, shapes]) => !Array.isArray(shapes) || !shapes.length).map(([name]) => name),
+  symbolFilled: Object.entries(SYM).filter(([, shapes]) => shapes.some(([, attrs]) => attrs && (attrs.fill || attrs.style))).map(([name]) => name),
+  symbolNames: Object.keys(SYM),
+  categorySymbols: [
+'مقاومت (Resistor)', 'خازن (Capacitor)', 'سلف (Inductor)', 'دیود (Diode)', 'ال ای دی (LED)',
+'ترانزیستور (Transistor)', 'تریاک و تریستور', 'آی‌سی (IC)', 'اسیلاتور و کریستال',
+'کانکتور (Connector)', 'بلندگو (Speaker)', 'اسپیسر (Spacer)', 'برد (PCB)',
+  ].map((label) => C.categoryIcon({}, label)),
+  legacySwap: [
+C.categoryIcon({ Capacitor: { icon: 'battery-charging', label: 'خازن (Capacitor)' } }, 'Capacitor'),
+C.categoryIcon({ Diode: { icon: 'arrow-right-circle', label: 'دیود (Diode)' } }, 'Diode'),
+  ],
+  userPickKept: C.categoryIcon({ Capacitor: { icon: 'wheat', label: 'خازن' } }, 'Capacitor'),
+  symbolByKey: C.categoryIcon({ CAP001: { icon: null, label: 'خازن الکترولیتی' } }, 'CAP001'),
 }));
 """
-        result = subprocess.run(
-            ['node', '-e', script, str(ROOT)],
-            capture_output=True, text=True, cwd=str(ROOT), timeout=180,
-        )
-        if result.returncode != 0:
-            raise AssertionError('اجرای فهرست آیکون‌ها شکست خورد:\n' + result.stdout + result.stderr)
-        cls.data = json.loads(result.stdout.strip().splitlines()[-1])
+    result = subprocess.run(
+        ['node', '-e', script, str(ROOT)],
+        capture_output=True, text=True, cwd=str(ROOT), timeout=180,
+    )
+    if result.returncode != 0:
+        raise AssertionError('اجرای فهرست آیکون‌ها شکست خورد:\n' + result.stdout + result.stderr)
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+@unittest.skipIf(not node_available(), 'Node.js نصب نیست')
+class IconCatalogRuntimeTest(unittest.TestCase):
+    """اجرای واقعی فهرست آیکون‌ها کنار همان لوکال آفلاین پروژه."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = catalog_data()
 
     def test_catalog_is_large_enough_for_any_warehouse(self):
         self.assertGreaterEqual(self.data['total'], 200,
@@ -163,8 +202,9 @@ console.log(JSON.stringify({
 
     def test_category_icon_is_found_by_key_or_persian_label(self):
         """جدول‌های آماری با برچسب فارسی دسته کار می‌کنند و باید همان آیکون را بگیرند."""
-        self.assertEqual(self.data['categoryByKey'], 'zap')
-        self.assertEqual(self.data['categoryByLabel'], 'zap',
+        # [۰.۲.۱۵] آیکون عمومی قدیمی (zap) برای دستهٔ «مقاومت» با نماد خطی مقاومت عوض می‌شود
+        self.assertEqual(self.data['categoryByKey'], 'symbol-resistor')
+        self.assertEqual(self.data['categoryByLabel'], 'symbol-resistor',
                          'آیکون دسته باید با برچسب فارسی هم پیدا شود (جدول‌های گزارش)')
         self.assertEqual(self.data['categoryFallback'], 'box',
                          'دستهٔ بدون آیکون باید آیکون عمومی جعبه بگیرد')
@@ -274,15 +314,14 @@ class IconDisplayTest(unittest.TestCase):
         page = code_only(ENTRY_PAGE)
         self.assertIn('data-icon-target="category"', page,
                       'ردیف قطعه باید آیکون دسته را نشان دهد')
-        self.assertIn('window.IconCatalog.categoryIcon(globalConfig, p.type)', page,
-                      'آیکون دستهٔ ردیف باید از تنظیماتِ همان دسته بیاید')
         self.assertIn("window.IconCatalog.categoryIcon(globalConfig, formData.type)", page,
                       'انتخابگر دسته هم باید آیکون دستهٔ جاری را نشان دهد')
         for list_name in ('units', 'paramOptions', 'tolerances', 'packages', 'techs', 'locations'):
             self.assertIn(f"listIcon(currentConfig, '{list_name}')", page,
                           f'آیکون لیست {list_name} در فرم ورود نمایش داده نمی‌شود')
-        self.assertIn("listIcon(globalConfig[p.type], 'paramOptions')", page,
-                      'کنار مقدار (ولتاژ/توان) باید آیکون همان لیست باشد')
+        # [۰.۲.۱۵] مشخصات ردیف با خط مشترک رندر می‌شود تا آیکون «همهٔ» لیست‌ها بیاید، نه ۴ تا
+        self.assertIn('<window.SpecLine item={p} config={globalConfig} showType', page,
+                      'ردیف قطعه باید مشخصات و آیکون همهٔ لیست‌ها را نشان دهد')
         self.assertNotIn('data-lucide="zap"', page,
                          'آیکون ثابت برق باید جای خود را به آیکون انتخابی کاربر بدهد')
         self.assertNotIn('data-lucide="map-pin"', page,
@@ -300,16 +339,18 @@ class IconDisplayTest(unittest.TestCase):
 
     def test_inventory_tables_and_print_show_icons(self):
         page = code_only(INV_PAGE)
-        self.assertIn('categoryIcon(config, item.type)', page,
-                      'جدول کسری باید آیکون دستهٔ هر قطعه را نشان دهد')
         self.assertIn('categoryIcon(config, name)', page,
                       'جدول دسته‌بندی‌ها و نمودار ترکیب سرمایه باید آیکون دسته را نشان دهد')
+        self.assertIn('<window.SpecLine item={item} config={config} showType', page,
+                      'جدول کسری باید مشخصات را با آیکون همهٔ لیست‌ها نشان دهد')
         logic = code_only(INV_LOGIC)
         self.assertIn('svgMarkup', logic, 'چاپ لیست خرید باید آیکون را به شکل SVG درون‌خطی بگذارد')
         self.assertIn('categoryIcon(config, type)', logic,
                       'چاپ لیست خرید باید آیکون همان دستهٔ قطعه را بگذارد')
         self.assertIn('printCategoryIcon(item.type)', logic,
                       'ستون «قطعه» چاپ باید آیکون دسته را درج کند')
+        self.assertIn('window.specPrintText', logic,
+                      'چاپ لیست خرید باید آیکون همهٔ لیست‌های پرشده را درج کند، نه ۴ تا')
 
     def test_bom_rows_print_and_withdraw_show_icons(self):
         bom = code_only(BOM_JS)
@@ -318,19 +359,18 @@ class IconDisplayTest(unittest.TestCase):
         self.assertIn('categoryIcon(globalConfig, p.type)', bom,
                       'فهرست جستجوی افزودن قطعه به BOM هم باید آیکون داشته باشد')
         logic = code_only(PROJ_LOGIC)
-        for list_name in ('packages', 'paramOptions', 'tolerances', 'techs'):
-            self.assertIn(f"specIcon('{list_name}'", logic,
-                          f'نشان مشخصات BOM باید آیکون لیست {list_name} را داشته باشد')
+        # [۰.۲.۱۵] نشان‌های مشخصات از خط مشترک می‌آیند: آیکون هر ۱۰ لیست + آدرس
+        self.assertIn('<window.SpecLine item={item} config={globalConfig} variant="badges"', logic,
+                      'نشان مشخصات BOM باید همهٔ لیست‌ها را با آیکون خودشان نشان دهد')
         self.assertIn('globalConfig,', logic, 'منطق پروژه‌ها باید تنظیمات را برای آیکون بگیرد')
         prn = code_only(PROJ_PRINT)
         self.assertIn('svgMarkup', prn, 'چاپ BOM باید آیکون دسته را در SVG درون‌خطی بگذارد')
         self.assertIn('categoryIcon(globalConfig, type)', prn)
         self.assertIn('printCategoryIcon(item.type)', prn)
         withdraw = code_only(WITHDRAW_PAGE)
-        self.assertIn('categoryIcon(globalConfig, item.type)', withdraw,
-                      'سبد خروج باید آیکون دسته را نشان دهد')
-        self.assertIn('categoryIcon(globalConfig, part.type)', withdraw,
-                      'کارت قطعه در جستجوی خروج باید آیکون دسته را نشان دهد')
+        for target in ('item', 'part'):
+            self.assertIn(f'<window.SpecLine item={{{target}}} config={{globalConfig}} showType', withdraw,
+                          f'سبد/کارت خروج باید آیکون همهٔ لیست‌های {target} را نشان دهد')
 
     def test_choosing_an_icon_does_not_hide_the_list_field(self):
         """ایراد واقعی کشف‌شده در آزمون نمایش: انتخاب آیکون نباید فیلد را از فرم غیب کند.
@@ -342,7 +382,6 @@ class IconDisplayTest(unittest.TestCase):
         logic = code_only(ROOT / 'static/js/entry/logic.js')
         for expected in ("typeof fConfig?.visible === 'boolean'",
                          "typeof fConfig?.required === 'boolean'",
-                         "typeof fieldConfig?.visible === 'boolean'",
                          "typeof fieldConfig?.required === 'boolean'",
                          "typeof locSetting?.required === 'boolean'"):
             self.assertIn(expected, logic, f'شرط نمایش/الزامی با {expected} محافظت نشده است')
@@ -366,6 +405,124 @@ class IconDisplayTest(unittest.TestCase):
         self.assertIn('static/compiled/core/icon-svg.js', assets,
                       'رندر مشترک آیکون باید در بستهٔ آفلاین باشد، وگرنه در نسخهٔ EXE خالی می‌شود')
 
+
+
+class ElectronicsSymbolTest(unittest.TestCase):
+    """۰.۲.۱۵ — نمادهای خطی الکترونیک + نمایش آیکون «هر ۱۰ لیست».
+
+    خواستهٔ صاحب پروژه:
+      • «الان برای دیود فلش گذاشتی که خوب نیست» / «آیکونش شکلش باتریه نه خازن»
+        ⇒ نماد هر قطعه باید شکل واقعی همان قطعه باشد (خازن دو صفحهٔ موازی، دیود مثلث+خط، …).
+      • «چرا آیکون ۶ لیست، باید برای هر ۱۰ لیست آیکون‌هاشونو نشون بدی»
+        ⇒ خط مشترک مشخصات (`core/spec-line.jsx`) همهٔ لیست‌های پرشده را با آیکون خودشان
+        رندر می‌کند و فرم ورود هم فقط به «۵ لیست پایه» محدود نیست.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = catalog_data()
+
+    def test_symbol_file_defines_line_symbols_in_lucide_shape(self):
+        self.assertTrue(SYMBOLS.is_file(), 'فایل نمادهای الکترونیک ساخته نشده است')
+        source = read(SYMBOLS)
+        self.assertIn('window.IconSymbols', source)
+        for token in ("'symbol-resistor'", "'symbol-capacitor'", "'symbol-diode'", "'symbol-led'",
+                      "'symbol-transistor'", "'symbol-ic'", "'symbol-crystal'", "'symbol-connector'",
+                      "'symbol-speaker'", "'symbol-spacer'", "'symbol-pcb'"):
+            self.assertIn(token, source, f'نماد قطعه تعریف نشده: {token}')
+        # بدنه فقط خط است؛ پرشدن (fill) در نماد خطی معنی ندارد و رنگ را از currentColor نمی‌گیرد
+        self.assertEqual(self.data['symbolFilled'], [],
+                         'نماد الکترونیک باید فقط خط باشد: ' + ', '.join(self.data['symbolFilled']))
+        self.assertEqual(self.data['symbolEmpty'], [],
+                         'نماد خالی در فایل هست: ' + ', '.join(self.data['symbolEmpty']))
+
+    def test_every_symbol_is_reachable_from_the_catalog(self):
+        self.assertGreaterEqual(self.data['symbolCount'], 25, 'تعداد نمادهای الکترونیک کم است')
+        self.assertEqual(self.data['symbolFlat'], [],
+                         'این نمادها در FLAT فهرست نیستند و در پنجرهٔ انتخاب دیده نمی‌شوند: '
+                         + ', '.join(self.data['symbolFlat']))
+        self.assertIn('<svg', self.data['svgSymbol'], 'نماد باید در چاپ هم رسم شود')
+        self.assertIn('<path', self.data['svgSymbol'], 'بدنهٔ نماد در چاپ خالی است')
+
+    def test_certificate_symbols_have_schematic_geometry(self):
+        """شکل نمادها: خازن دو صفحهٔ موازی و بی‌اتصال، دیود مثلث + خط، سلف کمان‌های پیوسته."""
+        import json
+        symbols = self.data['symbolNames']
+        self.assertIn('symbol-capacitor', symbols)
+        # خازن: دو صفحهٔ جدا با فاصله (نه چند خط موازی مثل باتری)
+        cap = read(SYMBOLS)
+        start = cap.index("'symbol-capacitor': [")
+        block = cap[start:cap.index("'symbol-capacitor-polarized'")]
+        self.assertEqual(block.count("'path'"), 4,
+                         'خازن باید دو سیم و دو صفحه داشته باشد')
+        self.assertIn('M10 5v14', block, 'صفحهٔ چپ خازن کشیده نشده')
+        self.assertIn('M14 5v14', block, 'صفحهٔ راست خازن کشیده نشده')
+        diode = cap[cap.index("'symbol-diode': ["):cap.index("'symbol-led': [")]
+        self.assertIn('Z', diode.replace('z', 'Z') if 'z' in diode else diode,
+                      'بدنهٔ دیود باید بسته (مثلث) باشد')
+        self.assertIsInstance(json.dumps(symbols), str)
+
+    def test_user_categories_get_their_own_schematic_symbol(self):
+        expected = ['symbol-resistor', 'symbol-capacitor', 'symbol-inductor', 'symbol-diode',
+                    'symbol-led', 'symbol-transistor', 'symbol-thyristor', 'symbol-ic',
+                    'symbol-crystal', 'symbol-connector', 'symbol-speaker', 'symbol-spacer',
+                    'symbol-pcb']
+        self.assertEqual(self.data['categorySymbols'], expected,
+                         'هر دستهٔ خودِ کاربر باید نماد همان قطعه را بگیرد: '
+                         + json.dumps(self.data['categorySymbols'], ensure_ascii=False))
+
+    def test_old_generic_icons_are_replaced_but_user_pick_is_kept(self):
+        # آیکون‌های عمومی نسخه‌های قبل (باتری برای خازن، فلش برای دیود) خودکار اصلاح می‌شوند
+        self.assertEqual(self.data['legacySwap'], ['symbol-capacitor', 'symbol-diode'],
+                         'آیکون عمومی قدیمی باید با نماد درست همان قطعه عوض شود')
+        # اگر کاربر خودش آیکون دیگری انتخاب کرده باشد، انتخاب او محترم می‌ماند
+        self.assertEqual(self.data['userPickKept'], 'wheat',
+                         'انتخاب صریح کاربر نباید با نماد پیش‌فرض عوض شود')
+        # دسته‌ای که کلید انگلیسی دارد و برچسب فارسی، از برچسب نماد می‌گیرد
+        self.assertEqual(self.data['symbolByKey'], 'symbol-capacitor',
+                         'دستهٔ بدون آیکون باید از برچسبش نماد بگیرد')
+
+    def test_every_list_with_options_is_visible_so_its_icon_shows(self):
+        """قبلاً فقط ۵ لیست پایه + آدرس نمایش داده می‌شد ⇒ حداکثر ۶ آیکون; بقیه غیب می‌شدند."""
+        logic = code_only(ROOT / 'static/js/entry/logic.js')
+        self.assertIn('Array.isArray(currentConfig[key]) && currentConfig[key].length > 0', logic,
+                      'لیست‌هایی که گزینه دارند باید پیش‌فرض نمایش داده شوند')
+        self.assertNotIn("return typeof fConfig?.visible === 'boolean' ? fConfig.visible : isBase;", logic,
+                         'نمایش نباید به فهرست ثابت ۵ لیست پایه محدود بماند')
+        page = code_only(ENTRY_PAGE)
+        self.assertIn('isVisible(', page, 'فرم ورود باید از همان قاعدهٔ نمایش استفاده کند')
+        # فیلدهای پویا (۵ تا ۱۰) هم آیکون خودشان را می‌گیرند
+        self.assertIn('window.IconCatalog.listIcon(currentConfig, field.key)', page,
+                      'فیلدهای ۵ تا ۱۰ باید آیکون لیست خودشان را داشته باشند')
+
+    def test_shared_spec_line_covers_every_list_and_ships_offline(self):
+        source = code_only(SPEC_LINE)
+        for key in ("'packages'", "'paramOptions'", "'tolerances'", "'techs'",
+                    "'list5'", "'list6'", "'list7'", "'list8'", "'list9'", "'list10'", "'locations'"):
+            self.assertIn(key, source, f'خط مشخصات لیست {key} را پوشش نمی‌دهد')
+        self.assertIn('window.SpecLine', source)
+        self.assertIn('window.IconSvg', source,
+                      'خط مشخصات باید با رندر React آیکون بکشد، نه data-lucide')
+        self.assertNotIn('data-lucide', source)
+        self.assertIn('window.specPrintText', source)
+        assets = read(ASSETS)
+        for rel in ('static/compiled/core/icon-symbols.js', 'static/compiled/core/spec-line.js'):
+            self.assertIn(rel, assets, f'{rel} در بستهٔ آفلاین نیست و در نسخهٔ EXE خالی می‌شود')
+        html = active_html()
+        self.assertLess(html.index('/static/js/core/icon-symbols.js'),
+                        html.index('/static/js/core/icon-catalog.js'),
+                        'نمادها باید پیش از فهرست آیکون‌ها بار شوند')
+        self.assertLess(html.index('/static/js/core/icon-svg.jsx'),
+                        html.index('/static/js/core/spec-line.jsx'),
+                        'خط مشخصات باید پس از رندر آیکون بار شود')
+
+    def test_seeded_categories_use_schematic_symbols(self):
+        config = read(ROOT / 'server' / 'core' / 'config.py')
+        for token in ('"symbol-resistor"', '"symbol-capacitor"', '"symbol-inductor"',
+                      '"symbol-diode"', '"symbol-transistor"', '"symbol-ic"', '"symbol-connector"'):
+            self.assertIn(token, config, f'پیش‌فرض دستهٔ تازه باید نماد باشد، نه آیکون عمومی: {token}')
+        for stale in ('"zap"', '"battery-charging"', '"arrow-right-circle"'):
+            self.assertNotIn(stale, config, f'آیکون عمومی {stale} نباید پیش‌فرض دسته باشد')
 
 
 if __name__ == '__main__':

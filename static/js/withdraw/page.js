@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.14
+// نسخه: 0.2.15
 // فایل: withdraw/page.js
 // تهیه کننده: ------
 //
@@ -378,13 +378,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                             </div>
                                             <button onClick={() => updateCartQty(item.key, -item.qty)} className="text-gray-600 hover:text-red-400 transition"><i data-lucide="x" className="w-4 h-4"></i></button>
                                         </div>
+                                        {/* [۰.۲.۱۵] مشخصات ردیف سبد (همهٔ لیست‌ها با آیکون خودشان: دسته، پکیج، توان، تولرانس، تکنولوژی، فیلد ۵ تا ۱۰، آدرس) */}
                                         <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                                            {item.type && <span className="flex items-center gap-0.5 text-[9px] text-blue-400 font-bold uppercase"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, item.type)} className="w-3 h-3" />{item.type}</span>}
-                                            {item.package && <span className="text-[9px] bg-white/5 text-gray-300 px-1.5 py-0.5 rounded-md border border-white/5">{item.package}</span>}
-                                            {item.watt && <span className="text-[9px] text-yellow-500/80 font-bold bg-yellow-500/5 px-1.5 rounded">{item.watt}</span>}
-                                            {item.tolerance && <span className="text-[9px] text-purple-400 font-bold bg-purple-500/5 px-1.5 rounded">{item.tolerance}</span>}
-                                            {item.tech && <span className="text-[9px] text-gray-400 bg-black/20 px-1.5 rounded truncate max-w-[110px]">{item.tech}</span>}
-                                            {item.storage_location && <span className="text-[9px] text-orange-300/80 font-bold flex items-center gap-0.5"><window.IconSvg name={window.IconCatalog.listIcon(globalConfig && globalConfig[item.type], 'locations')} className="w-3 h-3 text-orange-400" />{item.storage_location}</span>}
+                                            <window.SpecLine item={item} config={globalConfig} showType variant="inline" testId="withdraw-cart-specs" />
                                             <span className="text-[9px] text-gray-400">موجودی این انبار: <span className="font-mono font-bold text-gray-200">{item.quantity}</span></span>
                                         </div>
                                         {shortage && remainingMissing > 0 && (
@@ -453,20 +449,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                                 </div>
                                                 <h4 className="text-xl font-black text-white ltr font-mono mb-1 truncate" title={part.val}>{part.val} <span className="text-sm font-normal text-gray-400">{part.unit}</span></h4>
                                                 
-                                                <div className="space-y-1 mb-4">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-[10px] bg-white/5 text-gray-300 px-1.5 py-0.5 rounded-md border border-white/5">{part.package}</span>
-                                                        <span className="flex items-center gap-1 text-[10px] text-blue-400 font-bold uppercase"><window.IconSvg name={window.IconCatalog.categoryIcon(globalConfig, part.type)} className="w-3 h-3" />{part.type}</span>
-                                                    </div>
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {part.watt && <span className="text-[9px] text-yellow-500/80 font-bold bg-yellow-500/5 px-1.5 rounded flex items-center gap-0.5"><i data-lucide="zap" className="w-2.5 h-2.5"></i>{part.watt}</span>}
-                                                        {part.tolerance && <span className="text-[9px] text-purple-400 font-bold bg-purple-500/5 px-1.5 rounded">{part.tolerance}</span>}
-                                                        {part.tech && <span className="text-[9px] text-gray-500 bg-black/20 px-1.5 rounded truncate max-w-[100px]">{part.tech}</span>}
-                                                    </div>
-                                                    <div className="pt-1.5 flex items-center gap-1 text-[10px] text-orange-300/70">
-                                                        <i data-lucide="map-pin" className="w-3 h-3 text-orange-400"></i>
-                                                        <span className="font-bold">{part.storage_location}</span>
-                                                    </div>
+                                                {/* [۰.۲.۱۵] کارت انتخاب قطعه: همهٔ مشخصات با آیکون لیست خودشان */}
+                                                <div className="space-y-1 mb-4 mt-1">
+                                                    <window.SpecLine item={part} config={globalConfig} showType variant="badges" testId="withdraw-pick-specs" />
                                                 </div>
                                             </div>
                                             <div className="mt-auto pt-3 border-t border-white/5 flex gap-2">
