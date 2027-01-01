@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 @file  Tester/test_installer_full_version.py
-@brief ۰.۲.۱۰ — نسخه در نام فایل‌ها و متادیتای ویندوز باید همیشه کامل (X.Y.Z) نوشته شود.
+@brief ۰.۲.۱۰ و ۰.۲.۱۴ — نسخه در نام فایل خروجی باید همیشه کامل (X.Y.Z) نوشته شود
+       (بدون دست‌زدن به دستورهای [Setup] اینو ستاپ).
 
 گزارش صاحب پروژه: فایل ساخته‌شده با نام «HY-Warehouse-Setup-0.2.exe» بیرون آمد،
 یعنی فقط دو بخش نسخه. ریشه: الگوی استخراج نسخه در اسکریپت‌های بیلد
@@ -59,13 +60,19 @@ class InstallerFullVersionTest(unittest.TestCase):
         self.assertEqual(out.stdout.strip(), self.version, "نسخهٔ استخراج‌شدهٔ بیلد با نسخهٔ جاری یکی نیست")
         self.assertEqual(out.stdout.strip().count("."), 2, "نسخهٔ استخراج‌شده باید سه بخش داشته باشد")
 
-    def test_inno_default_and_file_metadata_are_full(self):
+    def test_inno_script_takes_the_version_from_the_build_parameter(self):
+        """۰.۲.۱۴: خط‌های اضافی [Setup] برگشت داده شدند تا ISCC دست‌نخورده بماند.
+
+        در ۰.۲.۱۰ سه خط `AppVerName` / `VersionInfo*` به [Setup] اضافه شده بود؛ بیلد ویندوز
+        صاحب پروژه با آن‌ها فایل نصب نمی‌ساخت. اصل کار (نام کامل فایل خروجی) از پارامتر
+        `/DAppVersion=%APPVER%` می‌آید، پس همان می‌سنجیم و به دستورهای اضافهٔ Inno کاری نداریم.
+        """
         iss = read("installer/warehouse-installer.iss")
-        self.assertIn('#define AppVersion "0.0.0"', iss, "مقدار پیش‌فرض نسخه در iss باید سه‌بخشی باشد")
-        self.assertIn("AppVerName={#MyAppName} {#AppVersion}", iss, "عنوان نصب باید نسخهٔ کامل را نشان دهد")
-        self.assertIn("VersionInfoVersion={#AppVersion}", iss, "نسخهٔ فایل EXE نصب‌کننده باید کامل باشد")
-        self.assertIn("VersionInfoProductVersion={#AppVersion}", iss)
-        self.assertNotIn('#define AppVersion "0.0"', iss)
+        self.assertIn("AppVersion={#AppVersion}", iss, "نسخهٔ نصب باید از پارامتر بیلد بیاید")
+        self.assertIn("OutputBaseFilename=HY-Warehouse-Setup-{#AppVersion}", iss)
+        self.assertIn("OutputBaseFilename=HY-Warehouse-Update-{#AppVersion}", iss)
+        for extra in ("AppVerName=", "VersionInfoVersion=", "VersionInfoProductVersion="):
+            self.assertNotIn(extra, iss, f"دستور اضافهٔ Inno نباید برگردد: {extra}")
 
     def test_output_name_uses_appver_variable(self):
         for name in ("build_installer.bat", "build_update.bat"):

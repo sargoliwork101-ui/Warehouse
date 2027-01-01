@@ -15,7 +15,8 @@
 | **۰.۲۱ (نسخهٔ جامع)** | هدر `routes.py` و `services.py` | **مهاجرت کامل از SQLite به MySQL**، ۳۷ اندپوینت API، نرخ لحظه‌ای دلار از TGJU با کش، Watchdog خاموش‌کردن سرور، بک‌آپ/بازیابی با `mysqldump`، تنظیمات سرور از داخل پنل ادمین |
 | **۰.۲۳** | هدر `database.py` = ۰.۲۳، نسخهٔ README = ۰.۲۳ | **ماژول پروژه‌ها (BOM):** تعریف/کپی پروژه، قطعات پروژه، محاسبهٔ بهای تمام‌شده، بررسی کسری، کسر گروهی، هزینه‌های جانبی، خروجی PyInstaller با نام `NexusWarehouse` |
 | **۰.۲۳ (تاریخی)** | — | نسخهٔ جاری در زمان خودش در شاخهٔ `arena/a9d6ac2c-warehouse`؛ فقط مستندسازی، بدون تغییر کد |
-| **۰.۲.۱۳ (جاری)** | `static/js/projects/logic.js`، `static/js/projects/{bom.js,print.js}`، `static/js/inventory/logic.js`، `static/js/entry/{page.jsx,logic.js}`، `static/js/withdraw/page.js`، بج README و `APP_VERSION` = ۰.۲.۱۳ | **تکمیل نمایش آیکون‌ها در برداشت قطعه و BOM پروژه‌ها:** ردیف تازهٔ BOM دیگر آیکون «جعبهٔ عمومی» نمی‌گیرد و آیکون واقعی دستهٔ قطعه را نشان می‌دهد؛ سبد خروج، کارت قطعه و چاپ‌ها هم بررسی و تأیید شدند — جزئیات در «تغییرات» |
+| **۰.۲.۱۴ (جاری)** | `installer/warehouse-installer.iss` (برگشت به نسخهٔ قبل از ۰.۲.۱۰)، `Tester/test_installer_full_version.py`، بج README و `APP_VERSION` = ۰.۲.۱۴ | **ساخت اینستالر دوباره کار می‌کند:** سه خط اضافهٔ `AppVerName`/`VersionInfo*` که در ۰.۲.۱۰ به `[Setup]` افزوده شده بود حذف شد؛ نام فایل خروجی هم‌چنان کامل (X.Y.Z) است چون از پارامتر `/DAppVersion` می‌آید |
+| **۰.۲.۱۳** | `static/js/projects/logic.js`، `static/js/projects/{bom.js,print.js}`، `static/js/inventory/logic.js`، `static/js/entry/{page.jsx,logic.js}`، `static/js/withdraw/page.js`، بج README و `APP_VERSION` = ۰.۲.۱۳ | **تکمیل نمایش آیکون‌ها در برداشت قطعه و BOM پروژه‌ها:** ردیف تازهٔ BOM دیگر آیکون «جعبهٔ عمومی» نمی‌گیرد و آیکون واقعی دستهٔ قطعه را نشان می‌دهد؛ سبد خروج، کارت قطعه و چاپ‌ها هم بررسی و تأیید شدند — جزئیات در «تغییرات» |
 | **۰.۲.۱۲** | `static/js/core/icon-svg.jsx` (تازه)، `static/js/entry/{page.jsx,parts.js}`، `static/js/inventory/{page.jsx,logic.js}`، `static/js/projects/{bom.js,logic.js,print.js}`، `static/js/withdraw/page.js`، `static/js/core/ui-components.js`، بج README و `APP_VERSION` = ۰.۲.۱۲ | **آیکون دسته و لیست در خودِ برنامه دیده می‌شود:** ردیف‌های ورود، جدول کسری و دسته‌بندی انبار، ردیف‌های BOM، سبد خروج و هر دو خروجی چاپ آیکون انتخابی کاربر را نشان می‌دهند (SVG واقعی، بدون `data-lucide` در لیست‌های React) — جزئیات در «تغییرات» |
 | **۰.۲.۱۱** | `static/js/core/icon-catalog.js`، `static/js/admin/icon-picker.jsx`، `static/js/admin/{logic.js,page.jsx}`، بج README و `APP_VERSION` = ۰.۲.۱۱ | **آیکون اختصاصی برای دسته‌ها و برای هر لیست داخل هر دسته:** ۲۶۷ آیکون آفلاین با جستجوی فارسی، پنجرهٔ انتخاب برای آیکون دسته و کنار هر لیست، آیکون هر لیست در هر دسته جدا ذخیره می‌شود (بدون مهاجرت دیتابیس و بدون اندپوینت تازه) — جزئیات در «تغییرات» |
 | **۰.۲.۱۰** | `installer/build_installer.bat`، `installer/build_update.bat`، `installer/warehouse-installer.iss`، بج README و `APP_VERSION` = ۰.۲.۱۰ | **نسخه همیشه کامل نوشته می‌شود:** الگوی استخراج نسخهٔ بیلد سه‌بخشی شد و «0.2.09» دیگر به «0.2» تبدیل نمی‌شود؛ نام خروجی `HY-Warehouse-Setup-0.2.10.exe`، عنوان پنجرهٔ نصب و Properties فایل EXE هم نسخهٔ کامل را نشان می‌دهند — جزئیات در «تغییرات» |
@@ -36,6 +37,19 @@
 ---
 
 ## تغییرات
+
+### ۰.۲.۱۴ — 2026-12-31 — برگشت اسکریپت اینو ستاپ تا `build_all.bat` دوباره فایل نصب بسازد
+
+**گزارش صاحب پروژه:** «اینو چرا تغییر دادی که دیگه فایل اینستالرشو نمی‌سازه — build_all.bat — تو نباید همه‌چیزو دست بزنی که؛ اینو برگردون به حالت قبلش بتونم بسازم و تست بگیرم».
+
+**نظر من (قانون ۱۲):** `installer/build_all.bat` **اصلاً تغییر نکرده بود** (آخرین تغییرش در ۰.۱۷۶ است و در این شاخه هیچ دیفی ندارد). چیزی که در مسیر ساخت نصب‌کننده عوض شده بود فایل `warehouse-installer.iss` بود: در ۰.۲.۱۰ سه دستور به بخش `[Setup]` اضافه کرده بودم (`AppVerName` و `VersionInfoVersion`/`VersionInfoProductVersion`). این دستورها فقط *متادیتای فایل EXE* را کامل می‌کنند و کار اصلی (نام کامل فایل خروجی) از پارامتر `/DAppVersion=%APPVER%` می‌آید؛ پس بدون هیچ ضرری برگشت داده شدند. حالا `.iss` بایت‌به‌بایت همان فایلی است که پیش‌تر روی ویندوز کامپایل می‌شد، ولی نام خروجی همچنان `HY-Warehouse-Setup-0.2.14.exe` است.
+
+**تغییرات:**
+- **`installer/warehouse-installer.iss`:** برگشت کامل به نسخهٔ پیش از ۰.۲.۱۰ (حذف `AppVerName`، `VersionInfoVersion`، `VersionInfoProductVersion`، `VersionInfoDescription` و برگشت پیش‌فرض `#define AppVersion "0.0"`).
+- **`installer/build_installer.bat` و `installer/build_update.bat`:** **دست‌نخورده** ماندند؛ همان الگوی سه‌بخشی نسخه و همان `/DAppVersion=%APPVER%` که نام فایل را کامل می‌کند.
+- **`Tester/test_installer_full_version.py`:** آزمون به‌جای سنجیدن دستورهای اضافهٔ Inno، همان چیزی را می‌سنجد که واقعاً لازم است: استخراج نسخهٔ سه‌بخشی از `config.py`، پاس شدنش با `/DAppVersion`، و آمدنش در `OutputBaseFilename` — به‌همراه یک آزمون ضدبازگشت که آن سه دستور دیگر اضافه نشوند.
+
+**نسخه:** همهٔ فایل‌های نسخه‌دار، بج README و مدخل «نسخه» به `0.2.14`.
 
 ### ۰.۲.۱۳ — 2026-12-31 — آیکون‌ها در «برداشت قطعه» و BOM پروژه‌ها هم بررسی و تکمیل شد
 
