@@ -349,6 +349,18 @@ class IconDisplayTest(unittest.TestCase):
         self.assertNotIn('return fConfig ? fConfig.visible : isBase;', logic,
                          'وجود تنظیمات آیکون نباید فیلد را پنهان کند')
 
+    def test_bom_row_keeps_the_category_of_a_newly_added_part(self):
+        """ردیف تازهٔ BOM باید `type` را با خود ببرد، وگرنه آیکون دسته «جعبهٔ عمومی» می‌شود.
+
+        در اجرای واقعی همین اتفاق دیده شد: قطعه از جستجو به BOM اضافه شد ولی ردیف به‌جای آیکون
+        دستهٔ «مقاومت» (zap) آیکون پیش‌فرض box نشان می‌داد، چون `addPartToBOM` فیلد type را
+        کپی نمی‌کرد.
+        """
+        logic = code_only(PROJ_LOGIC)
+        start = logic.index('const addPartToBOM')
+        block = logic[start:start + 900]
+        self.assertIn('type: part.type', block, 'ردیف BOM باید دستهٔ قطعه را نگه دارد')
+
     def test_display_renderer_ships_in_offline_assets(self):
         assets = read(ASSETS)
         self.assertIn('static/compiled/core/icon-svg.js', assets,

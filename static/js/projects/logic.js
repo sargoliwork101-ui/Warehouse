@@ -296,6 +296,8 @@ window.useProjectsLogic = (user, serverStatus, globalConfig = null) => {
             part_id: part.id,
             val: part.val,
             part_code: part.part_code,
+            // [۰.۲.۱۲] دستهٔ قطعه هم در ردیف نگه داشته می‌شود تا آیکون دسته/لیست‌ها در BOM دیده شود
+            type: part.type,
             unit: part.unit || 'عدد',
             package: part.package,
             watt: part.watt,
