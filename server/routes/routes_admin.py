@@ -24,6 +24,15 @@ from server.core.auth_utils import hash_password, verify_password, parse_permiss
 from server.core.auth_session import rename_user_sessions
 
 
+def _like_escape(text) -> str:
+    """[۰.۲.۱۸] آماده‌سازی پیشوند برای `LIKE` با `ESCAPE '='`.
+
+    پیشوند دسته دیگر فقط حرف نیست؛ اگر `_` یا `%` داشته باشد، در `LIKE` معنی «هر کاراکتر»
+    می‌گیرد و تغییر پیشوند می‌توانست کدهای دسته‌های دیگر را هم عوض کند. پس آن‌ها را فرار می‌دهیم.
+    """
+    return str(text if text is not None else "").replace("=", "==").replace("_", "=_").replace("%", "=%")
+
+
 def _normalize_entry_usd_decimal_places(new_config):
     """اعتبارسنجی تنظیم نمایش اعشار، بدون تغییر قیمت‌های ذخیره‌شده."""
     if not isinstance(new_config, dict):
@@ -334,13 +343,16 @@ def register_admin_routes(app, server_state):
                             new_prefix = settings.get('prefix')
                             if old_prefix and new_prefix and old_prefix != new_prefix:
                                 # استفاده از CONCAT در MySQL برای اتصال رشته‌ها
+                                # [۰.۲.۱۸] پیشوند می‌تواند «_» یا «%» داشته باشد؛ بدون ESCAPE،
+                                # الگوی LIKE کدهای دسته‌های دیگر را هم عوض می‌کرد.
+                                like_pattern = f"{_like_escape(old_prefix)}%"
                                 cursor.execute(
-                                    "UPDATE parts SET part_code = CONCAT(%s, SUBSTR(part_code, %s)) WHERE type = %s AND part_code LIKE %s",
-                                    (new_prefix, len(old_prefix) + 1, category, f"{old_prefix}%")
+                                    "UPDATE parts SET part_code = CONCAT(%s, SUBSTR(part_code, %s)) WHERE type = %s AND part_code LIKE %s ESCAPE '='",
+                                    (new_prefix, len(old_prefix) + 1, category, like_pattern)
                                 )
                                 cursor.execute(
-                                    "UPDATE purchase_log SET part_code = CONCAT(%s, SUBSTR(part_code, %s)) WHERE type = %s AND part_code LIKE %s",
-                                    (new_prefix, len(old_prefix) + 1, category, f"{old_prefix}%")
+                                    "UPDATE purchase_log SET part_code = CONCAT(%s, SUBSTR(part_code, %s)) WHERE type = %s AND part_code LIKE %s ESCAPE '='",
+                                    (new_prefix, len(old_prefix) + 1, category, like_pattern)
                                 )
 
                 # استفاده از ON DUPLICATE KEY UPDATE در MySQL برای شبیه‌سازی Replace

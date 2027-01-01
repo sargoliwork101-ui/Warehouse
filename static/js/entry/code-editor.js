@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.17
+// نسخه: 0.2.18
 // فایل: code-editor.js
 // تهیه‌کننده: ------
 // توضیحات کلی فایل:
@@ -21,25 +21,34 @@
 const PART_CODE_DIGITS = 9;
 const PART_CODE_CHECK_DELAY = 350;
 
+// [۰.۲.۱۸] جداکننده‌هایی که هنگام خواندن کد نادیده گرفته می‌شوند. «_» عمداً این‌جا نیست:
+// خودش می‌تواند بخشی از پیشوند دسته باشد (`_12`) و حذفش کد را به هم می‌ریخت.
+const PART_CODE_SEPARATORS = /[\s\-.]+/g;
+// پیشوند دسته هر سه کاراکتری می‌تواند باشد (#، _، رقم، حرف)؛ پس الگو روی «هر کاراکتر» است،
+// نه فقط حروف انگلیسی. آخرین نه رقم هم همان رقم‌های دست کاربر است.
+const CODE_PARTS = /^([\s\S]{3})([0-9]{0,9})$/;
+const FULL_CODE = /^([\s\S]{3})?([0-9]{9})$/;
+
 // جدا کردن سه حرف و نه رقم از هر شکلی که در فرم نشسته باشد (کد کامل ذخیره‌شده، فقط رقم‌ها، یا خالی)
 // [۰.۲۰۱] حین تایپ، رقم‌ها کم و زیاد می‌شوند؛ پس هر چیزی که «سه حرف + صفر تا نه رقم» باشد
 // ویرایش‌پذیر است (وگرنه با پاک کردن یک رقم، کادر قفل می‌شد). فقط کدهای نامتعارف
 // (حرف/علامت اضافه، مثل کدهای دستی قدیمی) خواندنی می‌مانند تا با یک ویرایش بی‌ربط عوض نشوند.
 const splitPartCode = (value) => {
-    const raw = String(value === null || value === undefined ? '' : value).replace(/[\s\-_.]/g, '').toUpperCase();
+    const raw = String(value === null || value === undefined ? '' : value)
+        .replace(PART_CODE_SEPARATORS, '').toUpperCase();
     if (!raw) return { letters: '', digits: '', standard: true };
     if (/^[0-9]{1,9}$/.test(raw)) return { letters: '', digits: raw, standard: true };
-    const matched = /^([A-Z]{3})([0-9]{0,9})$/.exec(raw);
+    const matched = CODE_PARTS.exec(raw);
     if (matched) return { letters: matched[1], digits: matched[2], standard: true };
     return { letters: '', digits: '', standard: false };
 };
 
 // پیش‌نمایش کد کامل (فرم و خلاصهٔ ثبت): ۹ رقم دست کاربر + سه حرف دستهٔ قطعه.
 const partCodePreview = (p, globalConfig) => {
-    const raw = (p && p.part_code ? String(p.part_code).trim().toUpperCase().replace(/[\s\-_.]/g, '') : '');
+    const raw = (p && p.part_code ? String(p.part_code).trim().toUpperCase().replace(PART_CODE_SEPARATORS, '') : '');
     const config = (p && p.type && globalConfig) ? globalConfig[p.type] : null;
     const prefix = (config && config.prefix) || 'PRT';
-    const digits = /^([A-Z]{3})?([0-9]{9})$/.exec(raw);
+    const digits = FULL_CODE.exec(raw);
     // قطعهٔ ذخیره‌شده کد خودش را نگه می‌دارد؛ قطعهٔ تازه پیشوندش را از دسته می‌گیرد.
     if (digits) return (p && p.id && raw.length === 12) ? raw : `${prefix}${digits[2]}`;
     if (raw) return raw;
@@ -49,11 +58,12 @@ const partCodePreview = (p, globalConfig) => {
 
 // اعتبارسنجی سمت کاربر پیش از ارسال: خالی مجاز است (ساخت خودکار)، وگرنه فقط ۹ رقم.
 const isPartCodeValid = (value) => {
-    const raw = String(value === null || value === undefined ? '' : value).replace(/[\s\-_.]/g, '').toUpperCase();
-    return !raw || /^([A-Z]{3})?[0-9]{9}$/.test(raw);
+    const raw = String(value === null || value === undefined ? '' : value)
+        .replace(PART_CODE_SEPARATORS, '').toUpperCase();
+    return !raw || FULL_CODE.test(raw);
 };
 
-const PART_CODE_ERROR = 'کد قطعه باید دقیقاً نه رقم باشد؛ سه حرف اول را برنامه از دستهٔ قطعه می‌گذارد.';
+const PART_CODE_ERROR = 'کد قطعه باید دقیقاً نه رقم باشد؛ سه کاراکتر اول (پیشوند دسته) را برنامه می‌گذارد.';
 
 // حالت ظاهری و پیام کوتاه کادر کد بر اساس طول رقم‌ها و پاسخ سرور
 const partCodeLiveState = (digits, server) => {
@@ -118,7 +128,7 @@ const PartCodeEditor = ({ prefix, value, onChange, disabled, error, partId, part
     // کد قدیمی که قالب سه‌حرف‌و‌نه‌رقم ندارد دست نمی‌خورد؛ فقط نشان داده می‌شود.
     if (!parts.standard) {
         return (
-            <span dir="ltr" data-testid="part-code-legacy" title="کد قدیمی خارج از قالب ۳ حرف + ۹ رقم است و از این کادر تغییر نمی‌کند"
+            <span dir="ltr" data-testid="part-code-legacy" title="کد قدیمی خارج از قالب ۳ کاراکتر + ۹ رقم است و از این کادر تغییر نمی‌کند"
                 className="text-xs font-bold text-white font-mono">
                 {String(value)}
             </span>
@@ -136,7 +146,7 @@ const PartCodeEditor = ({ prefix, value, onChange, disabled, error, partId, part
     return (
         <div className="flex flex-col gap-0.5" dir="ltr" data-testid="part-code-editor" data-code-tone={live.tone}>
             <div className="flex items-center gap-1.5">
-                <span data-testid="part-code-prefix" title="سه حرف اول از دستهٔ قطعه می‌آید؛ جای تغییرش صفحهٔ مدیریت است"
+                <span data-testid="part-code-prefix" title="سه کاراکتر اول همان پیشوند دستهٔ قطعه است (هر چه در «لیست‌ها و انبارها» تعریف شده باشد)؛ جای تغییرش صفحهٔ مدیریت است"
                     className="text-xs font-bold text-nexus-accent bg-black/30 border border-nexus-accent/30 rounded px-1.5 py-0.5 font-mono select-none">
                     {lockedPrefix}
                 </span>

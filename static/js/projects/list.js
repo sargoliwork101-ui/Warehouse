@@ -221,7 +221,7 @@ window.renderProjectsList = (logic) => {
                                     {(() => {
                                         const code = (projectForm.code || '').toUpperCase();
                                         if (!code) return <p className="text-[10px] text-amber-400/90 font-bold mr-2">سه حرف انگلیسی + نه رقم (مثل PRJ000000001) — برای پروژهٔ جدید اجباری است.</p>;
-                                        if (!/^[A-Z]{3}[0-9]{9}$/.test(code)) return <p className="text-[10px] text-rose-400 font-bold mr-2">قالب درست نیست: ۳ حرف + ۹ رقم، بدون فاصله و خط تیره.</p>;
+                                        if (!/^[^\s\-.]{3}[0-9]{9}$/.test(code)) return <p className="text-[10px] text-rose-400 font-bold mr-2">قالب درست نیست: ۳ کاراکتر (حرف/رقم/نماد) + ۹ رقم، بدون فاصله و خط تیره.</p>;
                                         return <p className="text-[10px] text-emerald-400 font-bold mr-2">✓ قالب درست است؛ یکتایی را سرور هنگام ذخیره بررسی می‌کند.</p>;
                                     })()}
                                 </div>

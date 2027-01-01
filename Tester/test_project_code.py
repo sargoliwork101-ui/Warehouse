@@ -82,14 +82,25 @@ class ProjectCodeApiTest(FlowBase):
                              f"کد با طول نامعتبر نباید پذیرفته شود: {code} ({len(code)})")
 
     def test_wrong_format_is_rejected(self):
-        for code in ("PR-000000001", "1RJ000000001", "PRJ00000000A", "PRJ 000000001",
-                     "پرج000000001", "PRJ00000001 "):
+        # [۰.۲.۱۸] پیشوند پروژه هم مثل دسته «هر سه کاراکتری» است (#، _، رقم، فارسی)؛
+        # پس نمونهٔ نامعتبر فقط جداکننده، طول نادرست یا رقم ناقص است.
+        for code in ("PR-000000001", "PRJ00000000A", "PRJ 000000001",
+                     "PRJ00000001 ", "PRJ0000000012"):
             response = self.create(name=f"پروژه {code}", code=code)
             # «PRJ00000001 » با حذف فاصله معتبر می‌شود؛ بقیه باید رد شوند
             if code.strip().upper() == "PRJ00000001":
                 continue
             self.assertEqual(response.status_code, 400,
                              f"کد با قالب نامعتبر نباید پذیرفته شود: {code}")
+
+    def test_prefix_with_symbols_and_digits_is_accepted(self):
+        """[۰.۲.۱۸] «#AB»، «_12» و «12A» هم کد معتبر پروژه‌اند (هم‌قاعده با کدینگ انبار)."""
+        for index, code in enumerate(("#AB000000001", "_12000000001", "12A000000001")):
+            response = self.create(name=f"پروژهٔ {index}", code=code)
+            self.assertEqual(response.status_code, 200,
+                             f"کد با پیشوند نمادی باید پذیرفته شود: {code} ({response.get_json()})")
+        stored = sorted(p.get("code") for p in self.get("/api/projects").get_json())
+        self.assertEqual(stored, ["#AB000000001", "12A000000001", "_12000000001"])
 
     def test_duplicate_in_projects_is_rejected(self):
         self.assertEqual(self.create(name="اولی", code="PRJ000000002").status_code, 200)

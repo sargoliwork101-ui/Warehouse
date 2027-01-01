@@ -80,6 +80,51 @@ class PartCodeApiTest(FlowBase):
         self.assertEqual(codes, ["RES123456788", "RES123456789"],
                          f"پیشوند باید از دسته بیاید نه از کلاینت: {codes}")
 
+    def write_prefixes(self, prefixes):
+        """چند پیشوند دسته را یک‌جا در تنظیمات می‌نویسد (مثل دکمهٔ «ذخیرهٔ تنظیمات»)."""
+        import json
+        from server.core.config import DEFAULT_COMPONENT_CONFIG
+        config = json.loads(json.dumps(DEFAULT_COMPONENT_CONFIG))
+        for part_type, prefix in prefixes.items():
+            config.setdefault(part_type, {})["prefix"] = prefix
+        self.db.raw.execute("UPDATE app_config SET `value` = ? WHERE `key` = 'component_config'",
+                            (json.dumps(config),))
+        self.db.commit()
+
+    def test_symbol_prefix_is_used_verbatim_on_create(self):
+        """[۰.۲.۱۸] پیشوند «#A1» باید همان‌طور در کد بنشیند، نه اینکه به PRT برگردد."""
+        self.set_prefix("#A1")
+        self.assertEqual(self.add_part(part_code="000000123").status_code, 200)
+        self.assertEqual(self.only_part()["part_code"], "#A1000000123",
+                         "پیشوند هشتگ‌دار نباید عوض یا پاک شود")
+
+    def test_symbol_prefix_rename_touches_only_its_own_codes(self):
+        """تغییر پیشوند از «_AB» به «_CD» فقط کدهای همان پیشوند را عوض می‌کند.
+
+        «_» در LIKE یعنی «هر یک کاراکتر»؛ بدون `ESCAPE`، کد دستی/قدیمی دیگری مثل `XAB000000002`
+        هم با الگوی `_AB%` جور می‌شد و بی‌دلیل عوض می‌شد.
+        """
+        import json
+        from server.core.config import DEFAULT_COMPONENT_CONFIG
+        self.write_prefixes({"Resistor": "_AB"})
+        self.assertEqual(self.add_part(part_code="000000001").status_code, 200)
+        self.assertEqual(self.add_part(part_code="000000002", val="22k").status_code, 200)
+        parts = sorted(self.parts(), key=lambda p: p["part_code"])
+        self.assertEqual([p["part_code"] for p in parts], ["_AB000000001", "_AB000000002"])
+        # کد یکی از قطعه‌های همان دسته را دستی/قدیمی می‌کنیم (پیشوند متفاوت با پیشوند فعلی دسته)
+        legacy_id = parts[1]["id"]
+        self.db.raw.execute("UPDATE parts SET part_code = ? WHERE id = ?", ("XAB000000002", legacy_id))
+        self.db.commit()
+
+        config = json.loads(json.dumps(DEFAULT_COMPONENT_CONFIG))
+        config["Resistor"]["prefix"] = "_CD"
+        response = self.post("/api/settings/config", config)
+        self.assertEqual(response.status_code, 200, response.get_json())
+
+        codes = sorted(p["part_code"] for p in self.parts())
+        self.assertEqual(codes, ["XAB000000002", "_CD000000001"],
+                         f"فقط کدهای پیشوند تغییرکرده باید عوض شوند: {codes}")
+
     def test_empty_code_still_generated_automatically(self):
         self.assertEqual(self.add_part().status_code, 200)
         code = self.only_part()["part_code"]
@@ -212,6 +257,26 @@ class PartCodeRulesTest(unittest.TestCase):
             self.assertEqual(digits, "", f"نباید رقمی برگردد: {raw!r}")
             self.assertIsNotNone(error, f"باید خطا بدهد: {raw!r}")
 
+    def test_prefix_accepts_any_three_characters(self):
+        """[۰.۲.۱۸] خواستهٔ صاحب پروژه: «هر چی باشه نباید محدودش کنی به حرف‌ها، ممکنه # یا _ باشه،
+        حتی عدد». پس پیشوند فقط به سه کاراکتر محدود است، نه به حروف انگلیسی."""
+        self.assertEqual(part_codes.normalize_prefix("#AB"), "#AB", "هشتگ باید بماند، حذف نشود")
+        self.assertEqual(part_codes.normalize_prefix("_12"), "_12", "زیرخط باید بماند، حذف نشود")
+        self.assertEqual(part_codes.normalize_prefix("12A"), "12A", "رقم در پیشوند مجاز است")
+        self.assertEqual(part_codes.normalize_prefix("a_1"), "A_1",
+                         "حرف کوچک بزرگ می‌شود ولی کاراکتر دیگری حذف نمی‌شود")
+        self.assertEqual(part_codes.normalize_prefix("پرج"), "پرج", "حرف فارسی هم مجاز است")
+        for bad in ("#A", "A B", "A-B", "A.B", ""):
+            self.assertEqual(part_codes.normalize_prefix(bad), "PRT",
+                             f"پیشوند نامعتبر باید پیش‌فرض شود: {bad!r}")
+
+    def test_codes_with_symbol_prefixes_are_read(self):
+        self.assertEqual(part_codes.extract_digits("#AB000000123"), ("000000123", None))
+        self.assertEqual(part_codes.extract_digits("_12000000123"), ("000000123", None))
+        self.assertEqual(part_codes.extract_digits("12A000000123"), ("000000123", None))
+        self.assertEqual(part_codes.code_prefix("12A000000123"), "12A")
+        self.assertEqual(part_codes.code_digits("#AB000000123"), "000000123")
+
     def test_prefix_normalization(self):
         self.assertEqual(part_codes.normalize_prefix("res"), "RES")
         self.assertEqual(part_codes.normalize_prefix(""), "PRT", "پیشوند خالی باید پیش‌فرض برنامه شود")
@@ -262,8 +327,10 @@ class PartCodeFrontendTest(unittest.TestCase):
                       'پیام خطای کد باید مستقل از پیام ستاره‌دارها باشد')
         self.assertIn('window.partCodePreview', logic,
                       'پیش‌نمایش کد باید از ماژول کد بیاید تا این فایل زیر سقف خط بماند')
-        self.assertIn('/^([A-Z]{3})?([0-9]{9})$/.exec(raw)', editor,
+        self.assertIn('const FULL_CODE = /^([\\s\\S]{3})?([0-9]{9})$/;', editor,
                       'پیش‌نمایش کد باید ۹ رقم تنها را با پیشوند کامل کند')
+        self.assertIn('const digits = FULL_CODE.exec(raw);', editor,
+                      'پیش‌نمایش کد باید از همان الگوی مشترک استفاده کند')
         self.assertIn('isPartCodeValid', editor,
                       'اعتبارسنجی رقم‌ها باید در ماژول کد باشد')
 

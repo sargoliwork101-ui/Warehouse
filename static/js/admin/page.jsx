@@ -280,12 +280,14 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                     </button>
                                     {selectedType !== 'General' && (
                                         <div className="flex flex-col items-end">
-                                            <label className="text-[10px] text-nexus-accent font-bold uppercase tracking-widest mb-1">پیشوند کدینگ (3 کاراکتر)</label>
+                                            <label className="text-[10px] text-nexus-accent font-bold uppercase tracking-widest mb-1">پیشوند کدینگ (۳ کاراکتر)</label>
                                             <input 
                                                 dir="ltr"
                                                 className="nexus-input w-24 px-3 py-1.5 text-center font-mono font-bold text-nexus-accent uppercase" 
                                                 maxLength={3} 
-                                                placeholder="ABC" 
+                                                placeholder="#A1" 
+                                                title="هر سه کاراکتری که بخواهی: حرف، رقم، # یا _ (مثل 12A، _AB، #R1). فقط فاصله و خط تیره مجاز نیست."
+                                                aria-label="پیشوند کدینگ دسته (سه کاراکتر، هر کاراکتری)"
                                                 value={config[selectedType].prefix || ''} 
                                                 onChange={(e) => handlePrefixChange(e.target.value)} 
                                             />

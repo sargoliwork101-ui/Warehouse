@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.17
+// نسخه: 0.2.18
 // فایل: EntryPage.jsx
 // تغییرات: [۰.۲.۰۶] ساخت تدریجی فهرست — صفحه با ۲۰ ردیف باز می‌شود و با اسکرول کامل می‌شود.
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۶ستونه و تمام فیلترها/دکمه‌های فعلی.
@@ -183,9 +183,10 @@ const EntryPage = (props) => {
     }, [isFormOpen, showSummary, requestCloseOverlay]);
 
     // [۰.۲۰۱] کد قطعه: سه حرف از دستهٔ قطعه (در ویرایش، پیشوند خودِ همان قطعه) و نه رقم دست کاربر.
-    const codeRaw = String(formData.part_code || '').replace(/[\s\-_.]/g, '').toUpperCase();
+    // [۰.۲.۱۸] پیشوند دسته هر سه کاراکتری می‌تواند باشد (#، _، رقم)؛ پس طول کد ملاک است، نه حرف بودنش.
+    const codeRaw = String(formData.part_code || '').replace(/[\s\-.]+/g, '').toUpperCase();
     // در ویرایش، پیشوند خودِ همان قطعه قفل می‌شود؛ حتی وقتی کاربر وسط تایپ یک رقم را پاک کرده باشد.
-    const codePrefix = (formData.id && /^[A-Z]{3}/.test(codeRaw))
+    const codePrefix = (formData.id && codeRaw.length >= 3)
         ? codeRaw.slice(0, 3)
         : ((currentConfig && currentConfig.prefix) || 'PRT');
 

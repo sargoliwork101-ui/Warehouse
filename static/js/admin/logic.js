@@ -416,10 +416,14 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate }) => {
     });
     const dragCardProps = (index, baseClass) => cardDrag.props(index, baseClass);
 
+    // [۰.۲.۱۸] به دستور صاحب پروژه پیشوند فقط حرف نیست: هر سه کاراکتری مجاز است
+    // (حرف، رقم، `#`، `_` …). فقط فاصله/خط تیره/نقطه حذف می‌شود، چون جداکنندهٔ خواندن کد هستند
+    // و برنامه هم آن‌ها را بخشی از پیشوند نمی‌شناسد؛ بقیهٔ کاراکترها دست‌نخورده می‌مانند.
     const handlePrefixChange = (val) => {
         if (!selectedType) return;
         const newConfig = { ...config };
-        newConfig[selectedType].prefix = (val || "").toUpperCase().substring(0, 3);
+        newConfig[selectedType].prefix = String(val || "")
+            .replace(/[\s\-.]+/g, "").toUpperCase().substring(0, 3);
         setConfig(newConfig);
     };
 
