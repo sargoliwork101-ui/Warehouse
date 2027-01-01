@@ -315,15 +315,17 @@
 .entry-list-rows { min-width: 0; }
 .entry-list-rows [data-testid="entry-part-row"] > div { min-width: 0; }
 
-/* در عرض‌های میانی، سه دکمهٔ عملیات به دو ستون نیاز دارند.
-   یک ستون از مشخصات کم می‌شود تا سرریز افقی و دکمهٔ پنهان ایجاد نشود. */
+/* در عرض‌های میانی، چهار دکمهٔ عملیات به دو ستون نیاز دارند.
+   یک ستون از توضیحات کم می‌شود تا مجموع هدر، ردیف قطعه و ردیف پروژه ۱۲ بماند. */
 @media (min-width: 768px) and (max-width: 1699px) {
-    .entry-list-header > div:nth-child(2),
-    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(2) {
-        grid-column: span 2;
+    .entry-list-header > div:nth-child(4),
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(4),
+    .entry-list-rows [data-testid="entry-project-row"] > div:nth-child(3) {
+        grid-column: span 1;
     }
     .entry-list-header > div:last-child,
-    .entry-list-rows [data-testid="entry-part-row"] > div:last-child {
+    .entry-list-rows [data-testid="entry-part-row"] > div:last-child,
+    .entry-list-rows [data-testid="entry-project-row"] > div:last-child {
         grid-column: span 2;
     }
 }
@@ -344,7 +346,7 @@
     .entry-page-container { --entry-chrome-height: 144px; }
 }
 
-/* در موبایل هر ردیف به کارت خوانا تبدیل می‌شود؛ جدول هفت‌ستونه دسکتاپ تغییر نمی‌کند. */
+/* در موبایل هر ردیف به کارت خوانا تبدیل می‌شود؛ جدول هشت‌ستونهٔ دسکتاپ تغییر نمی‌کند. */
 @media (max-width: 767px) {
     .entry-list-header { display: none; }
     .entry-list-rows [data-testid="entry-part-row"] {
@@ -362,12 +364,13 @@
     .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(1),
     .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(2),
     .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(3),
-    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(7) {
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(4),
+    .entry-list-rows [data-testid="entry-part-row"] > div:last-child {
         grid-column: 1 / -1;
     }
-    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(4),
     .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(5),
-    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(6) {
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(6),
+    .entry-list-rows [data-testid="entry-part-row"] > div:nth-child(7) {
         grid-column: span 1;
     }
     .entry-list-rows [data-testid="entry-part-row"] > div[data-label]::before {

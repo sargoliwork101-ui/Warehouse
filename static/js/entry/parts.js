@@ -60,11 +60,12 @@ const FilterPopup = ({ title, children, onClear, width }) => {
 // ----------------------------------------------------------------------------------------------------
 // [تگ: نوار فیلترهای فعال]
 // ----------------------------------------------------------------------------------------------------
-const ActiveFiltersBar = ({ codeFilter, specConditions, onClearCode, onRemoveSpec }) => {
+const ActiveFiltersBar = ({ codeFilter = '', categoryFilter = '', specConditions = [], onClearCode, onClearCategory, onRemoveSpec }) => {
     const hasCode = codeFilter && codeFilter.trim() !== '';
+    const hasCategory = categoryFilter && categoryFilter.trim() !== '';
     const activeSpecs = specConditions.filter(c => c.value && c.value.trim() !== '');
 
-    if (!hasCode && activeSpecs.length === 0) return null;
+    if (!hasCode && !hasCategory && activeSpecs.length === 0) return null;
 
     return (
         <div className="active-filters-bar animate-in fade-in slide-in-from-top-2">
@@ -78,6 +79,14 @@ const ActiveFiltersBar = ({ codeFilter, specConditions, onClearCode, onRemoveSpe
                 </div>
             )}
 
+            {hasCategory && (
+                <div className="filter-chip" data-filter-chip="category">
+                    <span className="label">دسته:</span>
+                    <span className="value">{categoryFilter}</span>
+                    <button aria-label="پاک کردن فیلتر دسته" onClick={onClearCategory}><i data-lucide="x" className="w-2.5 h-2.5"></i></button>
+                </div>
+            )}
+
             {activeSpecs.map((spec, idx) => (
                 <div key={spec.id} className="filter-chip">
                     {idx > 0 && <span className="text-[9px] text-gray-500 mx-1">({spec.logic})</span>}
@@ -86,6 +95,48 @@ const ActiveFiltersBar = ({ codeFilter, specConditions, onClearCode, onRemoveSpe
                     <button onClick={() => onRemoveSpec(spec.id)}><i data-lucide="x" className="w-2.5 h-2.5"></i></button>
                 </div>
             ))}
+        </div>
+    );
+};
+
+// فیلتر دستهٔ قطعه در هدر ستون تازه؛ مثل فیلتر کد، با پیشنهاد دسته‌های موجود.
+const EntryCategoryFilter = ({ categoryFilter = '', setCategoryFilter, categoryOptions = [], activeFilterPopup, toggleFilterPopup, clearFilterGroup }) => (
+    <div className="col-span-2 text-right flex items-center gap-2 relative" data-testid="entry-category-header">
+        <span>دسته‌بندی</span>
+        <div
+            className={`filter-icon-btn ${activeFilterPopup === 'category' ? 'active' : ''} ${categoryFilter ? 'has-value' : ''}`}
+            onClick={event => { event.stopPropagation(); toggleFilterPopup('category'); }}
+            aria-label="فیلتر دسته‌بندی" title="فیلتر دسته‌بندی"
+        ><i data-lucide="filter" className="w-3.5 h-3.5"></i></div>
+        {activeFilterPopup === 'category' && (
+            <FilterPopup title="فیلتر دسته‌بندی قطعه" onClear={() => clearFilterGroup('category')}>
+                <input
+                    className="nexus-input w-full px-2 py-1.5 text-xs" autoFocus list="entry-category-options"
+                    aria-label="فیلتر دسته‌بندی قطعه" data-testid="entry-category-filter-input"
+                    placeholder="مثلاً Capacitor" value={categoryFilter}
+                    onChange={event => setCategoryFilter(event.target.value)}
+                />
+                <datalist id="entry-category-options">
+                    {categoryOptions.map(category => <option key={category} value={category} />)}
+                </datalist>
+            </FilterPopup>
+        )}
+    </div>
+);
+
+// دستهٔ قطعه جدا از خط مشخصات؛ آیکون همان دستهٔ ذخیره‌شده در تنظیمات نمایش داده می‌شود.
+const EntryCategoryCell = ({ part, config = null }) => {
+    const type = part && part.type ? String(part.type) : '';
+    const label = (config && config[type] && config[type].label) || type;
+    const icon = window.IconCatalog ? window.IconCatalog.categoryIcon(config, type) : 'box';
+    return (
+        <div data-label="دسته‌بندی" data-testid="entry-part-category" data-icon-target="category" data-category={type} className="col-span-2 text-right flex items-center min-w-0">
+            {type ? (
+                <span className="inline-flex items-center gap-1 min-w-0 text-xs font-bold text-blue-300" title={type}>
+                    {window.IconSvg && <window.IconSvg name={icon} className="w-4 h-4 shrink-0" />}
+                    <span className="truncate">{label || '—'}</span>
+                </span>
+            ) : <span className="text-gray-600">—</span>}
         </div>
     );
 };
@@ -365,6 +416,8 @@ const MergeSuggestions = ({ candidates, hasMore, formData, currentConfig, global
 // اتصال اجزای صفحه به فضای جهانی
 window.FilterPopup = FilterPopup;
 window.ActiveFiltersBar = ActiveFiltersBar;
+window.EntryCategoryFilter = EntryCategoryFilter;
+window.EntryCategoryCell = EntryCategoryCell;
 window.SummaryModal = SummaryModal;
 window.SearchableDropdown = SearchableDropdown;
 window.MergeSuggestions = MergeSuggestions;

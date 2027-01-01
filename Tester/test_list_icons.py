@@ -466,9 +466,11 @@ class IconDisplayTest(unittest.TestCase):
         for list_name in ('units', 'paramOptions', 'tolerances', 'packages', 'techs', 'locations'):
             self.assertIn(f"listIcon(currentConfig, '{list_name}')", page,
                           f'آیکون لیست {list_name} در فرم ورود نمایش داده نمی‌شود')
-        # [۰.۲.۱۵] مشخصات ردیف با خط مشترک رندر می‌شود تا آیکون «همهٔ» لیست‌ها بیاید، نه ۴ تا
-        self.assertIn('<window.SpecLine item={p} config={globalConfig} showType', page,
-                      'ردیف قطعه باید مشخصات و آیکون همهٔ لیست‌ها را نشان دهد')
+        # دسته در ستون مستقل است و در خط مشخصات تکرار نمی‌شود؛ آیکون سایر لیست‌ها از خط مشترک می‌آید.
+        self.assertIn('<window.EntryCategoryCell part={p} config={globalConfig} />', page,
+                      'ردیف قطعه باید آیکون دسته را در ستون مستقل نشان دهد')
+        self.assertIn('<window.SpecLine item={p} config={globalConfig} variant="inline" testId="entry-part-specs" />', page,
+                      'ردیف قطعه باید مشخصات و آیکون همهٔ لیست‌ها را بدون تکرار دسته نشان دهد')
         self.assertNotIn('data-lucide="zap"', page,
                          'آیکون ثابت برق باید جای خود را به آیکون انتخابی کاربر بدهد')
         self.assertNotIn('data-lucide="map-pin"', page,

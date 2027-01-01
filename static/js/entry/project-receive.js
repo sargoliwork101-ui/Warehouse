@@ -173,7 +173,7 @@ window.EntryProjectRows = ({
                             <div dir="ltr" className="col-span-2 text-right text-indigo-300 font-mono text-[14px] font-bold tracking-tighter">
                                 {project.code || '—'}
                             </div>
-                            <div className="col-span-3 text-right flex flex-col justify-center gap-1" data-icon-target="category">
+                            <div className="col-span-4 text-right flex flex-col justify-center gap-1">
                                 <div className="flex items-center gap-2">
                                     <span className="text-white text-lg font-black ltr font-sans tracking-wide">{project.name}</span>
                                     <span className="text-[10px] font-bold text-indigo-200 bg-indigo-500/25 border border-indigo-400/40 rounded px-1.5 py-0.5">پروژه</span>
@@ -198,7 +198,7 @@ window.EntryProjectRows = ({
                                     <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-xs font-bold font-mono">{project.quantity}</span>
                                 )}
                             </div>
-                            <div data-label="قیمت واحد" className="col-span-2 text-center text-xs text-amber-400 ltr font-mono" data-project-price-toman={project.id}>
+                            <div data-label="قیمت واحد" className="col-span-1 text-center text-[10px] text-amber-400 ltr font-mono whitespace-nowrap" data-project-price-toman={project.id}>
                                 {tomanPrice != null ? (
                                     <>{Number(tomanPrice).toLocaleString()} <span className="text-[10px]">تومان</span></>
                                 ) : <span className="text-[10px] text-gray-500">در انتظار نرخ دلار…</span>}

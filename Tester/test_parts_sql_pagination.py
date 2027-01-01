@@ -117,6 +117,23 @@ class PartsSqlPaginationTest(FlowBase):
         self.assertEqual(code_res.status_code, 200)
         self.assertEqual([r["part_code"] for r in code_res.get_json()["items"]], ["CAP000000002"])
 
+        # فیلتر مستقل ستون دسته، همراه با فیلتر کد، روی ستون type اعمال می‌شود.
+        category_res = self._paged(category="Capacitor")
+        self.assertEqual(category_res.status_code, 200)
+        self.assertGreater(category_res.get_json()["total"], 0)
+        for row in category_res.get_json()["items"]:
+            self.assertEqual(row["type"], "Capacitor")
+        # شمارش و صفحهٔ بعدی هم با همان predicate SQL محدود می‌شوند، نه فقط ردیف‌های بارگذاری‌شده.
+        category_page = self._paged(category="Capacitor", limit=1, offset=1)
+        self.assertEqual(category_page.status_code, 200)
+        self.assertEqual(category_page.get_json()["total"], 50)
+        self.assertEqual(len(category_page.get_json()["items"]), 1)
+        self.assertEqual(category_page.get_json()["items"][0]["type"], "Capacitor")
+        self.assertTrue(category_page.get_json()["has_more"])
+        combined_res = self._paged(category="Capacitor", code="CAP000000002")
+        self.assertEqual(combined_res.status_code, 200)
+        self.assertEqual([r["part_code"] for r in combined_res.get_json()["items"]], ["CAP000000002"])
+
         specs_res = self._paged(specs=json.dumps([{"value": "LM358 0603", "logic": "AND"}]))
         self.assertEqual(specs_res.status_code, 200)
         self.assertGreater(specs_res.get_json()["total"], 0)

@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / 'static' / 'js' / 'entry' / 'page.jsx'
+PARTS = ROOT / 'static' / 'js' / 'entry' / 'parts.js'
 LOGIC = ROOT / 'static' / 'js' / 'entry' / 'logic.js'
 CODE_EDITOR = ROOT / 'static' / 'js' / 'entry' / 'code-editor.js'
 # در VM فقط نسخهٔ پیش‌کامپایل‌شده اجرا می‌شود (فایل منبع JSX دارد و node خالی آن را نمی‌خواند).
@@ -69,14 +70,18 @@ class EntryOverlayStructureTest(unittest.TestCase):
         self.assertNotIn('.entry-list-scroll > .glass-panel', css,
                          'اسکرول نباید دوباره اطراف کارت شیشه‌ای تعریف شود')
 
-    def test_exact_seven_column_display_and_row_actions_preserved(self):
+    def test_category_column_display_and_row_actions_preserved(self):
         page = _read(PAGE)
         headers = ('کد اختصاصی', 'مشخصات فنی', 'توضیحات', 'تعداد', 'قیمت واحد', 'قیمت دلاری', 'عملیات')
         for header in headers:
             self.assertIn(header, page, f'ستون فعلی «{header}» نباید حذف یا تغییر نام داده شود')
         header_block = page[page.index('entry-list-header'):page.index('entry-list-scroll')]
+        category_marker = '<window.EntryCategoryFilter'
+        self.assertIn(category_marker, header_block, 'ستون دسته‌بندی و فیلتر آن باید در هدر باشد')
+        self.assertLess(header_block.index('کد اختصاصی'), header_block.index(category_marker))
+        self.assertLess(header_block.index(category_marker), header_block.index('مشخصات فنی'))
         positions = [header_block.index(header) for header in headers]
-        self.assertEqual(positions, sorted(positions), 'ترتیب ستون‌ها باید کد ← مشخصات ← توضیحات ← تعداد ← قیمت‌ها ← عملیات باشد')
+        self.assertEqual(positions, sorted(positions), 'ترتیب ستون‌ها باید کد ← دسته ← مشخصات ← توضیحات ← تعداد ← قیمت‌ها ← عملیات باشد')
         for token in (
             'p.val', 'p.quantity', 'p.toman_price', 'p.usd_rate',
             'p.part_description', 'data-label="توضیحات"',
@@ -88,8 +93,12 @@ class EntryOverlayStructureTest(unittest.TestCase):
             self.assertIn(token, page, f'جزئیات نمایش فعلی ردیف ({token}) باید حفظ شود')
         # [۰.۲.۱۵] مشخصات قطعه (پکیج/پارامتر/تولرانس/تکنولوژی/فیلد ۵ تا ۱۰/آدرس) با خط مشترک
         # رندر می‌شود تا آیکون هر لیست کنار مقدارش بیاید؛ پس همان فیلدها در spec-line.jsx هستند.
-        self.assertIn('<window.SpecLine item={p} config={globalConfig} showType', page,
-                      'ردیف قطعه باید مشخصات و آیکون همهٔ لیست‌ها را نشان دهد')
+        self.assertIn('<window.EntryCategoryCell part={p} config={globalConfig} />', page,
+                      'دستهٔ قطعه باید در ستون جدا نمایش داده شود')
+        self.assertNotIn('<window.SpecLine item={p} config={globalConfig} showType', page,
+                         'دسته نباید دوباره داخل مشخصات فنی تکرار شود')
+        self.assertIn('<window.SpecLine item={p} config={globalConfig} variant="inline" testId="entry-part-specs" />', page,
+                      'ردیف قطعه باید مشخصات فنی و آیکون همهٔ لیست‌ها را نشان دهد')
         spec = (ROOT / 'static' / 'js' / 'core' / 'spec-line.jsx').read_text(encoding='utf-8')
         for token in ("'package'", "'watt'", "'tolerance'", "'tech'",
                       "'list5'", "'list10'", "'storage_location'"):
@@ -176,7 +185,7 @@ class EntryOverlayStructureTest(unittest.TestCase):
         page = _read(PAGE)
         self.assertIn('EntrySearchPanel', page)
         self.assertIn(
-            'oldFiltersActive={Boolean(codeFilter.trim() || specConditions.some(c => c.value && c.value.trim()))}',
+            'oldFiltersActive={Boolean(codeFilter.trim() || categoryFilter.trim() || specConditions.some(c => c.value && c.value.trim()))}',
             page,
             'نشانگر فیلتر قدیمی فقط وقتی مقدار دارد باید فعال شود',
         )
@@ -184,6 +193,21 @@ class EntryOverlayStructureTest(unittest.TestCase):
         self.assertIn("toggleFilterPopup('code')", page)
         self.assertIn("toggleFilterPopup('specs')", page)
         self.assertIn('EntryReceipts', page)
+
+    def test_category_filter_is_independent_and_clears_like_code(self):
+        page = _read(PAGE)
+        logic = _read(LOGIC)
+        parts = _read(PARTS)
+        self.assertIn('categoryFilter={categoryFilter}', page)
+        self.assertIn('onClearCategory={() => clearFilterGroup(\'category\')}', page)
+        self.assertIn('categoryFilter, setCategoryFilter', logic)
+        self.assertIn("params.set('category', category.trim())", logic)
+        self.assertIn("group === 'category'", logic)
+        for token in (
+            'EntryCategoryFilter', 'EntryCategoryCell', "toggleFilterPopup('category')",
+            'entry-category-filter-input', 'data-filter-chip="category"',
+        ):
+            self.assertIn(token, parts, f'فیلتر مستقل دسته باید {token} را داشته باشد')
 
     def test_overlay_entry_page_controls_and_dirty_guard(self):
         page = _read(PAGE)

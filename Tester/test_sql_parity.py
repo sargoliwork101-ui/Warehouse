@@ -274,6 +274,7 @@ class ConnectionPoolAndDialectTest(unittest.TestCase):
             tokens_raw=tokens,
             code_raw="RES000",
             specs_raw=json.dumps([{"value": "0805 A1", "logic": "AND"}]),
+            category_raw="Capacitor",
         )
         # جایگزینی placeholder %s با رشتهٔ تست برای بررسی دقیق نحو MySQL 8
         sample_queries = [

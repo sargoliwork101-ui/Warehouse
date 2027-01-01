@@ -81,6 +81,7 @@ def register_parts_routes(app, server_state):
                     code_raw=request.args.get('code'),
                     specs_raw=request.args.get('specs'),
                     exact_conditions=exact_conditions,
+                    category_raw=request.args.get('category'),
                 )
             except ValueError as exc:
                 return jsonify({"error": str(exc)}), 400

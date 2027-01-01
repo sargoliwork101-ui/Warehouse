@@ -296,6 +296,7 @@ def build_parts_where(
     specs_raw: str | None = None,
     exact_raw: str | None = None,
     exact_conditions: dict[str, str] | None = None,
+    category_raw: str | None = None,
 ) -> tuple[str, list[str]]:
     """ساخت بخش WHERE و فهرست پارامترهای امن برای کوئری قطعات."""
     clauses: list[str] = []
@@ -312,6 +313,12 @@ def build_parts_where(
         code_sql, code_params = _column_like_clause("part_code", code_term)
         clauses.append(code_sql)
         params.extend(code_params)
+
+    category_term = normalize_search_text(category_raw)
+    if category_term:
+        category_sql, category_params = _column_like_clause("type", category_term)
+        clauses.append(category_sql)
+        params.extend(category_params)
 
     if specs_raw and specs_raw.strip():
         spec_sql, spec_params = _compile_spec_conditions(specs_raw)

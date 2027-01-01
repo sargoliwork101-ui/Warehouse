@@ -47,7 +47,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     const [nextCursor, setNextCursor] = useState(null);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [contacts, setContacts] = useState([]);
-    const [codeFilter, setCodeFilter] = useState("");
+    const [codeFilter, setCodeFilter] = useState(""); const [categoryFilter, setCategoryFilter] = useState("");
     const [specConditions, setSpecConditions] = useState([{ id: 1, value: '', logic: 'AND' }]);
     const [activeFilterPopup, setActiveFilterPopup] = useState(null);
     const [errors, setErrors] = useState({});
@@ -69,7 +69,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         return [...new Set([...fromConfig, ...fromParts])].sort();
     }, [globalConfig, partsList]);
 
-    const buildPartsUrl = useCallback((offset, tokens, code, specs, afterId = null) => {
+    const buildPartsUrl = useCallback((offset, tokens, code, specs, category, afterId = null) => {
         const params = new URLSearchParams({ paged: '1', limit: String(ENTRY_PAGE_BATCH_SIZE) });
         if (afterId) {
             params.set('after_id', String(afterId));
@@ -78,7 +78,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
             params.set('offset', String(offset));
         }
         if (tokens.length) params.set('tokens', JSON.stringify(tokens));
-        if (code.trim()) params.set('code', code.trim());
+        if (code.trim()) params.set('code', code.trim()); if (category.trim()) params.set('category', category.trim());
         const validSpecs = specs.filter(c => c.value && c.value.trim() !== '').map(c => ({ value: c.value, logic: c.logic }));
         if (validSpecs.length) params.set('specs', JSON.stringify(validSpecs));
         return `/parts?${params.toString()}`;
@@ -90,7 +90,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         const seq = ++requestSeqRef.current;
         if (append) { loadingMoreRef.current = true; setIsLoadingMore(true); }
         try {
-            const url = buildPartsUrl(offset, entrySearchTokens, codeFilter, specConditions, afterId);
+            const url = buildPartsUrl(offset, entrySearchTokens, codeFilter, specConditions, categoryFilter, afterId);
             const res = await fetchAPI(url);
             if (seq !== requestSeqRef.current) return;
             if (res.ok && res.data && Array.isArray(res.data.items)) {
@@ -110,7 +110,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
         } finally {
             if (append) { loadingMoreRef.current = false; setIsLoadingMore(false); }
         }
-    }, [buildPartsUrl, entrySearchTokens, codeFilter, specConditions, notify]);
+    }, [buildPartsUrl, entrySearchTokens, codeFilter, specConditions, categoryFilter, notify]);
 
     const loadData = useCallback(async () => {
         try {
@@ -132,11 +132,11 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     // ارسال فیلترهای فعال مستقیم به SQL (با تأخیر کوتاه برای تایپ نرم)
     useEffect(() => {
         if (entrySearch.error) return undefined;
-        const hasTypingFilter = codeFilter.trim() !== '' || specConditions.some(c => c.value && c.value.trim() !== '');
+        const hasTypingFilter = codeFilter.trim() !== '' || categoryFilter.trim() !== '' || specConditions.some(c => c.value && c.value.trim() !== '');
         const delay = hasTypingFilter ? 80 : 0;
         const timer = setTimeout(() => { fetchPartsPage(0, false); }, delay);
         return () => clearTimeout(timer);
-    }, [entrySearchTokens, codeFilter, specConditions, entrySearch.error, fetchPartsPage]);
+    }, [entrySearchTokens, codeFilter, specConditions, categoryFilter, entrySearch.error, fetchPartsPage]);
 
     // --- پیشنهاد ادغام زنده (۰.۱۸۰): هر خانهٔ فنی که پر شود، همان لحظه یک پرس‌وجوی «برابری
     // دقیق» در سرور روی کل جدول انجام می‌شود (بدون LIKE و بدون سقف ۵۰) و فهرست جایگزین می‌شود.
@@ -292,9 +292,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     const clearFilterGroup = (group) => {
         if (group === 'specs') {
             setSpecConditions([{ id: Date.now(), value: '', logic: 'AND' }]);
-        } else if (group === 'code') {
-            setCodeFilter("");
-        }
+        } else if (group === 'code') { setCodeFilter(""); } else if (group === 'category') { setCategoryFilter(""); }
     };
 
     // --- عملیات CRUD ---
@@ -471,7 +469,7 @@ const useEntryPageLogic = ({ serverStatus, user, globalConfig, entrySearchTokens
     return {
         formData, setFormData,
         partsList,
-        codeFilter, setCodeFilter,
+        codeFilter, setCodeFilter, categoryFilter, setCategoryFilter,
         specConditions, addSpecCondition, removeSpecCondition, updateSpecCondition, toggleSpecLogic,
         activeFilterPopup, toggleFilterPopup, clearFilterGroup, 
         errors, setErrors,
