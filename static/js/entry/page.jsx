@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.30
+// نسخه: 0.2.31
 // فایل: EntryPage.jsx
 // تغییرات: [۰.۲.۰۶] ساخت تدریجی فهرست — صفحه با ۲۰ ردیف باز می‌شود و با اسکرول کامل می‌شود.
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۶ستونه و تمام فیلترها/دکمه‌های فعلی.
@@ -93,7 +93,7 @@ const EntryPage = (props) => {
         if (hasMoreParts) loadMoreParts();
     }, [renderLimit, visibleParts.length, renderStep, hasMoreParts, loadMoreParts]);
     // [۰.۱۹۷] همان کادر جست‌وجو پروژه‌ها را هم پیدا می‌کند؛ ورود محصول از همین صفحه انجام می‌شود.
-    const projectEntry = window.useProjectEntry({ tokens: entrySearchTokens, codeFilter, projectConfig: props.projectConfig, notify, onProjectAction: props.openProject ? (project, action) => props.openProject(project.id, action) : null });
+    const projectEntry = window.useProjectEntry({ tokens: entrySearchTokens, codeFilter, projectConfig: props.projectConfig, notify, onProjectAction: props.openProject ? (project, action) => props.openProject(project.id, action) : null, projectRequest: props.entryProjectRequest, onProjectRequestHandled: props.onEntryProjectRequestHandled, onSearchCode: (code) => { setCodeFilter(code); setEntrySearchTokens([]); } });
 
     // بارگذاری خودکار ۱۰۰ تای بعدی فقط از اسکرول داخلی لیست قطعات داخل کارت.
     useEffect(() => {
@@ -421,7 +421,7 @@ const EntryPage = (props) => {
 
                                 <div ref={listScrollRef} className="entry-list-scroll custom-scroll flex-1 min-h-0" onScroll={handleListScroll}>
                                 <div className="entry-list-rows p-2 space-y-0.5">
-                                    <window.EntryProjectRows rows={projectEntry.rows} warehouses={warehouseOptions} onReceive={projectEntry.receive} onEdit={projectEntry.edit}
+                                    <window.EntryProjectRows rows={projectEntry.rows} warehouses={warehouseOptions} onReceive={projectEntry.receive} onEdit={projectEntry.edit} openRequest={projectEntry.openRequest}
                                         onDuplicate={projectEntry.duplicate} onDelete={projectEntry.remove} onChanged={projectEntry.refresh} projectConfig={props.projectConfig} globalConfig={globalConfig} serverStatus={serverStatus} />
                                     {renderedParts.length > 0 ? (
                                         renderedParts.map(p => {

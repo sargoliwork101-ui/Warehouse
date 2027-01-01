@@ -27,7 +27,7 @@ const { useState, useEffect, useCallback, useMemo, useRef } = React;
 // نسخهٔ نمایش‌داده‌شده در پایین سایدبار (۰.۱۸۳). درخواست صاحب پروژه: «هر بار ورژن می‌دی عددشو
 // اصلاح کن»؛ تستر Tester/test_sidebar_footer.py این عدد را با هدر همهٔ فایل‌های نسخه‌دار و بج
 // README مقایسه می‌کند، پس اگر در آپدیت بعدی فراموش شود، مجموعهٔ تست قرمز می‌شود.
-const APP_VERSION = '0.2.30';
+const APP_VERSION = '0.2.31';
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت اصلی (App)]
@@ -41,7 +41,6 @@ const App = () => {
   const [notifyState, setNotifyState] = useState({ isOpen: false, title: '', message: '', type: 'success' });
   const [dialogConfig, setDialogConfig] = useState({ isOpen: false, title: "", message: "", type: "danger", resolve: null });
   const [activeTab, setActiveTab] = useState('dashboard'); // تب فعال فعلی (صفحه‌ای که کاربر می‌بیند)
-  const [projectRequest, setProjectRequest] = useState(null); // درخواست یک عملیات از Entry به صفحهٔ Projects
   const [serverStatus, setServerStatus] = useState(false); // وضعیت اتصال به سرور (آنلاین/آفلاین)
   const [user, setUser] = useState(null); // اطلاعات کاربر لاگین شده
   const [globalConfig, setGlobalConfig] = useState(null); // تنظیمات قطعات دریافتی از سرور
@@ -60,7 +59,6 @@ const App = () => {
   const sidebarRef = useRef(null);
   const menuButtonRef = useRef(null);
   const sidebarWasOpenRef = useRef(false);
-  const projectRequestSequence = useRef(0);
 
   // بستن منوی کاربر هنگام کلیک در خارج از آن
   useEffect(() => {
@@ -145,19 +143,6 @@ const App = () => {
     return !!user.permissions[key];
   }, [user]);
 
-  // عملیات ردیف پروژه در Entry همان صفحهٔ Projects را با شناسه و عمل موردنظر باز می‌کند.
-  const openProject = useCallback((projectId, action = 'bom') => {
-    if (!projectId) return;
-    if (!hasPerm('projects')) {
-      showNotify('دسترسی لازم نیست', 'برای باز کردن پروژه به مجوز مدیریت پروژه‌ها نیاز دارید.', 'error');
-      return;
-    }
-    projectRequestSequence.current += 1;
-    setProjectRequest({ projectId, action, key: projectRequestSequence.current });
-    setActiveTab('projects');
-  }, [hasPerm, showNotify]);
-  const clearProjectRequest = useCallback(() => setProjectRequest(null), []);
-
   // وضعیت لایسنس از سرور (دروازهٔ لایسنس)؛ سرور تنها مرجع حقیقت است
   const refreshLicenseStatus = useCallback(async () => {
     try {
@@ -184,6 +169,11 @@ const App = () => {
     const entry = licenseStatus.modules[key];
     return !!(entry && entry.active);
   }, [licenseStatus]);
+
+  const {
+    projectRequest, openProject, clearProjectRequest,
+    entryProjectRequest, openProjectEntry, clearEntryProjectRequest,
+  } = window.useProjectNavigation({ hasPerm, hasLicenseModule, setActiveTab, showNotify });
 
   // ------------------------------------------------------------------------------------------------
   // [تگ: اثرات جانبی (Effects)]
@@ -457,7 +447,7 @@ const App = () => {
               <ErrorBoundary>
                 {activeTab === 'dashboard' && <DashboardPage setView={setActiveTab} user={user} hasPerm={hasPerm} licenseModules={licenseStatus ? licenseStatus.modules : null} />}
                 {activeTab === 'entry' && hasPerm('entry') && (hasLicenseModule('entry')
-                  ? <EntryPage setView={setActiveTab} openProject={openProject} serverStatus={serverStatus} user={user} globalConfig={globalConfig} projectConfig={projectConfig} />
+                  ? <EntryPage setView={setActiveTab} openProject={openProject} entryProjectRequest={entryProjectRequest} onEntryProjectRequestHandled={clearEntryProjectRequest} serverStatus={serverStatus} user={user} globalConfig={globalConfig} projectConfig={projectConfig} />
                   : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="entry" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {activeTab === 'withdraw' && hasPerm('withdraw') && (hasLicenseModule('withdraw')
                   ? <WithdrawPage user={user} serverStatus={serverStatus} />
@@ -469,7 +459,7 @@ const App = () => {
                 {activeTab === 'management' && hasPerm('management') && <ManagementPage globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} projectConfig={projectConfig} onProjectConfigUpdate={setProjectConfig} canManage={user.role === 'admin'} />}
                 {activeTab === 'backup' && hasPerm('backup') && <BackupPage />}
                 {activeTab === 'projects' && hasPerm('projects') && (hasLicenseModule('projects')
-                  ? <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} projectConfig={projectConfig} projectRequest={projectRequest} onProjectRequestHandled={clearProjectRequest} />
+                  ? <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} projectConfig={projectConfig} projectRequest={projectRequest} onProjectRequestHandled={clearProjectRequest} onProjectEntryRequest={openProjectEntry} />
                   : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="projects" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {/* بخش جدید: روت صفحه تنظیمات سرور */}
                 {activeTab === 'server' && hasPerm('management') && (hasLicenseModule('server')

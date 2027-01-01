@@ -44,6 +44,7 @@ static/compiled/core/stock-breakdown.js
 static/compiled/core/license.js
 static/compiled/core/main-application.js
 static/compiled/core/main-shell.js
+static/compiled/core/project-navigation.js
 static/compiled/core/print-preview.js
 static/compiled/core/parts-compare.js
 static/compiled/core/print-profile.js

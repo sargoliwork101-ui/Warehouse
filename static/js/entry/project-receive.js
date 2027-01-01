@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.30
+// نسخه: 0.2.31
 // فایل: entry/project-receive.js
 //
 // ردیف پروژه در همان فهرست ورود قطعه؛ قیمت هر عدد از پاسخ سرور می‌آید.
@@ -7,15 +7,20 @@
 // این فایل هیچ محاسبهٔ قیمتی در مرورگر انجام نمی‌دهد و BOM را تغییر نمی‌دهد.
 // ====================================================================================================
 
-window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig, onProjectAction = null } = {}) => {
-    const { useState, useEffect, useMemo, useCallback } = React;
+window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig, onProjectAction = null, projectRequest = null, onProjectRequestHandled = null, onSearchCode = null } = {}) => {
+    const { useState, useEffect, useMemo, useCallback, useRef } = React;
     const [rows, setRows] = useState([]);
+    const [requestedProject, setRequestedProject] = useState(null);
+    const [openRequest, setOpenRequest] = useState(null);
     const [loading, setLoading] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
+    const handledRequest = useRef(null);
+    const requestCallbacks = useRef({});
     const dialog = window.useDialog ? window.useDialog() : {
         ask: (title, message) => Promise.resolve(typeof window.confirm === 'function' ? window.confirm(`${title}\n\n${message}`) : false),
     };
     const notifyApi = notify || (window.useNotify ? window.useNotify() : { show: (title, message) => console.log(title, message) });
+    requestCallbacks.current = { onSearchCode, onProjectRequestHandled, notifyApi };
     // نرخ انتخابی کاربر فقط به عنوان ورودی به سرور فرستاده می‌شود؛ قیمت در سرور حساب می‌شود.
     const manualUsd = window.useManualUsd ? window.useManualUsd(() => {}) : { selection: null };
     const lastUsd = window.readLastUsdInfo ? window.readLastUsdInfo() : null;
@@ -28,6 +33,16 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig,
         if (fromTokens) return String(fromTokens.value).trim();
         return String(codeFilter || '').trim();
     }, [tokens, codeFilter]);
+
+    // اگر نتیجهٔ جست‌وجو هنوز پروژهٔ مقصد را نداد، همان پروژه با جزئیاتش نمایش داده می‌شود.
+    const displayRows = useMemo(() => {
+        if (!requestedProject) return rows;
+        const matches = row => String(row.id) === String(requestedProject.id);
+        if (!rows.some(matches)) return [requestedProject, ...rows];
+        return rows.map(row => matches(row) ? { ...requestedProject, ...row } : row);
+    }, [rows, requestedProject]);
+    const rowsRef = useRef(displayRows);
+    rowsRef.current = displayRows;
 
     useEffect(() => {
         if (!query) { setRows([]); return undefined; }
@@ -49,6 +64,56 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig,
         return () => { cancelled = true; clearTimeout(timer); };
     }, [query, selectedRate, reloadKey]);
 
+    // درخواست Projects -> Entry فقط یک‌بار مصرف می‌شود. جست‌وجو با کد همان پروژه انجام می‌شود.
+    useEffect(() => {
+        if (!projectRequest || handledRequest.current === projectRequest.key) return undefined;
+        handledRequest.current = projectRequest.key;
+        if (projectRequest.action !== 'stock') {
+            if (requestCallbacks.current.onProjectRequestHandled) requestCallbacks.current.onProjectRequestHandled();
+            return undefined;
+        }
+        let cancelled = false;
+        const loadTarget = async () => {
+            const callbacks = requestCallbacks.current;
+            const existing = rowsRef.current.find(row => String(row.id) === String(projectRequest.projectId));
+            let project = existing && existing.code ? existing : null;
+            if (!project) {
+                try {
+                    const { ok, data } = await window.fetchAPI(`/projects/${projectRequest.projectId}/details`);
+                    if (cancelled) return;
+                    if (ok && data && data.project) project = data.project;
+                    else {
+                        callbacks.notifyApi.show('پروژه پیدا نشد', (data && data.error) || 'پروژهٔ مقصد خوانده نشد.', 'error');
+                        if (callbacks.onProjectRequestHandled) callbacks.onProjectRequestHandled();
+                        return;
+                    }
+                } catch (error) {
+                    if (!cancelled) {
+                        callbacks.notifyApi.show('خطای ارتباط', 'پروژهٔ مقصد از سرور خوانده نشد.', 'error');
+                        if (callbacks.onProjectRequestHandled) callbacks.onProjectRequestHandled();
+                    }
+                    return;
+                }
+            }
+            if (cancelled) return;
+            if (!project.code) {
+                callbacks.notifyApi.show('کد محصول لازم است', 'اول در صفحهٔ مدیریت پروژه‌ها کد محصول را ثبت کنید.', 'error');
+                if (callbacks.onProjectRequestHandled) callbacks.onProjectRequestHandled();
+                return;
+            }
+            const source = project === existing ? existing : project;
+            const target = { ...source };
+            target.has_code = true;
+            target.quantity = existing && existing.quantity != null ? existing.quantity : (project.stock_quantity ?? project.quantity ?? 0);
+            setRequestedProject(target);
+            setOpenRequest({ projectId: target.id, key: projectRequest.key });
+            if (callbacks.onSearchCode) callbacks.onSearchCode(target.code);
+            if (callbacks.onProjectRequestHandled) callbacks.onProjectRequestHandled();
+        };
+        loadTarget();
+        return () => { cancelled = true; };
+    }, [projectRequest]);
+
     // ویرایش از Entry به BOM همان پروژه در صفحهٔ Projects هدایت می‌شود.
     const edit = (project) => {
         if (!onProjectAction) return false;
@@ -68,9 +133,15 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig,
                 body: { quantity: amount, note, warehouse_id: warehouseId || null },
             });
             if (ok && data && data.success === true) {
-                setRows(previous => previous.map(row => (
-                    row.id === project.id ? { ...row, quantity: data.stock_quantity } : row
-                )));
+                setRows(previous => {
+                    const exists = previous.some(row => String(row.id) === String(project.id));
+                    if (!exists) return [{ ...project, quantity: data.stock_quantity }, ...previous];
+                    return previous.map(row => (
+                        String(row.id) === String(project.id) ? { ...row, quantity: data.stock_quantity } : row
+                    ));
+                });
+                setRequestedProject(previous => previous && String(previous.id) === String(project.id)
+                    ? { ...previous, quantity: data.stock_quantity } : previous);
                 const place = data.warehouse && data.warehouse.name ? ` در انبار «${data.warehouse.name}»` : '';
                 if (notifyApi && notifyApi.show) {
                     notifyApi.show('ثبت شد', `${amount} عدد${place} به موجودی «${project.name}» اضافه شد؛ موجودی فعلی: ${data.stock_quantity} عدد.`, 'success');
@@ -133,19 +204,26 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig,
         }
     };
 
-    return { query, rows, loading, edit, receive, duplicate, remove, refresh, projectConfig };
+    return { query, rows: displayRows, loading, edit, receive, duplicate, remove, refresh, projectConfig, openRequest };
 };
 
 // ردیف‌های پروژه در همان فهرست قطعات؛ ستون‌ها و عملیات هم‌خانوادهٔ ردیف قطعه‌اند.
 window.EntryProjectRows = ({
-    rows = [], warehouses = [], onReceive, onEdit, onDuplicate, onDelete,
+    rows = [], warehouses = [], onReceive, onEdit, onDuplicate, onDelete, openRequest = null,
     projectConfig = null, globalConfig = null, serverStatus = true, onChanged,
 }) => {
-    const { useState } = React;
+    const { useState, useEffect } = React;
     const [openId, setOpenId] = useState(null);
     const [editingId, setEditingId] = useState(null);
     const [stockProject, setStockProject] = useState(null);
     const [drafts, setDrafts] = useState({});
+
+    // ناوبری Projects -> Entry همیشه فرم inline همین ردیف را باز می‌کند، نه مودال.
+    useEffect(() => {
+        if (!openRequest) return;
+        setStockProject(null);
+        setOpenId(openRequest.projectId);
+    }, [openRequest]);
 
     const draftOf = (id) => drafts[id] || { quantity: '', warehouseId: '', note: '' };
     const update = (id, patch) => setDrafts(previous => ({ ...previous, [id]: { ...draftOf(id), ...patch } }));
@@ -272,7 +350,7 @@ window.EntryProjectRows = ({
                             </div>
                         </div>
                         {isOpen && (
-                            <div className="grid grid-cols-12 gap-2 items-end px-2 pb-2 pt-1 border-t border-indigo-500/20">
+                            <div data-testid="entry-project-stock-inline" data-project-stock-id={project.id} className="grid grid-cols-12 gap-2 items-end px-2 pb-2 pt-1 border-t border-indigo-500/20">
                                 <div className="col-span-3">
                                     <label className="block text-[10px] text-indigo-200/80 font-bold mb-1">تعداد ورود</label>
                                     <input

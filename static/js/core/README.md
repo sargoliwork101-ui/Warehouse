@@ -17,10 +17,11 @@
 | `user-guide.jsx` | راهنمای آفلاین برنامه (F1) با دسته‌بندی، مثال و جستجو |
 | `setup-wizard.jsx` | صفحهٔ راه‌اندازی اولیه روی سیستم خام («MySQL دارم» / «MySQL ندارم» با رمز تصادفی قابل کپی و ویرایش) — ۰.۱۲۳ |
 | `main-shell.js` | اجزای پوسته: پس‌زمینه، toast، صفحهٔ ورود (متصل به `SetupWizard`)، مودال گذرواژه |
+| `project-navigation.js` | هوک درخواست‌های یک‌بارمصرف Entry ↔ Projects با بررسی مجوز و لایسنس |
 | `main-application.js` | نقطه ورود اصلی اپ: ورود، وضعیت سراسری، مسیریابی صفحات |
 
 ## ترتیب لود در index.html
-`theme-boot (head) ← core-utils ← ui-components ← dashboard ← … ← user-guide ← setup-wizard ← main-shell ← main-application ← admin/server`
+`theme-boot (head) ← core-utils ← ui-components ← dashboard ← … ← user-guide ← setup-wizard ← main-shell ← project-navigation ← main-application ← admin/server`
 
 ## نکتهٔ پیش‌کامپایل (۰.۱۱۵+)
 از نسخه ۰.۱۱۵، سرور با `server/core/precompiled.py` فایل‌های `/static/js/...` را از خروجی فشردهٔ `static/compiled/` تحویل می‌دهد تا مرورگر بدون Babel اجرا شود؛ پس از هر تغییر در این پوشه `node installer/build_jsx.js` را اجرا کنید.

@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """Regression tests for the approved Entry -> Projects project-action scenario."""
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -30,6 +32,37 @@ class ProjectActionScenarioTest(unittest.TestCase):
         self.assertIn('handleDuplicateProject', page)
         self.assertIn('handledRequest', page)
         self.assertIn('onProjectRequestHandled', page)
+
+    def test_projects_card_requests_the_entry_tab_instead_of_opening_its_modal(self):
+        cards = self.read('static', 'js', 'projects', 'list.js')
+        app = self.read('static', 'js', 'core', 'main-application.js')
+        self.assertIn("onProjectEntryRequest(p.id, 'stock')", cards)
+        self.assertNotIn('window.openProjectStockEntry(p)', cards)
+        self.assertIn('<window.ProjectsStockEntry', cards, 'the independent header action must remain')
+        self.assertIn('entryProjectRequest={entryProjectRequest}', app)
+        self.assertIn('onProjectEntryRequest={openProjectEntry}', app)
+
+    def test_entry_consumes_stock_request_and_uses_the_inline_receipt(self):
+        entry = self.read('static', 'js', 'entry', 'page.jsx')
+        rows = self.read('static', 'js', 'entry', 'project-receive.js')
+        self.assertIn('projectRequest: props.entryProjectRequest', entry)
+        self.assertIn('onSearchCode', entry)
+        self.assertIn('openRequest={projectEntry.openRequest}', entry)
+        self.assertIn('/projects/${projectRequest.projectId}/details', rows)
+        self.assertIn('setOpenId(openRequest.projectId)', rows)
+        self.assertIn('data-testid="entry-project-stock-inline"', rows)
+        self.assertIn('onReceive={projectEntry.receive}', entry)
+
+    @unittest.skipIf(shutil.which('node') is None, 'Node.js نصب نیست')
+    def test_reverse_navigation_opens_inline_form_and_reuses_receipt_api(self):
+        if not (ROOT / 'node_modules' / 'jsdom').is_dir():
+            self.skipTest('jsdom نصب نیست')
+        proc = subprocess.run(
+            ['node', str(ROOT / 'Tester' / 'ui_project_entry_navigation.js')],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(proc.returncode, 0, f'خروجی: {proc.stdout}\n{proc.stderr}')
+        self.assertIn('PROJECT_ENTRY_NAVIGATION_OK', proc.stdout)
 
     def test_large_stock_dialog_uses_project_configuration_and_existing_receipt_api(self):
         source = self.read('static', 'js', 'entry', 'project-stock.jsx')

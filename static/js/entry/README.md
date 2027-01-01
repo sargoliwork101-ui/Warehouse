@@ -14,7 +14,7 @@
 | `search-panel.jsx` | پنل جستجوی کشویی |
 | `receipts.jsx` | رسید/حوالهٔ ورود |
 | `receipts-print.js` | سازندهٔ HTML رسید چاپی (بدون Babel) |
-| `project-receive.js` | جست‌وجو و عملیات ردیف پروژه در Entry |
+| `project-receive.js` | جست‌وجو، عملیات ردیف پروژه و مصرف درخواست `stock` از Projects برای باز کردن فرم inline |
 | `project-stock.jsx` | پنجرهٔ بزرگ ورود موجودی پروژه با تنظیمات دسته |
 | `project-editor.jsx` | fallback ویرایشگر پروژه هنگام نبود ناوبری Projects |
 | `styles.css` | استایل اختصاصی صفحه |

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.131
+// نسخه: 0.2.31
 // فایل: projects/page.js
 // تهیه کننده: ------
 //
@@ -10,7 +10,7 @@
 // خودِ منطق در «projects/logic.js» است و دست‌نخورده مانده.
 // ====================================================================================================
 
-const ProjectsPage = ({ user, serverStatus, globalConfig, projectConfig, projectRequest = null, onProjectRequestHandled = null }) => {
+const ProjectsPage = ({ user, serverStatus, globalConfig, projectConfig, projectRequest = null, onProjectRequestHandled = null, onProjectEntryRequest = null }) => {
     const logic = window.useProjectsLogic(user, serverStatus, globalConfig, projectConfig);
     const handledRequest = React.useRef(null);
 
@@ -27,7 +27,7 @@ const ProjectsPage = ({ user, serverStatus, globalConfig, projectConfig, project
     }, [projectRequest, onProjectRequestHandled]);
 
     if (logic.view === 'list') {
-        return window.renderProjectsList(logic);
+        return window.renderProjectsList(logic, onProjectEntryRequest);
     }
 
     return window.renderProjectsBOM(logic);

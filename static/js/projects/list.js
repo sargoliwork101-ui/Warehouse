@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.131
+// نسخه: 0.2.31
 // فایل: projects/list.js
 // تهیه کننده: ------
 //
@@ -9,7 +9,7 @@
 // هیچ خطی از منطق یا JSX تغییر نکرده، فقط محل تعریف جابه‌جا شده است.
 // ====================================================================================================
 
-window.renderProjectsList = (logic) => {
+window.renderProjectsList = (logic, onProjectEntryRequest = null) => {
     const UsdRateLine = window.UsdRateLine;
 
     const {
@@ -121,7 +121,7 @@ window.renderProjectsList = (logic) => {
                                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/40 rounded-xl p-1 backdrop-blur-md absolute left-0 top-0">
                                         <button onClick={(e) => handleDuplicateProject(e, p.id)} title="کپی" className="p-1.5 rounded-lg text-amber-400 hover:bg-amber-500 hover:text-white transition-all"><i data-lucide="copy" className="w-4 h-4"></i></button>
                                         {p.code && (
-                                            <button onClick={(e) => { e.stopPropagation(); if (window.openProjectStockEntry) window.openProjectStockEntry(p); }} title="ورود محصول به انبار" className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all"><i data-lucide="package-plus" className="w-4 h-4"></i></button>
+                                            <button onClick={(e) => { e.stopPropagation(); if (onProjectEntryRequest) onProjectEntryRequest(p.id, 'stock'); }} title="ورود محصول به انبار" className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all"><i data-lucide="package-plus" className="w-4 h-4"></i></button>
                                         )}
                                         <button onClick={(e) => { e.stopPropagation(); openProjectForm(p); }} title="ویرایش" className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-500 hover:text-white transition-all"><i data-lucide="edit-3" className="w-4 h-4"></i></button>
                                         <button onClick={(e) => handleDeleteProject(e, p.id)} title="حذف" className="p-1.5 rounded-lg text-red-400 hover:bg-red-500 hover:text-white transition-all"><i data-lucide="trash-2" className="w-4 h-4"></i></button>

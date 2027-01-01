@@ -2,7 +2,7 @@
 ### سیستم جامع مدیریت انبارداری قطعات الکترونیک و تولید
 
 ![Project Status](https://img.shields.io/badge/Status-Active-success)
-![Version](https://img.shields.io/badge/Version-0.2.30-blue)
+![Version](https://img.shields.io/badge/Version-0.2.31-blue)
 ![Python](https://img.shields.io/badge/Backend-Python%20Flask-yellow)
 ![React](https://img.shields.io/badge/Frontend-React%20%7C%20Tailwind-blueviolet)
 ![MySQL](https://img.shields.io/badge/Database-MySQL-orange)
@@ -143,14 +143,14 @@ H&Y-Warehouse/
 │   │   ├── admin/        # مدیریت کاربران و تنظیمات
 │   │   ├── log/          # تاریخچهٔ رویدادها
 │   │   └── contacts/     # تأمین‌کنندگان و مخاطبین
-│   ├── compiled/         # خروجی فشردهٔ پیش‌کامپایل JSX (۳۹ فایل؛ مرورگر بدون Babel)
+│   ├── compiled/         # خروجی فشردهٔ پیش‌کامپایل JSX (۶۲ فایل؛ مرورگر بدون Babel)
 │   ├── libs/             # کتابخانه‌های آفلاین (React, Tailwind, etc.)
 │   ├── fonts/            # فونت وزیرمتن (Vazirmatn)
 │   └── logo.png
 │
 ├── installer/            # نصب و ساخت اینستالر: همهٔ buildها، Inno Setup، ابزارهای تنظیم و پیش‌کامپایل فرانت (راهنمای کامل: installer/INSTALL_GUIDE.md)
 ├── requirements/         # فهرست بسته‌های آفلاین و offline-assets.txt
-├── Tester/               # مجموعه تست خودکار (۱۲۴ فایل test_*.py، ۵۰ فایل ui_*.js)
+├── Tester/               # مجموعه تست خودکار (۱۲۴ فایل test_*.py، ۵۱ فایل ui_*.js)
 ├── docs/                 # مستندات، قواعد کار (قوانین ۱ تا ۱۵)، HISTORY.md و IDEAS.md (ایده‌های آینده)
 ├── validation/           # چک‌لیست و قالب گزارش تست دستی (۷۸ سناریو در ۱۵ بخش)
 │

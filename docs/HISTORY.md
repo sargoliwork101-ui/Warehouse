@@ -15,7 +15,8 @@
 | **۰.۲۱ (نسخهٔ جامع)** | هدر `routes.py` و `services.py` | **مهاجرت کامل از SQLite به MySQL**، ۳۷ اندپوینت API، نرخ لحظه‌ای دلار از TGJU با کش، Watchdog خاموش‌کردن سرور، بک‌آپ/بازیابی با `mysqldump`، تنظیمات سرور از داخل پنل ادمین |
 | **۰.۲۳** | هدر `database.py` = ۰.۲۳، نسخهٔ README = ۰.۲۳ | **ماژول پروژه‌ها (BOM):** تعریف/کپی پروژه، قطعات پروژه، محاسبهٔ بهای تمام‌شده، بررسی کسری، کسر گروهی، هزینه‌های جانبی، خروجی PyInstaller با نام `NexusWarehouse` |
 | **۰.۲۳ (تاریخی)** | — | نسخهٔ جاری در زمان خودش در شاخهٔ `arena/a9d6ac2c-warehouse`؛ فقط مستندسازی، بدون تغییر کد |
-| **۰.۲.۳۰ (جاری)** | `server/core/product_stock.py`، `server/routes/routes_parts.py`، `static/js/withdraw/{allocations.js,products.js,page.js}`، تست‌های `test_product_withdraw` و `test_withdraw_allocations` و فایل‌های نسخه‌دار | **برداشت محصول چندانباری با تأیید:** موجودی هر انبار و جمع کل، پیشنهاد تقسیم با موجودی قبل→بعد، کسر فقط پس از تأیید و سند `out` برای هر انبار. |
+| **۰.۲.۳۱ (جاری)** | `static/js/core/project-navigation.js`، `static/js/entry/{page.jsx,project-receive.js}`، `static/js/projects/{list.js,page.js}`، تست‌های `test_project_actions` و `ui_project_entry_navigation` | **هدایت Projects به Entry:** آیکون کارت پروژه درخواست یک‌بارمصرف `stock` با شناسه می‌فرستد، کد همان پروژه جست‌وجو می‌شود و فرم ورود موجودی inline باز می‌شود؛ در صورت نبودن ردیف در نتایج، پروژه با شناسه از سرور خوانده می‌شود. |
+| **۰.۲.۳۰** | `server/core/product_stock.py`، `server/routes/routes_parts.py`، `static/js/withdraw/{allocations.js,products.js,page.js}`، تست‌های `test_product_withdraw` و `test_withdraw_allocations` و فایل‌های نسخه‌دار | **برداشت محصول چندانباری با تأیید:** موجودی هر انبار و جمع کل، پیشنهاد تقسیم با موجودی قبل→بعد، کسر فقط پس از تأیید و سند `out` برای هر انبار. |
 | **۰.۲.۲۹** | `static/js/entry/{page.jsx,project-receive.js,project-stock.jsx}`، `static/js/projects/page.js`، `static/js/core/main-application.js`، تست `test_project_actions` و فایل‌های نسخه‌دار | **هدایت عملیات پروژه:** ویرایش به BOM، + به پنجرهٔ بزرگ ورود موجودی با مشخصات و لیست‌های دستهٔ پروژه، و حذف/کپی با همان منطق صفحهٔ Projects. |
 | **۰.۲.۲۸** | `static/js/entry/{page.jsx,project-receive.js,styles.css}`، تست `test_entry_projects` و فایل‌های نسخه‌دار | **فاصلهٔ خوانای ستون توضیحات:** در دسکتاپ پهن، ۱۶ پیکسل فاصلهٔ اضافی بین مشخصات فنی و توضیحات برای ردیف قطعه و پروژه ایجاد شد؛ چیدمان موبایل و عرض میانی دست‌نخورده ماند. |
 | **۰.۲.۲۷** | `server/routes/routes_projects.py`، `static/js/entry/{project-receive.js,project-editor.jsx,styles.css}`، `static/js/core/user-guide.jsx`، بج README و `APP_VERSION` = ۰.۲.۲۷ | **بازبینی نهایی و اصلاح کپی پروژه/ریسپانسیو:** کپی لینک‌های زیرپروژه، کنترل سرریز قیمت و دکمه‌ها در عرض میانی، کارت موبایل ردیف و فرم پروژه، و هماهنگی نسخه و مستندات |
@@ -53,6 +54,22 @@
 ---
 
 ## تغییرات
+
+### ۰.۲.۳۱ — 2026-12-28 — هدایت آیکون کارت پروژه به فرم inline ورود موجودی
+
+**درخواست:** آیکون «ورود محصول به انبار» روی کارت پروژه نباید مودال مستقل باز کند؛ باید به تب Entry برود، کد همان پروژه را جست‌وجو کند و فرم ورود موجودی همان ردیف را باز کند.
+
+**تغییرات:**
+- `static/js/core/project-navigation.js` دو کانال یک‌بارمصرف ناوبری را نگه می‌دارد؛ درخواست Projects → Entry فقط `{projectId, action: "stock", key}` دارد و بررسی مجوز/لایسنس پروژه و Entry حفظ شده است.
+- آیکون کارت در `static/js/projects/list.js` همین درخواست را می‌فرستد. دکمهٔ مستقل هدر و `ProjectsStockEntry` دست‌نخورده باقی مانده‌اند.
+- `useProjectEntry` در صورت نبودن پروژه در نتایج فعلی، `/projects/:id/details` را می‌خواند، کد آن را در جست‌وجو می‌گذارد و ردیف مقصد را نگه می‌دارد. فرم inline با `openRequest` باز می‌شود و ثبت از همان `useProjectEntry.receive` و `/projects/:id/stock_in` انجام می‌شود.
+- هیچ نوشتی به BOM، attributes یا `/projects/save_details` اضافه نشد؛ `EntryProjectStock` نیز مقصد این ناوبری نیست.
+
+**ریسک و برگشت:** تغییر فقط مسیر آیکون کارت و مصرف درخواست تازه در Entry است. API و schema تغییر نکرده‌اند؛ اگر ناوبری لازم نباشد، callback کارت و props درخواست قابل حذف‌اند.
+
+**تست‌ها:** آزمون jsdom با نتایج جست‌وجوی اولیه شامل پروژهٔ دیگر، بارگذاری پروژهٔ مقصد با ID، باز شدن فرم inline بدون مودال و ثبت تعداد/انبار/یادداشت با یک POST `stock_in` سبز است. تست‌های ساختاری و safety مربوط به `test_project_actions` نیز سبز شده‌اند: ۸ آزمون موفق. اجرای کامل: **۱۲۹۷ تست، ۱۲۹۴ موفق، ۰ شکست، ۰ خطای اجرا و ۳ ردشدهٔ محیطی**؛ `node installer/build_jsx.js --check` برای ۶۲ منبع تازه و `git diff --check` نیز موفق بودند.
+
+**نسخه:** همهٔ فایل‌های نسخه‌دار، بج README، `APP_VERSION` و جدول تاریخچه به `0.2.31`.
 
 ### ۰.۲.۳۰ — 2026-12-28 — برداشت محصول با تقسیم تأییدشده بین انبارها
 
