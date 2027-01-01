@@ -472,3 +472,9 @@
         grid-column: 1 / -1;
     }
 }
+
+/* در دسکتاپ پهن، مشخصات فنی و توضیحات با یک فاصلهٔ خوانا جدا می‌شوند.
+   padding داخل سلول است تا هنگام truncation سرریز افقی ایجاد نشود. */
+@media (min-width: 1700px) {
+    .entry-description-cell { padding-inline-start: 16px; }
+}

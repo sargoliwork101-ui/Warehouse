@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# نسخه: 0.2.27
+# نسخه: 0.2.28
 """API آیکون‌های SVG سفارشی؛ مدیریت فقط برای نقش admin."""
 from __future__ import annotations
 

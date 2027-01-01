@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.27
+// نسخه: 0.2.28
 // فایل: EntryPage.jsx
 // تغییرات: [۰.۲.۰۶] ساخت تدریجی فهرست — صفحه با ۲۰ ردیف باز می‌شود و با اسکرول کامل می‌شود.
 // - تبدیل فهرست قطعات به حالت تمام‌عرض با حفظ دقیق نمایش ۶ستونه و تمام فیلترها/دکمه‌های فعلی.
@@ -412,7 +412,7 @@ const EntryPage = (props) => {
                                         )}
                                     </div>
 
-                                    <div className="col-span-2 text-right">توضیحات</div>
+                                    <div className="col-span-2 text-right entry-description-cell">توضیحات</div>
                                     <div className="col-span-1 text-center">تعداد</div>
                                     <div className="col-span-1 text-center">قیمت واحد</div>
                                     <div className="col-span-1 text-center">قیمت دلاری</div>
@@ -447,7 +447,7 @@ const EntryPage = (props) => {
                                                         </div>
                                                         <window.SpecLine item={p} config={globalConfig} variant="inline" testId="entry-part-specs" />
                                                     </div>
-                                                    <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">
+                                                    <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300 entry-description-cell">
                                                         {p.part_description ? <span title={p.part_description} className="block truncate">{p.part_description}</span> : <span className="text-gray-600">—</span>}
                                                     </div>
                                                     <div data-label="تعداد" className="col-span-1 text-center"><window.StockBreakdown partId={p.id} quantity={p.quantity} isLow={p.quantity < p.min_quantity} /></div>

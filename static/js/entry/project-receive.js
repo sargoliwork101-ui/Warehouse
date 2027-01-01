@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.27
+// نسخه: 0.2.28
 // فایل: entry/project-receive.js
 //
 // ردیف پروژه در همان فهرست ورود قطعه؛ قیمت هر عدد از پاسخ سرور می‌آید.
@@ -182,7 +182,7 @@ window.EntryProjectRows = ({
                                     {project.has_code ? 'کد محصول ثبت شده است' : 'بدون کد محصول — اول در صفحهٔ پروژه‌ها کد بدهید'}
                                 </div>
                             </div>
-                            <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300">
+                            <div data-label="توضیحات" className="col-span-2 text-right text-xs text-gray-300 entry-description-cell">
                                 {project.description ? <span title={project.description} className="block truncate">{project.description}</span> : <span className="text-gray-600">—</span>}
                             </div>
                             <div data-label="تعداد" className="col-span-1 text-center">

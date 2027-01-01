@@ -248,6 +248,16 @@ class EntryProjectsStructureTest(unittest.TestCase):
         mid_width = css.split('@media (min-width: 768px) and (max-width: 1699px)', 1)[1]
         self.assertIn('flex-wrap: wrap', mid_width.split('@media', 1)[0])
 
+    def test_description_column_has_wide_screen_separation(self):
+        page = self.read('static/js/entry/page.jsx')
+        project_rows = self.read('static/js/entry/project-receive.js')
+        css = self.read('static/js/entry/styles.css')
+        self.assertEqual(page.count('entry-description-cell'), 2)
+        self.assertIn('entry-description-cell', project_rows)
+        wide = css.split('@media (min-width: 1700px)', 1)[1]
+        self.assertIn('.entry-description-cell', wide)
+        self.assertIn('padding-inline-start: 16px', wide)
+
     def test_product_total_stays_one_number_in_lists(self):
         """[۰.۱۹۸] با آمدن تفکیک انبار، عدد کل محصول هنوز یک عدد است و لیست همان را می‌خواند."""
         source = self.read('server/core/product_stock.py')
