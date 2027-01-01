@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.28
+// نسخه: 0.2.30
 // فایل: entry/project-receive.js
 //
 // ردیف پروژه در همان فهرست ورود قطعه؛ قیمت هر عدد از پاسخ سرور می‌آید.
@@ -7,7 +7,7 @@
 // این فایل هیچ محاسبهٔ قیمتی در مرورگر انجام نمی‌دهد و BOM را تغییر نمی‌دهد.
 // ====================================================================================================
 
-window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig } = {}) => {
+window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig, onProjectAction = null } = {}) => {
     const { useState, useEffect, useMemo, useCallback } = React;
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -49,6 +49,13 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig 
         return () => { cancelled = true; clearTimeout(timer); };
     }, [query, selectedRate, reloadKey]);
 
+    // ویرایش از Entry به BOM همان پروژه در صفحهٔ Projects هدایت می‌شود.
+    const edit = (project) => {
+        if (!onProjectAction) return false;
+        onProjectAction(project, 'bom');
+        return true;
+    };
+
     // ثبت ورود محصول؛ تایید فقط از پاسخ سرور
     const receive = async (project, { quantity, warehouseId, note }) => {
         const amount = parseInt(quantity, 10);
@@ -82,6 +89,10 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig 
 
     const duplicate = async (project) => {
         if (!project) return { ok: false };
+        if (onProjectAction) {
+            onProjectAction(project, 'duplicate');
+            return { ok: true, handled: true };
+        }
         if (!await dialog.ask('کپی پروژه', 'آیا از ایجاد نسخه کپی از این پروژه و BOM آن مطمئن هستید؟')) return { ok: false, cancelled: true };
         try {
             const { ok, data } = await window.fetchAPI(`/projects/duplicate/${project.id}`, { method: 'POST' });
@@ -101,6 +112,10 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig 
 
     const remove = async (project) => {
         if (!project) return { ok: false };
+        if (onProjectAction) {
+            onProjectAction(project, 'delete');
+            return { ok: true, handled: true };
+        }
         if (!await dialog.ask('حذف پروژه', 'آیا از حذف این پروژه و لیست BOM آن مطمئن هستید؟', 'danger')) return { ok: false, cancelled: true };
         try {
             const { ok, data } = await window.fetchAPI(`/projects/delete/${project.id}`, { method: 'DELETE' });
@@ -118,17 +133,18 @@ window.useProjectEntry = ({ tokens = [], codeFilter = '', notify, projectConfig 
         }
     };
 
-    return { query, rows, loading, receive, duplicate, remove, refresh, projectConfig };
+    return { query, rows, loading, edit, receive, duplicate, remove, refresh, projectConfig };
 };
 
 // ردیف‌های پروژه در همان فهرست قطعات؛ ستون‌ها و عملیات هم‌خانوادهٔ ردیف قطعه‌اند.
 window.EntryProjectRows = ({
-    rows = [], warehouses = [], onReceive, onDuplicate, onDelete,
+    rows = [], warehouses = [], onReceive, onEdit, onDuplicate, onDelete,
     projectConfig = null, globalConfig = null, serverStatus = true, onChanged,
 }) => {
     const { useState } = React;
     const [openId, setOpenId] = useState(null);
     const [editingId, setEditingId] = useState(null);
+    const [stockProject, setStockProject] = useState(null);
     const [drafts, setDrafts] = useState({});
 
     const draftOf = (id) => drafts[id] || { quantity: '', warehouseId: '', note: '' };
@@ -141,6 +157,15 @@ window.EntryProjectRows = ({
             setOpenId(null);
             update(project.id, { quantity: '', note: '' });
         }
+    };
+
+    const editProject = (project) => {
+        if (onEdit && onEdit(project) !== false) return;
+        setEditingId(project.id);
+    };
+    const openStock = (project) => {
+        if (window.EntryProjectStock) setStockProject(project);
+        else setOpenId(project.id);
     };
 
     const closeEditor = () => setEditingId(null);
@@ -166,7 +191,7 @@ window.EntryProjectRows = ({
                             onClick={() => setOpenId(isOpen ? null : project.id)}
                             onDoubleClick={event => {
                                 if (event.target.closest('button, a, input, select, textarea')) return;
-                                setEditingId(project.id);
+                                editProject(project);
                             }}
                             className="grid grid-cols-12 gap-2 items-center py-1.5 px-2 cursor-pointer"
                         >
@@ -212,7 +237,7 @@ window.EntryProjectRows = ({
                             <div className="col-span-1 flex justify-center gap-1" data-project-actions={project.id}>
                                 <button
                                     type="button"
-                                    onClick={event => { event.stopPropagation(); setOpenId(isOpen ? null : project.id); }}
+                                    onClick={event => { event.stopPropagation(); openStock(project); }}
                                     disabled={!serverStatus || !project.has_code}
                                     title={project.has_code ? 'افزودن موجودی' : 'ابتدا کد محصول را در صفحهٔ پروژه‌ها ثبت کنید'}
                                     aria-label={`ورود محصول ${project.name}`}
@@ -222,7 +247,7 @@ window.EntryProjectRows = ({
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={event => { event.stopPropagation(); setEditingId(project.id); }}
+                                    onClick={event => { event.stopPropagation(); editProject(project); }}
                                     disabled={!serverStatus}
                                     title="ویرایش پروژه"
                                     aria-label={`ویرایش پروژه ${project.name}`}
@@ -293,6 +318,17 @@ window.EntryProjectRows = ({
                     </div>
                 );
             })}
+            {stockProject && window.EntryProjectStock && (
+                <window.EntryProjectStock
+                    project={stockProject}
+                    projectConfig={projectConfig}
+                    warehouses={warehouses}
+                    onReceive={onReceive}
+                    onClose={() => setStockProject(null)}
+                    onSaved={onChanged}
+                    serverStatus={serverStatus}
+                />
+            )}
             {editingId && window.EntryProjectEditor && (
                 <window.EntryProjectEditor
                     projectId={editingId}

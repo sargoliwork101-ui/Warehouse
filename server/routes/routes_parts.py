@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.2.28
+# نسخه: 0.2.30
 # فایل: routes_parts.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -499,6 +499,7 @@ def register_parts_routes(app, server_state):
             if not isinstance(products, list):
                 return jsonify({"error": "اطلاعات محصول نامعتبر است"}), 400
             product_totals = {}
+            product_allocations = {}
             for item in products:
                 if not isinstance(item, dict):
                     return jsonify({"error": "اطلاعات محصول نامعتبر است"}), 400
@@ -506,9 +507,17 @@ def register_parts_routes(app, server_state):
                 if (type(project_id) is not int or project_id <= 0 or type(qty) is not int
                         or qty <= 0 or qty > 2147483647):
                     return jsonify({"error": "شناسه و تعداد محصول باید عدد صحیح و مثبت باشند"}), 400
+                has_allocations = "allocations" in item
+                if has_allocations and item["allocations"] is None:
+                    return jsonify({"error": "مقدار allocations نمی‌تواند null باشد؛ فهرست تخصیص معتبر بفرستید یا آن را حذف کنید"}), 400
+                if (project_id in product_totals
+                        and (has_allocations or project_id in product_allocations)):
+                    return jsonify({"error": "برای یک محصول، تخصیص انبار فقط در یک ردیف مجاز است"}), 400
                 product_totals[project_id] = product_totals.get(project_id, 0) + qty
                 if product_totals[project_id] > 2147483647:
                     return jsonify({"error": "مجموع تعداد محصول بیش از حد مجاز است"}), 400
+                if has_allocations:
+                    product_allocations[project_id] = item["allocations"]
 
             if not items and not product_totals:
                 return jsonify({"error": "قطعه‌ای انتخاب نشده است"}), 400
@@ -615,15 +624,18 @@ def register_parts_routes(app, server_state):
                     if not project:
                         conn.rollback()
                         return jsonify({"error": f"محصول {project_id} یافت نشد"}), 404
-                    available = product_stock_core.warehouse_quantity(cursor, project_id, warehouse_id)
                     required = product_totals[project_id]
-                    if available < required:
-                        product_shortages.append({
-                            "kind": "product", "id": project_id, "name": project.get('name') or "",
-                            "part_code": project.get('code') or "", "required": required,
-                            "in_stock": available, "missing": required - available,
-                            "warehouse": warehouse_name,
-                        })
+                    # تخصیص صریح چند انبار، ملاک موجودی همان انبار انتخاب‌شده نیست.
+                    # اعتبارسنجی هر انبار در issue_allocations و در همین تراکنش انجام می‌شود.
+                    if project_id not in product_allocations:
+                        available = product_stock_core.warehouse_quantity(cursor, project_id, warehouse_id)
+                        if available < required:
+                            product_shortages.append({
+                                "kind": "product", "id": project_id, "name": project.get('name') or "",
+                                "part_code": project.get('code') or "", "required": required,
+                                "in_stock": available, "missing": required - available,
+                                "warehouse": warehouse_name,
+                            })
                 if product_shortages:
                     conn.rollback()
                     return jsonify({"error": f"موجودی برخی محصول‌ها در انبار «{warehouse_name}» کافی نیست",
@@ -632,11 +644,18 @@ def register_parts_routes(app, server_state):
 
                 issued_products = []
                 for project_id in sorted(product_totals):
-                    result, issue_error, issue_status = product_stock_core.issue(
-                        cursor, project_id, product_totals[project_id],
-                        f"{project_name}", username,
-                        warehouse_id=warehouse_id, warehouse_name=warehouse_name,
-                    )
+                    if project_id in product_allocations:
+                        result, issue_error, issue_status = product_stock_core.issue_allocations(
+                            cursor, project_id, product_totals[project_id],
+                            product_allocations[project_id], f"{project_name}", username,
+                            warehouse_id=warehouse_id,
+                        )
+                    else:
+                        result, issue_error, issue_status = product_stock_core.issue(
+                            cursor, project_id, product_totals[project_id],
+                            f"{project_name}", username,
+                            warehouse_id=warehouse_id, warehouse_name=warehouse_name,
+                        )
                     if issue_error:
                         conn.rollback()
                         return jsonify({"error": issue_error}), issue_status

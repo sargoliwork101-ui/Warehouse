@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.28
+// نسخه: 0.2.30
 // فایل: withdraw/page.js
 // تهیه کننده: ------
 //
@@ -10,7 +10,7 @@
 // ویژگی‌های کلیدی:
 // ۱. جستجوی پیشرفته و فیلترینگ قطعات بر اساس دسته‌بندی.
 // ۲. مدیریت سبد کالا (افزودن، کاهش، تغییر دستی تعداد).
-// ۳. کنترل موجودی (جلوگیری از برداشت بیش از حد موجودی).
+// ۳. کنترل موجودی هر انبار و پیشنهاد تقسیم محصول با تأیید کاربر.
 // ۴. تولید و چاپ خودکار "حواله خروج" (Pick List) پس از تایید نهایی.
 // ۵. کسر موجودی از دیتابیس سرور.
 // ====================================================================================================
@@ -52,7 +52,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
     const [projectReason, setProjectReason] = useState("");
     const [globalConfig, setGlobalConfig] = useState(null);
     const [shortages, setShortages] = useState([]);
-    // [۰.۱۹۱] انبار برداشت: موجودی هر انبار جداست، پس برداشت از یک انبار مشخص انجام می‌شود.
+    // [۰.۱۹۱] قطعات از انبار انتخاب‌شده کم می‌شوند؛ محصول می‌تواند با تأیید از چند انبار تقسیم شود.
     const [warehouses, setWarehouses] = useState([]);
     const [warehouseId, setWarehouseId] = useState("");
     // [۰.۱۹۹] محصول‌ها هم در همین صفحه خروج می‌خورند (فهرست و کارت‌ها در withdraw/products.js)
@@ -89,8 +89,6 @@ const WithdrawPage = ({ user, serverStatus }) => {
 
     useEffect(() => { loadParts(); }, [loadParts]);
 
-
-
     // ------------------------------------------------------------------------------------------------
     // [تگ: فیلترینگ لیست قطعات]
     // دقیقاً با همان موتور و پنل جستجوی صفحهٔ ورود قطعه (EntrySearchEngine/EntrySearchPanel):
@@ -102,7 +100,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
     const categoryOptions = useMemo(() => [...new Set(partsList.map(p => p.type).filter(Boolean))].sort(), [partsList]);
     const matchedParts = useMemo(() => partsList.filter(p => withdrawSearch.matches(p)), [partsList, withdrawSearch]);
     const filteredParts = useMemo(() => matchedParts.slice(0, 50), [matchedParts]);
-    // محصول‌های همین انبار با همان شرط‌های جست‌وجو
+    // محصول‌ها با موجودی همان انبار و جمع کل، با همان شرط‌های جست‌وجو
     const productPanel = window.useWithdrawProducts({ tokens: searchTokens, warehouseId, search: withdrawSearch });
     const matchedProducts = productPanel.products;
     const loadProducts = productPanel.reload;
@@ -133,13 +131,14 @@ const WithdrawPage = ({ user, serverStatus }) => {
         let qtyToAdd = 1;
         const existing = cart.find(i => i.key === key);
         const currentInCart = existing ? existing.qty : 0;
-        const available = Number(part.quantity || 0);
+        const available = window.withdrawAvailableStock
+            ? window.withdrawAvailableStock({ kind }, part) : Number(part.quantity || 0);
         const remainingStock = available - currentInCart;
 
         // اگر موجودی تمام شده باشد
         if (remainingStock <= 0) {
             return notify.show('موجودی ناکافی', kind === 'product'
-                ? 'تمام موجودی این محصول در این انبار در لیست خروج قرار دارد.'
+                ? 'تمام موجودی این محصول در همهٔ انبارها در لیست خروج قرار دارد.'
                 : 'تمام موجودی این قطعه در لیست خروج قرار دارد.', 'info');
         }
 
@@ -147,7 +146,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
         if (exactQty !== null) {
             qtyToAdd = exactQty;
             if (qtyToAdd > remainingStock) {
-                return notify.show('محدودیت موجودی', `فقط ${remainingStock} عدد دیگر قابل افزودن است.`, 'info');
+                return notify.show('محدودیت موجودی', kind === 'product'
+                    ? `فقط ${remainingStock} عدد دیگر از موجودی کل انبارها قابل افزودن است.`
+                    : `فقط ${remainingStock} عدد دیگر قابل افزودن است.`, 'info');
             }
         }
 
@@ -172,7 +173,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
         const item = cart.find(i => i.key === key);
         if (!item) return;
         const stockRow = findInStock(item);
-        const available = Number((stockRow || item).quantity || 0);
+        const available = window.withdrawAvailableStock
+            ? window.withdrawAvailableStock(item, stockRow || item)
+            : Number((stockRow || item).quantity || 0);
 
         const newQty = item.qty + delta;
         // حذف از سبد اگر تعداد صفر شود
@@ -182,7 +185,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
         }
         // جلوگیری از افزایش بیش از موجودی انبار
         if (delta > 0 && newQty > available) {
-            return notify.show('هشدار موجودی', `موجودی ناکافی. حداکثر مقدار: ${available}`, 'info');
+            return notify.show('هشدار موجودی', item.kind === 'product'
+                ? `موجودی کل انبارها کافی نیست. حداکثر مقدار: ${available}`
+                : `موجودی ناکافی. حداکثر مقدار: ${available}`, 'info');
         }
         setCart(cart.map(i => i.key === key ? { ...i, qty: newQty } : i));
     };
@@ -197,7 +202,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
         const item = cart.find(i => i.key === key);
         if (!item) return;
         const stockRow = findInStock(item);
-        const available = Number((stockRow || item).quantity || 0);
+        const available = window.withdrawAvailableStock
+            ? window.withdrawAvailableStock(item, stockRow || item)
+            : Number((stockRow || item).quantity || 0);
 
         const normalized = value.replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
             .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
@@ -212,7 +219,9 @@ const WithdrawPage = ({ user, serverStatus }) => {
         }
 
         if (newQty > available) {
-            notify.show('موجودی محدود', `تعداد وارد شده بیشتر از موجودی انبار (${available}) است.`, 'info');
+            notify.show('موجودی محدود', item.kind === 'product'
+                ? `تعداد وارد شده بیشتر از موجودی کل انبارها (${available}) است.`
+                : `تعداد وارد شده بیشتر از موجودی انبار (${available}) است.`, 'info');
             return;
         }
 
@@ -239,65 +248,72 @@ const WithdrawPage = ({ user, serverStatus }) => {
         if (cart.length === 0) return;
         if (cart.some(i => i.qty <= 0)) return notify.show('خطا', 'تعداد قطعات برداشتی نمی‌تواند صفر باشد.', 'info');
         if (!projectReason.trim()) return notify.show('توجه', 'لطفاً نام پروژه یا دلیل مصرف را وارد کنید', 'info');
-        
+
         if (submitting.current) return;
         submitting.current = true;
         setIsSubmitting(true);
+        let requestStarted = false;
         try {
-        // دریافت تایید نهایی از کاربر
-        const confirmed = await dialog.ask('تایید نهایی خروج', `آیا از خروج ${cart.length} ردیف کالا (قطعه/محصول) برای "${projectReason}" اطمینان دارید؟`, 'warning');
-        
-        if (confirmed) {
-            try {
-                // ذخیره موقت سبد برای پرینت، چون بعد از موفقیت سبد خالی می‌شود
-                const cartToPrint = [...cart];
-                const reasonToPrint = projectReason;
-
-                // [۰.۱۹۹] محصول‌ها در فهرست جدا می‌روند؛ سرور هر دو را در یک تراکنش ثبت می‌کند
-                const partRows = cart.filter(i => i.kind !== 'product').map(i => ({ id: i.id, qty: i.qty }));
-                const productRows = cart.filter(i => i.kind === 'product').map(i => ({ id: i.id, qty: i.qty }));
-                const { ok, data } = await fetchAPI('/withdraw', { 
-                    method: 'POST', 
-                    body: {
-                        items: partRows,
-                        products: productRows,
-                        project: projectReason,
-                        username: user.username,
-                        warehouse_id: warehouseId || null
-                    } 
-                });
-                
-                if (ok && data && data.success === true) {
-                    // ثبت سرور موفق است (خودِ سرور success داده)؛ حتی در صورت خطای چاپ، ارسال دوباره مجاز نیست.
-                    setCart([]);
-                    setShortages([]);
-                    setProjectReason("");
-                    loadParts();
-                    loadProducts();
-                    try {
-                        handlePrintPickList(cartToPrint, reasonToPrint);
-                        notify.show('موفقیت', 'خروج با موفقیت ثبت شد و حواله صادر گردید.', 'success');
-                    } catch (printError) {
-                        console.error(printError);
-                        notify.show('توجه', 'برداشت ثبت شد، اما حواله باز نشد. دوباره برداشت نکنید.', 'error');
-                    }
-                } else if (data && data.status === 'shortage' && Array.isArray(data.shortages)) {
-                    // کلید کسری با نوع کالا ساخته می‌شود تا کسری قطعه و محصول قاطی نشود
-                    const shortageRows = data.shortages.map(row => ({
-                        ...row, key: `${row.kind === 'product' ? 'product' : 'part'}-${row.id}`,
-                    }));
-                    setShortages(shortageRows);
-                    setPartsList(previous => previous.map(part => {
-                        const shortage = shortageRows.find(row => row.kind !== 'product' && row.id === part.id);
-                        return shortage ? { ...part, quantity: shortage.in_stock } : part;
-                    }));
-                    productPanel.applyShortage(shortageRows);
-                    notify.show('موجودی ناکافی', 'تعداد کالاهای مشخص‌شده را اصلاح یا از لیست حذف کنید؛ هیچ برداشتی ثبت نشد.', 'info');
-                } else {
-                    notify.show('خطا در سرور', (data && data.error) || 'خطا در ثبت خروج', 'error');
+            // قبل از تأیید نهایی، موجودی واقعی همهٔ انبارها و payload تقسیم ساخته می‌شود.
+            const prepared = await window.prepareProductAllocations({
+                cart, warehouseId, warehouses, projectReason, fetchAPI,
+            });
+            if (!prepared.ok) {
+                notify.show(prepared.title, prepared.message, prepared.type || 'error');
+                return;
+            }
+            const { allocationLines, confirmation, cartToPrint, partRows, productRows } = prepared;
+            const confirmed = await dialog.ask('تایید نهایی خروج', confirmation, 'warning');
+            if (!confirmed) return;
+            const reasonToPrint = projectReason;
+            requestStarted = true;
+            const { ok, data } = await fetchAPI('/withdraw', {
+                method: 'POST',
+                body: {
+                    items: partRows,
+                    products: productRows,
+                    project: projectReason,
+                    username: user.username,
+                    warehouse_id: warehouseId || null
                 }
-            } catch (e) { notify.show('وضعیت برداشت نامشخص', 'ممکن است برداشت ثبت شده باشد؛ پیش از تلاش دوباره، تاریخچه را بررسی کنید.', 'error'); }
-        }
+            });
+            if (ok && data && data.success === true) {
+                // ثبت سرور موفق است (خودِ سرور success داده)؛ حتی در صورت خطای چاپ، ارسال دوباره مجاز نیست.
+                setCart([]);
+                setShortages([]);
+                setProjectReason("");
+                loadParts();
+                loadProducts();
+                try {
+                    handlePrintPickList(cartToPrint, reasonToPrint);
+                    notify.show('موفقیت', allocationLines.length
+                        ? `خروج ثبت شد. تقسیم انبارها: ${allocationLines.join(' | ')}`
+                        : 'خروج با موفقیت ثبت شد و حواله صادر گردید.', 'success');
+                } catch (printError) {
+                    console.error(printError);
+                    notify.show('توجه', 'برداشت ثبت شد، اما حواله باز نشد. دوباره برداشت نکنید.', 'error');
+                }
+            } else if (data && data.status === 'shortage' && Array.isArray(data.shortages)) {
+                // کلید کسری با نوع کالا ساخته می‌شود تا کسری قطعه و محصول قاطی نشود
+                const shortageRows = data.shortages.map(row => ({
+                    ...row, key: `${row.kind === 'product' ? 'product' : 'part'}-${row.id}`,
+                }));
+                setShortages(shortageRows);
+                setPartsList(previous => previous.map(part => {
+                    const shortage = shortageRows.find(row => row.kind !== 'product' && row.id === part.id);
+                    return shortage ? { ...part, quantity: shortage.in_stock } : part;
+                }));
+                productPanel.applyShortage(shortageRows);
+                notify.show('موجودی ناکافی', 'تعداد کالاهای مشخص‌شده را اصلاح یا از لیست حذف کنید؛ هیچ برداشتی ثبت نشد.', 'info');
+            } else {
+                notify.show('خطا در سرور', (data && data.error) || 'خطا در ثبت خروج', 'error');
+            }
+        } catch (e) {
+            console.error(e);
+            notify.show(requestStarted ? 'وضعیت برداشت نامشخص' : 'خطا در آماده‌سازی برداشت',
+                requestStarted
+                    ? 'ممکن است برداشت ثبت شده باشد؛ پیش از تلاش دوباره، تاریخچه را بررسی کنید.'
+                    : 'موجودی انبارها خوانده نشد؛ هیچ برداشتی ثبت نشد.', 'error');
         } finally {
             submitting.current = false;
             setIsSubmitting(false);
@@ -322,8 +338,13 @@ const WithdrawPage = ({ user, serverStatus }) => {
                         <window.PartsCompareToggleButton testId="withdraw-compare-toggle" pressed={compare.compareMode} count={compare.compareParts.length} onToggle={compare.toggleCompareMode} />
                         <select
                             value={warehouseId}
-                            onChange={e => { setWarehouseId(e.target.value); setCart([]); setShortages([]); }}
-                            title="انبار برداشت"
+                            onChange={e => {
+                                setWarehouseId(e.target.value);
+                                // قطعات به انبار انتخاب‌شده وابسته‌اند؛ سبد محصول برای تقسیم چند انبار حفظ می‌شود.
+                                setCart(previous => previous.filter(i => i.kind === 'product'));
+                                setShortages([]);
+                            }}
+                            title="انبار برداشت" disabled={isSubmitting}
                             className="nexus-input px-2 py-1 text-xs cursor-pointer"
                             dir="rtl"
                         >
@@ -366,6 +387,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                             ) : (
                                 cart.map((item) => {
                                     const isProduct = item.kind === 'product';
+                                    const stock = window.withdrawCartStock ? window.withdrawCartStock(item, matchedProducts) : { quantity: item.quantity, total: item.totalQuantity };
                                     const shortage = shortages.find(row => row.key === item.key);
                                     const remainingMissing = shortage ? (item.qty === shortage.required ? shortage.missing : Math.max(0, item.qty - shortage.in_stock)) : 0;
                                     return (
@@ -381,7 +403,7 @@ const WithdrawPage = ({ user, serverStatus }) => {
                                         {/* [۰.۲.۱۵] مشخصات ردیف سبد (همهٔ لیست‌ها با آیکون خودشان: دسته، پکیج، توان، تولرانس، تکنولوژی، فیلد ۵ تا ۱۰، آدرس) */}
                                         <div className="flex flex-wrap items-center gap-1.5 mb-2">
                                             <window.SpecLine item={item} config={globalConfig} showType variant="inline" testId="withdraw-cart-specs" />
-                                            <span className="text-[9px] text-gray-400">موجودی این انبار: <span className="font-mono font-bold text-gray-200">{item.quantity}</span></span>
+                                            <span className="text-[9px] text-gray-400">{isProduct ? 'موجودی انبار انتخاب‌شده' : 'موجودی این انبار'}: <span className="font-mono font-bold text-gray-200">{stock.quantity}</span>{isProduct && <span className="font-mono font-bold text-indigo-200"> · جمع کل: {stock.total}</span>}</span>
                                         </div>
                                         {shortage && remainingMissing > 0 && (
                                             <div data-withdraw-shortage role="alert" className="mb-2 p-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">

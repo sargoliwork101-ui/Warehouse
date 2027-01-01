@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # ==============================================================================
-# نسخه: 0.2.28
+# نسخه: 0.2.30
 # فایل: server/core/product_stock.py
 #
 # توضیحات کلی فایل:
@@ -223,6 +223,125 @@ def issue(cursor, project_id: int, quantity: Any, note: Any, username: str,
         "warehouse_quantity": remaining,
         "warehouse_id": int(target_warehouse),
         "issued": amount,
+    }, None, 200
+
+
+def issue_allocations(cursor, project_id: int, quantity: Any, allocations: Any,
+                      note: Any, username: str, warehouse_id: Any = None
+                      ) -> tuple[dict | None, str | None, int]:
+    """خروج یک محصول از چند انبار با تخصیص صریح و در همان تراکنش caller.
+
+    ``allocations`` فهرست ``{warehouse_id, qty}`` است و مجموع آن باید دقیقاً
+    برابر ``quantity`` باشد. هر انبار یک سند ``out`` جدا می‌گیرد و موجودی کل
+    بعد از هر خروج از جمع انبارها بازمحاسبه می‌شود. caller در صورت هر خطا
+    باید تراکنش را rollback کند؛ مسیر API این کار را انجام می‌دهد.
+    """
+    amount = as_positive_int(quantity)
+    if amount is None:
+        return None, "تعداد خروج باید عدد صحیح و بزرگ‌تر از صفر باشد.", 400
+    if not isinstance(allocations, list) or not allocations:
+        return None, "تخصیص انبارها باید یک فهرست غیرخالی باشد.", 400
+
+    if warehouse_id in (None, ""):
+        primary_warehouse_id = ensure_default_warehouse(cursor)
+    else:
+        try:
+            primary_warehouse_id = int(warehouse_id)
+        except (TypeError, ValueError):
+            return None, "انبار انتخاب‌شده نامعتبر است.", 400
+        if primary_warehouse_id <= 0:
+            return None, "انبار انتخاب‌شده نامعتبر است.", 400
+
+    rows = []
+    seen = set()
+    allocated = 0
+    for item in allocations:
+        if not isinstance(item, dict):
+            return None, "هر تخصیص انبار باید یک شیء باشد.", 400
+        target_id = item.get("warehouse_id")
+        target_qty = as_positive_int(item.get("qty"))
+        if type(target_id) is not int or target_id <= 0 or target_qty is None:
+            return None, "شناسهٔ انبار و تعداد هر تخصیص باید عدد صحیح و مثبت باشند.", 400
+        if target_id in seen:
+            return None, "یک انبار نباید چند بار در تخصیص خروج باشد.", 400
+        seen.add(target_id)
+        allocated += target_qty
+        if allocated > amount:
+            return None, "مجموع تخصیص انبارها از تعداد خروج بیشتر است.", 400
+        rows.append({"warehouse_id": target_id, "quantity": target_qty})
+    if allocated != amount:
+        return None, "مجموع تخصیص انبارها باید دقیقاً برابر تعداد خروج باشد.", 400
+
+    # پروژه و کد محصول را قبل از هر نوشتن بررسی می‌کنیم.
+    cursor.execute("SELECT id, code FROM projects WHERE id=%s FOR UPDATE", (project_id,))
+    project = cursor.fetchone()
+    if not project:
+        return None, "پروژه یافت نشد.", 404
+    code = project["code"] if isinstance(project, dict) else project[1]
+    if not code:
+        return None, "این پروژه کد محصول ندارد؛ برای محصول بی‌کد موجودی و خروج معنا ندارد.", 400
+
+    # همهٔ انبارها و موجودی آن‌ها قبل از اولین نوشتن قفل/بررسی می‌شوند.
+    # قفل با شناسهٔ ثابت از deadlock بین دو محصول متفاوت جلوگیری می‌کند؛
+    # ترتیب payload کاربر فقط برای پاسخ و نمایش نگه داشته می‌شود.
+    prepared_by_id = {}
+    for row in sorted(rows, key=lambda row: row["warehouse_id"]):
+        target_id = row["warehouse_id"]
+        cursor.execute(
+            "SELECT id, name, is_active FROM warehouses WHERE id=%s FOR UPDATE",
+            (target_id,),
+        )
+        warehouse = cursor.fetchone()
+        if not warehouse:
+            return None, "یکی از انبارهای تخصیص‌یافته یافت نشد.", 404
+        name = warehouse["name"] if isinstance(warehouse, dict) else warehouse[1]
+        active = warehouse["is_active"] if isinstance(warehouse, dict) else warehouse[2]
+        if not int(active or 0):
+            return None, f"انبار «{name}» غیرفعال است؛ انبار دیگری انتخاب کنید.", 400
+        cursor.execute(
+            "SELECT quantity FROM product_stock_warehouse "
+            "WHERE project_id=%s AND warehouse_id=%s FOR UPDATE",
+            (int(project_id), target_id),
+        )
+        stock_row = cursor.fetchone()
+        available = int(_row_value(stock_row, "quantity") or 0)
+        required = row["quantity"]
+        if available < required:
+            return None, (
+                f"موجودی این محصول در انبار «{name}» {available} عدد است؛ "
+                f"برای خروج {required} عدد کافی نیست."
+            ), 400
+        prepared_by_id[target_id] = {**row, "name": str(name or "")}
+
+    prepared = [prepared_by_id[row["warehouse_id"]] for row in rows]
+    allocation_results = []
+    final_total = 0
+    primary_remaining = None
+    for row in prepared:
+        result, error, status = issue(
+            cursor, project_id, row["quantity"], note, username,
+            warehouse_id=row["warehouse_id"], warehouse_name=row["name"],
+        )
+        if error:
+            return None, error, status
+        final_total = int(result["stock_quantity"])
+        allocation_results.append({
+            "warehouse_id": row["warehouse_id"],
+            "warehouse_name": row["name"],
+            "quantity": row["quantity"],
+            "remaining": int(result["warehouse_quantity"]),
+        })
+        if row["warehouse_id"] == primary_warehouse_id:
+            primary_remaining = int(result["warehouse_quantity"])
+
+    if primary_remaining is None:
+        primary_remaining = warehouse_quantity(cursor, project_id, primary_warehouse_id)
+    return {
+        "stock_quantity": final_total,
+        "warehouse_quantity": primary_remaining,
+        "warehouse_id": int(primary_warehouse_id),
+        "issued": amount,
+        "allocations": allocation_results,
     }, None, 200
 
 

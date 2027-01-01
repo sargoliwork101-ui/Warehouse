@@ -1,5 +1,7 @@
 # تاریخچه تغییرات static/compiled
 
+- ۰.۲.۳۰ — ۲۰۲۶-۱۲-۲۸ — خروجی `withdraw/allocations.js` و بازسازی `core/user-guide.js` برای برداشت محصول چندانباری با تأیید کاربر.
+- ۰.۲.۲۹ — ۲۰۲۶-۱۲-۲۸ — خروجی `entry/project-stock.js` و ناوبری پروژهٔ Entry به Projects بازسازی شد؛ `node installer/build_jsx.js --check` تازه است.
 - ۰.۱۸۱ — ۲۰۲۶-۱۲-۲۸ — بازسازی `core/license.js` پس از عرض ۷۰٪ و چیدمان دوستونی صفحهٔ فعال‌سازی لایسنس (`node installer/build_jsx.js --check` تازه است).
 
 - ۰.۱۸۰ — ۲۰۲۶-۱۲-۲۸ — بازسازی `entry/logic.js`، `entry/page.js`، `entry/parts.js` و `core/user-guide.js` پس از انتقال «پیشنهاد ادغام» به جستجوی دقیق سروری و به‌روزرسانی راهنمای کاربر (`node installer/build_jsx.js --check` تازه است).

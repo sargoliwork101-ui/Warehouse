@@ -1,11 +1,12 @@
 // ====================================================================================================
-// نسخه: 0.2.28
+// نسخه: 0.2.30
 // فایل: withdraw/products.js
 //
 // توضیحات کلی ماژول:
 // خروج محصول از همان «میز کار برداشت» (فاز ۳ ورود/خروج یکپارچه).
 // صاحب پروژه: «هر چی میره توی انبار باید بشه خروج هم زد دیگه».
-//   • فهرست محصول‌ها با موجودی همان انبار خوانده می‌شود (`/products/stock?warehouse_id=`).
+//   • فهرست محصول‌ها با موجودی همان انبار و جمع کل خوانده می‌شود (`/products/stock?warehouse_id=`).
+//   • کلیک روی جمع کل، تفکیک موجودی انبارها را از `stock_breakdown` نشان می‌دهد.
 //   • محصول‌ها با همان شرط‌های جست‌وجوی قطعه پیدا می‌شوند (نام و کد).
 //   • کارت محصول زمینهٔ نیلی دارد تا با قطعه اشتباه نشود.
 //   • هیچ موجودی خودکار ساخته یا کم نمی‌شود؛ خروج فقط با ثبت نهایی خود کاربر.
@@ -42,6 +43,7 @@ window.useWithdrawProducts = ({ tokens = [], warehouseId = '', search } = {}) =>
                 part_code: item.code,
                 type: 'محصول',
                 quantity: Number(item.warehouse_quantity || 0),
+                totalQuantity: Number(item.stock_quantity || 0),
             }))
             .filter(item => search.matches(item))
             .slice(0, 30);
@@ -65,6 +67,8 @@ window.WithdrawProductCards = ({ products = [], cart = [], onAdd }) => {
             {products.map(product => {
                 const inCart = cart.find(c => c.key === `product-${product.id}`);
                 const stockNow = Number(product.quantity || 0);
+                const totalStock = window.withdrawProductTotal
+                    ? window.withdrawProductTotal(product) : Number(product.stock_quantity || product.totalQuantity || 0);
                 return (
                     <div
                         key={`product-${product.id}`}
@@ -77,15 +81,26 @@ window.WithdrawProductCards = ({ products = [], cart = [], onAdd }) => {
                                 <span className="text-[9px] font-bold text-indigo-200 bg-indigo-500/25 border border-indigo-400/40 rounded px-1.5 py-0.5">محصول</span>
                             </div>
                             <h4 className="text-lg font-black text-white mb-1 truncate" title={product.name}>{product.name}</h4>
-                            <div className="flex items-center gap-2 text-[10px] text-indigo-200/80">
-                                <span>موجودی این انبار: <span className="font-mono font-bold text-white">{stockNow}</span></span>
+                            <div className="flex flex-wrap items-center gap-2 text-[10px] text-indigo-200/80">
+                                <span>موجودی انبار انتخاب‌شده: <span className="font-mono font-bold text-white">{stockNow}</span></span>
+                                <span>جمع کل: </span>
+                                {window.StockBreakdown ? (
+                                    <window.StockBreakdown
+                                        partId={product.id}
+                                        quantity={totalStock}
+                                        endpoint={`/projects/${product.id}/stock_breakdown`}
+                                        title="موجودی محصول در همهٔ انبارها"
+                                    />
+                                ) : (
+                                    <span data-withdraw-product-total className="font-mono font-bold text-white">{totalStock}</span>
+                                )}
                             </div>
                         </div>
                         <div className="mt-auto pt-3 border-t border-indigo-500/20 flex gap-2">
                             <button
                                 type="button"
                                 onClick={(event) => { event.stopPropagation(); onAdd(product, 1); }}
-                                disabled={stockNow <= 0}
+                                disabled={totalStock <= 0}
                                 aria-label={`افزودن محصول ${product.name} به سبد`}
                                 className="flex-1 bg-indigo-500/30 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 disabled:opacity-30 disabled:cursor-not-allowed"
                             >

@@ -14,10 +14,13 @@
 | `search-panel.jsx` | پنل جستجوی کشویی |
 | `receipts.jsx` | رسید/حوالهٔ ورود |
 | `receipts-print.js` | سازندهٔ HTML رسید چاپی (بدون Babel) |
+| `project-receive.js` | جست‌وجو و عملیات ردیف پروژه در Entry |
+| `project-stock.jsx` | پنجرهٔ بزرگ ورود موجودی پروژه با تنظیمات دسته |
+| `project-editor.jsx` | fallback ویرایشگر پروژه هنگام نبود ناوبری Projects |
 | `styles.css` | استایل اختصاصی صفحه |
 
 ## ترتیب لود در index.html
-`search ← search-panel ← logic ← parts ← receipts-print ← receipts ← page`
+`search ← search-panel ← logic ← parts ← receipts-print ← project-stock ← project-receive ← project-editor ← receipts ← page`
 
 ## وابستگی‌ها
 از core (fetchAPI, notify, …) استفاده می‌کند.

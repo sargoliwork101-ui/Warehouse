@@ -58,6 +58,7 @@ static/compiled/entry/page.js
 static/compiled/entry/parts.js
 static/compiled/entry/receipts-print.js
 static/compiled/entry/project-receive.js
+static/compiled/entry/project-stock.js
 static/compiled/entry/project-editor.js
 static/compiled/entry/receipts.js
 static/compiled/entry/search-panel.js
@@ -77,4 +78,5 @@ static/compiled/projects/print.js
 static/compiled/projects/stock.js
 static/compiled/withdraw/page.js
 static/compiled/withdraw/products.js
+static/compiled/withdraw/allocations.js
 static/compiled/withdraw/print.js
