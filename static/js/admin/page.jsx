@@ -318,7 +318,9 @@ const ManagementPage = ({ globalConfig, onConfigUpdate }) => {
                                                         <button
                                                             type="button"
                                                             onClick={() => openIconPicker('list', listName)}
-                                                            title="انتخاب آیکون این لیست"
+                                                            title={fieldSettings.icon
+                                                                ? 'انتخاب آیکون این لیست'
+                                                                : 'آیکون خودکار از نام فیلد — برای انتخاب دستی کلیک کنید'}
                                                             aria-label={`انتخاب آیکون لیست ${displayLabel}`}
                                                             className="w-7 h-7 shrink-0 rounded-lg bg-white/5 hover:bg-nexus-accent/20 text-nexus-accent flex items-center justify-center border border-white/10 hover:border-nexus-accent/40 transition"
                                                         >

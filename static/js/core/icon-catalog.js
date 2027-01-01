@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.16
+// نسخه: 0.2.17
 // فایل: core/icon-catalog.js
 //
 // توضیحات کلی ماژول:
@@ -8,48 +8,24 @@
 //     هیچ کتابخانه یا اینترنت تازه‌ای لازم نیست (قانون ۳).
 //   • هر آیکون یک یا چند «کلیدواژهٔ فارسی» دارد تا کاربر با نوشتن «ولتاژ»، «وزن» یا «بسته» پیدایش کند؛
 //     جستجو نام انگلیسی آیکون را هم می‌بیند.
-//   • آیکون پیش‌فرض هر لیست در LIST_DEFAULTS است؛ انتخاب کاربر در config دسته ذخیره می‌شود
+//   • آیکون هر لیست: انتخاب کاربر، وگرنه از «نام فیلد» (توان/قطر/رزوه/پیچ…)، وگرنه LIST_DEFAULTS؛
+//     انتخاب کاربر در config دسته ذخیره می‌شود
 //     (fields[listName].icon) و بر پیش‌فرض اولویت دارد.
 //   • این فهرست عمداً فقط الکترونیک نیست: انبار، مواد، آزمایشگاه، صنعت، اداری و نشانه‌ها هم پوشش دارند.
 // ====================================================================================================
 
 window.IconCatalog = (() => {
+    // [تگ: نمادهای خطی] نام هر نماد از `core/icon-symbols.js` و واژه‌های فارسی‌اش از
+    // `core/icon-keywords.js` می‌آید؛ پس افزودن نماد تازه فقط دو فایل داده را تغییر می‌دهد.
+    const SYMBOL_WORDS = window.IconSymbolWords || {};
+    const symbolItems = Object.keys(window.IconSymbols || {})
+        .map(name => [name, SYMBOL_WORDS[name] || 'نماد الکترونیک قطعه']);
+
     // [تگ: گروه‌بندی آیکون‌ها] هر آیتم: [نام آیکون لوکال، کلیدواژه‌های فارسی برای جستجو]
     const GROUPS = [
-        // [۰.۲.۱۵] نمادهای خطی خودِ برنامه (core/icon-symbols.js) — شکل واقعی قطعه، نه آیکون عمومی
-        { title: 'نمادهای الکترونیکی', items: [
-            ['symbol-resistor', 'مقاومت مقاومت الکتریکی اهم resistors'],
-            ['symbol-potentiometer', 'مقاومت متغیر پتانسیومتر ولوم'],
-            ['symbol-capacitor', 'خازن فاراد capacitor'],
-            ['symbol-capacitor-polarized', 'خازن الکترولیتی قطبی'],
-            ['symbol-inductor', 'سلف سیم‌پیچ کویل هانری'],
-            ['symbol-transformer', 'ترانسفورماتور ترانس'],
-            ['symbol-diode', 'دیود یکسوساز'],
-            ['symbol-led', 'دیود نورانی ال‌ای‌دی'],
-            ['symbol-thyristor', 'تریستور'],
-            ['symbol-triac', 'تریاک'],
-            ['symbol-transistor', 'ترانزیستور'],
-            ['symbol-mosfet', 'ماسفت فت'],
-            ['symbol-ic', 'آی‌سی آی سی تراشه'],
-            ['symbol-microcontroller', 'میکروکنترلر میکرو'],
-            ['symbol-crystal', 'کریستال کوارتز رزوناتور'],
-            ['symbol-oscillator', 'اسیلاتور نوسان‌ساز'],
-            ['symbol-connector', 'کانکتور سوکت رابط'],
-            ['symbol-header', 'هدر پین‌هدر'],
-            ['symbol-speaker', 'بلندگو اسپیکر'],
-            ['symbol-buzzer', 'بازر بلندگوی کوچک'],
-            ['symbol-spacer', 'اسپیسر فاصله‌انداز'],
-            ['symbol-pcb', 'برد مدار چاپی'],
-            ['symbol-battery', 'باتری سلول'],
-            ['symbol-fuse', 'فیوز'],
-            ['symbol-switch', 'کلید سوییچ'],
-            ['symbol-relay', 'رله'],
-            ['symbol-motor', 'موتور'],
-            ['symbol-antenna', 'آنتن'],
-            ['symbol-ground', 'زمین اتصال بدنه'],
-            ['symbol-sensor', 'سنسور حسگر'],
-            ['symbol-jumper', 'جامپر پرش'],
-        ] },
+        // [۰.۲.۱۷] نمادهای خطی از `core/icon-symbols.js` خوانده می‌شوند؛ هر نمادی که آن‌جا
+        // ساخته شود خودکار در پنجرهٔ انتخاب هم می‌آید (واژه‌های جستجو: `core/icon-keywords.js`).
+        { title: 'نمادهای قطعات و مشخصات فنی', items: symbolItems },
         { title: 'برق و الکترونیک', items: [
             ['zap', 'برق ولتاژ جریان جرقه آمپر ولت مقاومت'],
             ['zap-off', 'قطع برق بی‌برق'],
@@ -130,6 +106,8 @@ window.IconCatalog = (() => {
             ['settings2', 'تنظیمات دوم'],
             ['cog', 'چرخ‌دنده'],
             ['percent', 'درصد تولرانس تلورانس'],
+            ['diameter', 'قطر دهانه سایز اندازه'],
+            ['palette', 'رنگ پالت'],
             ['sigma', 'سیگما جمع'],
             ['calculator', 'ماشین‌حساب محاسبه'],
             ['sigma-square', 'فرمول'],
@@ -184,7 +162,7 @@ window.IconCatalog = (() => {
             ['blocks', 'بلوک‌ها'],
             ['component', 'کامپوننت قطعه'],
             ['puzzle', 'پازل'],
-            ['shapes', 'شکل‌ها'],
+            ['shapes', 'شکل‌ها نوع فرم'],
             ['droplet', 'قطره مایع روغن آب'],
             ['droplets', 'قطره‌ها'],
             ['leaf', 'برگ گیاه'],
@@ -366,39 +344,9 @@ window.IconCatalog = (() => {
         locations: 'آدرس‌های انبار',
     };
 
-    // [تگ: نماد هر دسته] با نگاه به برچسب/کلید دسته، نماد خطی درست انتخاب می‌شود
-    // (خازن → نماد خازن، دیود → نماد دیود، …) تا هیچ دسته‌ای آیکون بی‌ربط نگیرد.
-    const CATEGORY_SYMBOLS = [
-        [['مقاومت', 'resistor', 'rheostat', 'پتانسیومتر', 'potentiometer'], 'symbol-resistor'],
-        [['خازن', 'capacitor', 'کاپاسیتور'], 'symbol-capacitor'],
-        [['سلف', 'inductor', 'choke', 'کویل', 'coil'], 'symbol-inductor'],
-        [['ترانس', 'transformer'], 'symbol-transformer'],
-        [['دیود', 'diode', 'یکسوساز', 'rectifier'], 'symbol-diode'],
-        [['led', 'ال ای دی', 'ال‌ای‌دی', 'نورانی'], 'symbol-led'],
-        [['تریستور', 'thyristor', 'scr'], 'symbol-thyristor'],
-        [['تریاک', 'triac'], 'symbol-triac'],
-        [['ترانزیستور', 'transistor', 'bjt'], 'symbol-transistor'],
-        [['ماسفت', 'mosfet', 'fet', 'igbt'], 'symbol-mosfet'],
-        [['آی سی', 'آی‌سی', 'ای سی', 'ic', 'چیپ', 'chip', 'logic'], 'symbol-ic'],
-        [['میکرو', 'microcontroller', 'mcu', 'پردازنده'], 'symbol-microcontroller'],
-        [['کریستال', 'crystal', 'کوارتز', 'رزوناتور', 'resonator'], 'symbol-crystal'],
-        [['اسیلاتور', 'oscillator', 'نوسان'], 'symbol-oscillator'],
-        [['کانکتور', 'connector', 'سوکت', 'socket', 'رابط'], 'symbol-connector'],
-        [['هدر', 'header', 'پین هدر'], 'symbol-header'],
-        [['بلندگو', 'speaker', 'اسپیکر'], 'symbol-speaker'],
-        [['بازر', 'buzzer'], 'symbol-buzzer'],
-        [['اسپیسر', 'spacer', 'فاصله', 'standoff'], 'symbol-spacer'],
-        [['برد', 'pcb', 'board', 'مدار چاپی'], 'symbol-pcb'],
-        [['باتری', 'battery', 'سلول'], 'symbol-battery'],
-        [['فیوز', 'fuse'], 'symbol-fuse'],
-        [['کلید', 'switch', 'سوییچ'], 'symbol-switch'],
-        [['رله', 'relay'], 'symbol-relay'],
-        [['موتور', 'motor'], 'symbol-motor'],
-        [['آنتن', 'antenna'], 'symbol-antenna'],
-        [['زمین', 'ground'], 'symbol-ground'],
-        [['سنسور', 'sensor', 'حسگر'], 'symbol-sensor'],
-        [['جامپر', 'jumper'], 'symbol-jumper'],
-    ];
+    // [تگ: نماد هر دسته] جدول «برچسب دسته → نماد» در `core/icon-keywords.js` است
+    // (window.IconCategoryMap) تا این فایل زیر سقف ۵۰۰ خط بماند و افزودن نماد ساده باشد.
+    const CATEGORY_SYMBOLS = window.IconCategoryMap || [];
 
     // آیکون‌های عمومی که در نسخه‌های پیشین پیش‌فرض بودند و شکل قطعه را نمی‌رساندند
     // (مثلاً خازن با آیکون باتری، دیود با فلش). اگر کاربر خودش عوض نکرده باشد، به نماد درست می‌رود.
@@ -434,11 +382,24 @@ window.IconCatalog = (() => {
 
     const exists = (name) => FLAT.some(item => item.name === normalize(name));
 
-    // آیکون یک لیست: انتخاب کاربر → پیش‌فرض همان لیست → آیکون عمومی
+    // [تگ: آیکون از نام فیلد] جدول «نام فیلد → آیکون» در `core/icon-keywords.js` است.
+    //   خواستهٔ صاحب پروژه (۰.۲.۱۷): «آیکون برای مواردی مثل توان، نوع، ضخامت، قطر، نوع رزوه پیچ،
+    //   پیچ…»؛ پس اگر کاربر فیلد ۵ را «قطر» یا پارامتر را «توان» بنامد، آیکون همان معنا می‌آید.
+    const FIELD_ICONS = window.IconFieldMap || [];
+    const fieldIcon = (label) => {
+        const hay = normalize(label);
+        if (!hay) return '';
+        const found = FIELD_ICONS.find(([words]) => words.some(word => hay.includes(normalize(word))));
+        return found ? found[1] : '';
+    };
+
+    // آیکون یک لیست: انتخاب کاربر → آیکون از نام فیلد → پیش‌فرض همان لیست → آیکون عمومی
     const listIcon = (categoryConfig, listName) => {
         const fields = (categoryConfig && categoryConfig.fields) || {};
-        const picked = fields[listName] && fields[listName].icon;
-        return picked || LIST_DEFAULTS[listName] || 'list';
+        const field = fields[listName] || {};
+        if (field.icon) return field.icon;
+        const paramLabel = listName === 'paramOptions' && categoryConfig ? categoryConfig.paramLabel : '';
+        return fieldIcon(field.label || paramLabel) || LIST_DEFAULTS[listName] || 'list';
     };
 
     // آیکون یک دسته: با کلید دسته یا با برچسب فارسی آن (جدول‌های آماری با برچسب می‌آیند)
@@ -486,6 +447,7 @@ window.IconCatalog = (() => {
     return {
         GROUPS, LIST_DEFAULTS, LIST_LABELS, FLAT,
         normalize, search, exists, listIcon, categoryIcon, svgMarkup, symbolFor, LEGACY_GENERIC,
+        fieldIcon, FIELD_ICONS, CATEGORY_SYMBOLS,
         labelOf: (name) => (FLAT.find(item => item.name === normalize(name)) || {}).keywords || name,
         total: FLAT.length,
     };

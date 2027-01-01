@@ -95,6 +95,8 @@ const ctx = { window, console };
 vm.createContext(ctx);
 // [۰.۲.۱۵] نمادهای خطی الکترونیک همین پروژه، پیش از فهرست آیکون‌ها
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/js/core/icon-symbols.js'), 'utf8'), ctx);
+// [۰.۲.۱۷] جدول کلیدواژه: نام فیلد/دسته → آیکون (توان، قطر، ضخامت، رزوه، پیچ …)
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/js/core/icon-keywords.js'), 'utf8'), ctx);
 const SYM = window.IconSymbols || {};
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/js/core/icon-catalog.js'), 'utf8'), ctx);
 const C = window.IconCatalog;
@@ -155,6 +157,30 @@ C.categoryIcon({ Diode: { icon: 'arrow-right-circle', label: 'دیود (Diode)' 
   ],
   userPickKept: C.categoryIcon({ Capacitor: { icon: 'wheat', label: 'خازن' } }, 'Capacitor'),
   symbolByKey: C.categoryIcon({ CAP001: { icon: null, label: 'خازن الکترولیتی' } }, 'CAP001'),
+  // [۰.۲.۱۷] آیکون از نام فیلد/دسته و نمادهای تازه
+  fieldIcons: ['توان', 'نوع', 'ضخامت', 'قطر', 'نوع رزوه پیچ', 'پیچ', 'ولتاژ', 'جریان',
+    'رزوه', 'مهره', 'واشر', 'فرکانس', 'جنس', 'وزن', 'تعداد پین', 'واحد', 'تولرانس']
+    .map((label) => [label, C.fieldIcon(label)]),
+  fieldEmpty: C.fieldIcon(''),
+  listIconByField: C.listIcon({ fields: { list5: { label: 'قطر' } } }, 'list5'),
+  listIconByParamLabel: C.listIcon({ paramLabel: 'توان' }, 'paramOptions'),
+  listIconPickBeatsLabel: C.listIcon({ fields: { list5: { label: 'قطر', icon: 'wheat' } } }, 'list5'),
+  listIconDefaultKept: [C.listIcon({}, 'units'), C.listIcon({}, 'locations'), C.listIcon({}, 'teams')],
+  fieldTargets: [...new Set(C.FIELD_ICONS.map(([, name]) => name))],
+  categoryTargets: [...new Set(C.CATEGORY_SYMBOLS.map(([, name]) => name))],
+  symbolWordsMissing: Object.keys(SYM).filter((name) => !(window.IconSymbolWords || {})[name]),
+  mappedMissing: [...new Set([...C.FIELD_ICONS, ...C.CATEGORY_SYMBOLS].map(([, name]) => name))]
+    .filter((name) => !known[kebab(name)] && !known[String(name).toLowerCase()] && !SYM[name]),
+  // شکل هندسی نمادهای تازه: پیچ (سر + بدنه + رزوه)، رزوه (دندانه)، مهره (شش‌ضلعی)، واشر (دو دایره)،
+  // ضخامت (دو خط موازی + فلش) و توان (قاب + صاعقه) — هیچ‌کدام نباید شبیه دیگری باشد.
+  newSymbols: {
+    screw: SYM['symbol-screw'], thread: SYM['symbol-thread'], nut: SYM['symbol-nut'],
+    washer: SYM['symbol-washer'], thickness: SYM['symbol-thickness'], power: SYM['symbol-power'],
+    voltage: SYM['symbol-voltage'], current: SYM['symbol-current'], zener: SYM['symbol-zener'],
+    bridge: SYM['symbol-bridge'], regulator: SYM['symbol-regulator'], opamp: SYM['symbol-opamp'],
+    gateAnd: SYM['symbol-gate-and'], photodiode: SYM['symbol-photodiode'], display: SYM['symbol-display'],
+    heatsink: SYM['symbol-heatsink'], terminal: SYM['symbol-terminal'],
+  },
 }));
 """
     result = subprocess.run(
@@ -523,6 +549,107 @@ class ElectronicsSymbolTest(unittest.TestCase):
             self.assertIn(token, config, f'پیش‌فرض دستهٔ تازه باید نماد باشد، نه آیکون عمومی: {token}')
         for stale in ('"zap"', '"battery-charging"', '"arrow-right-circle"'):
             self.assertNotIn(stale, config, f'آیکون عمومی {stale} نباید پیش‌فرض دسته باشد')
+
+
+@unittest.skipIf(not node_available(), 'Node.js نصب نیست')
+class FieldIconMapTest(unittest.TestCase):
+    """۰.۲.۱۷ — آیکون «نام‌محور» و کامل‌شدن نمادهای الکترونیک.
+
+    خواستهٔ صاحب پروژه: «یک سری آیکون هم برای مواردی مثل توان، نوع، ضخامت، قطر، نوع رزوه پیچ،
+    پیچ … و نمادهای الکترونیکی‌تو کامل‌تر کن … درست کن که توی الکترونیک کاربرد داره».
+      • هر فیلد/لیست اگر کاربر آیکون انتخاب نکرده باشد، از NAME خودش آیکون می‌گیرد
+        (فیلد ۵ به نام «قطر» → ⌀، پارامتر به نام «توان» → نماد توان، «نوع رزوه پیچ» → نماد رزوه).
+      • انتخاب صریح کاربر همیشه بر نام فیلد مقدم است و پیش‌فرض قبلی وقتی نامی گذاشته نشده حفظ می‌شود.
+      • نمادهای تازه هم شکل هندسی درست دارند و هم در فهرست/چاپ/بستهٔ آفلاین دیده می‌شوند.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = catalog_data()
+
+    def test_field_name_picks_a_meaningful_icon(self):
+        icons = dict(self.data['fieldIcons'])
+        self.assertEqual(icons['توان'], 'symbol-power', 'فیلد «توان» باید نماد توان بگیرد')
+        self.assertEqual(icons['قطر'], 'diameter', 'فیلد «قطر» باید آیکون قطر بگیرد')
+        self.assertEqual(icons['ضخامت'], 'symbol-thickness', 'فیلد «ضخامت» باید نماد ضخامت بگیرد')
+        self.assertEqual(icons['پیچ'], 'symbol-screw', 'فیلد «پیچ» باید نماد پیچ بگیرد')
+        self.assertEqual(icons['رزوه'], 'symbol-thread', 'فیلد «رزوه» باید نماد رزوه بگیرد')
+        self.assertEqual(icons['نوع رزوه پیچ'], 'symbol-thread',
+                         'ترکیب «نوع رزوه پیچ» باید رزوه باشد، نه واژهٔ عمومی «نوع»')
+        self.assertEqual(icons['نوع'], 'shapes', 'فیلد «نوع» آیکون نوع/شکل می‌گیرد')
+        self.assertEqual(icons['ولتاژ'], 'symbol-voltage')
+        self.assertEqual(icons['جریان'], 'symbol-current')
+        self.assertEqual(icons['مهره'], 'symbol-nut')
+        self.assertEqual(icons['واشر'], 'symbol-washer')
+        self.assertEqual(icons['واحد'], 'ruler')
+        self.assertEqual(icons['تولرانس'], 'percent')
+        self.assertEqual(self.data['fieldEmpty'], '', 'نام خالی نباید آیکون بسازد')
+
+    def test_list_icon_order_is_pick_then_field_name_then_default(self):
+        self.assertEqual(self.data['listIconByField'], 'diameter',
+                         'نام فیلد باید آیکون را عوض کند')
+        self.assertEqual(self.data['listIconByParamLabel'], 'symbol-power',
+                         'نام پارامتر دسته (مثلاً «توان») هم باید آیکون بدهد')
+        self.assertEqual(self.data['listIconPickBeatsLabel'], 'wheat',
+                         'انتخاب صریح کاربر باید بر نام فیلد مقدم باشد')
+        self.assertEqual(self.data['listIconDefaultKept'], ['ruler', 'map-pin', 'list'],
+                         'بدون نام فیلد، پیش‌فرض قبلی باید بماند')
+
+    def test_every_mapped_icon_exists_offline(self):
+        """هر مقصد در جدول‌های «نام → آیکون» باید یا نماد خودمان باشد یا در لوکالِ آفلاین موجود."""
+        self.assertEqual(self.data['mappedMissing'], [],
+                         'این آیکون‌ها نه نماد خودمان‌اند نه در lucide.min.js؛ جای خالی نشان می‌دهند: '
+                         + ', '.join(self.data['mappedMissing']))
+
+    def test_every_symbol_has_search_words(self):
+        self.assertEqual(self.data['symbolWordsMissing'], [],
+                         'این نمادها کلیدواژهٔ جستجو ندارند و در پنجرهٔ انتخاب پیدا نمی‌شوند: '
+                         + ', '.join(self.data['symbolWordsMissing']))
+
+    def test_more_electronic_symbols_are_available(self):
+        self.assertGreaterEqual(self.data['symbolCount'], 55, 'نمادهای الکترونیک باید کامل‌تر شوند')
+        for name in ('symbol-zener', 'symbol-schottky', 'symbol-varactor', 'symbol-photodiode',
+                     'symbol-phototransistor', 'symbol-bridge', 'symbol-regulator', 'symbol-opamp',
+                     'symbol-gate-and', 'symbol-gate-or', 'symbol-gate-not', 'symbol-mic',
+                     'symbol-thermistor', 'symbol-ldr', 'symbol-terminal', 'symbol-jack',
+                     'symbol-display', 'symbol-dip-switch', 'symbol-heatsink', 'symbol-solar',
+                     'symbol-power', 'symbol-voltage', 'symbol-current',
+                     'symbol-screw', 'symbol-thread', 'symbol-nut', 'symbol-washer', 'symbol-thickness'):
+            self.assertIn(name, self.data['symbolNames'], f'نماد تازه تعریف نشده: {name}')
+
+    def test_new_symbols_have_their_real_shape(self):
+        shapes = self.data['newSymbols']
+        self.assertTrue(all(shapes.values()), 'هیچ نماد تازه‌ای نباید خالی باشد')
+        screw = str(shapes['screw'])
+        self.assertGreaterEqual(screw.count("'path'"), 4, 'پیچ باید سر، بدنه، رزوه و نوک داشته باشد')
+        self.assertIn('l4-14 4 14', str(shapes['thread']),
+                      'رزوه باید دندانه (زیگزاگ) داشته باشد، نه فقط دو خط صاف')
+        self.assertEqual(str(shapes['nut']).count("'circle'"), 1, 'مهره باید سوراخ داشته باشد')
+        self.assertEqual(str(shapes['washer']).count("'circle'"), 2, 'واشر باید دو دایرهٔ هم‌مرکز باشد')
+        self.assertIn("'circle'", str(shapes['voltage']))
+        self.assertIn("'circle'", str(shapes['current']))
+        self.assertNotEqual(str(shapes['voltage']), str(shapes['current']),
+                            'ولتاژ و جریان نباید هم‌شکل باشند')
+        self.assertNotEqual(str(shapes['nut']), str(shapes['washer']),
+                            'مهره و واشر نباید هم‌شکل باشند')
+        self.assertNotEqual(str(shapes['thickness']), str(shapes['thread']),
+                            'ضخامت و رزوه نباید هم‌شکل باشند')
+
+    def test_new_data_files_are_loaded_and_shipped_offline(self):
+        html = active_html()
+        self.assertLess(html.index('/static/js/core/icon-symbols.js'),
+                        html.index('/static/js/core/icon-keywords.js'),
+                        'جدول کلیدواژه باید پس از نمادها بار شود')
+        self.assertLess(html.index('/static/js/core/icon-keywords.js'),
+                        html.index('/static/js/core/icon-catalog.js'),
+                        'فهرست آیکون باید جدول کلیدواژه را پیش از خودش داشته باشد')
+        assets = read(ASSETS)
+        self.assertIn('static/compiled/core/icon-keywords.js', assets,
+                      'جدول کلیدواژه باید در بستهٔ آفلاین باشد، وگرنه در نسخهٔ EXE آیکون‌ها عمومی می‌شوند')
+        catalog = code_only(CATALOG)
+        self.assertIn('window.IconFieldMap', catalog, 'فهرست از جدول نام‌محور استفاده نمی‌کند')
+        self.assertIn('window.IconCategoryMap', catalog, 'جدول نماد دسته‌ها استفاده نمی‌شود')
+        self.assertIn('fieldIcon', catalog, 'تابع fieldIcon باید در دسترس باشد')
 
 
 if __name__ == '__main__':
