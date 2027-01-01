@@ -225,7 +225,7 @@ const NexusInput = memo(({ label, value, onChange, placeholder, dir="ltr", type=
 // آیکون کنار برچسب فیلد نشان داده می‌شود تا لیست در همه صفحات شناسایی شود.
 const NexusSelect = memo(({ label, options, value, onChange, className="", disabled, error, icon }) => (
  <div className={`flex flex-col ${className}`}>
- <label className={`flex items-center gap-1 text-xs mb-1 font-medium ${error ? 'text-red-400' : 'text-gray-400'}`}>{icon ? <window.IconSvg name={icon} className="w-3 h-3 shrink-0" /> : null}{label}</label>
+ <label className={`flex items-center gap-1 text-xs mb-1 font-medium ${error ? 'text-red-400' : 'text-gray-400'}`}>{icon ? <window.IconSvg name={icon} className="w-3.5 h-3.5 shrink-0" /> : null}{label}</label>
  <div className="relative">
  <select value={value === null || value === undefined ? "" : value} onChange={onChange} disabled={disabled} className={`nexus-input w-full px-3 py-2 text-sm appearance-none cursor-pointer disabled:cursor-not-allowed ${error ? '!border-red-500 focus:!border-red-500 !bg-red-500/10' : ''}`} dir="ltr">
  <option value="" className="bg-slate-900 text-gray-400">...</option>

@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.18
+// نسخه: 0.2.19
 // فایل: core/icon-catalog.js
 //
 // توضیحات کلی ماژول:
@@ -18,14 +18,27 @@ window.IconCatalog = (() => {
     // [تگ: نمادهای خطی] نام هر نماد از `core/icon-symbols.js` و واژه‌های فارسی‌اش از
     // `core/icon-keywords.js` می‌آید؛ پس افزودن نماد تازه فقط دو فایل داده را تغییر می‌دهد.
     const SYMBOL_WORDS = window.IconSymbolWords || {};
-    const symbolItems = Object.keys(window.IconSymbols || {})
-        .map(name => [name, SYMBOL_WORDS[name] || 'نماد الکترونیک قطعه']);
+    // [۰.۲.۱۹] نمادهای مکانیکی از همان فایل `core/icon-symbols.js` می‌آیند، ولی در گروه جدا
+    // نشان داده می‌شوند؛ خواستهٔ صاحب پروژه: «چند نماد مکانیکی هم اضافه کن، مثل پیچ، مته،
+    // الماس برش، دستگاه تراش …» — پس در پنجرهٔ انتخاب زیر «مکانیک و ماشین‌کاری» پیدایشان می‌کنند.
+    const MECHANICAL = ['symbol-screw', 'symbol-thread', 'symbol-nut', 'symbol-washer', 'symbol-thickness',
+        'symbol-drill-bit', 'symbol-tap', 'symbol-cutting-diamond', 'symbol-lathe', 'symbol-gear',
+        'symbol-bearing', 'symbol-spring', 'symbol-caliper'];
+    const symbolWord = (name) => SYMBOL_WORDS[name] || 'نماد الکترونیک قطعه';
+    const allSymbolNames = Object.keys(window.IconSymbols || {});
+    const symbolItems = allSymbolNames
+        .filter(name => MECHANICAL.indexOf(name) === -1)
+        .map(name => [name, symbolWord(name)]);
+    const mechanicalItems = allSymbolNames
+        .filter(name => MECHANICAL.indexOf(name) !== -1)
+        .map(name => [name, symbolWord(name)]);
 
     // [تگ: گروه‌بندی آیکون‌ها] هر آیتم: [نام آیکون لوکال، کلیدواژه‌های فارسی برای جستجو]
     const GROUPS = [
         // [۰.۲.۱۷] نمادهای خطی از `core/icon-symbols.js` خوانده می‌شوند؛ هر نمادی که آن‌جا
         // ساخته شود خودکار در پنجرهٔ انتخاب هم می‌آید (واژه‌های جستجو: `core/icon-keywords.js`).
         { title: 'نمادهای قطعات و مشخصات فنی', items: symbolItems },
+        { title: 'مکانیک و ماشین‌کاری', items: mechanicalItems },
         { title: 'برق و الکترونیک', items: [
             ['zap', 'برق ولتاژ جریان جرقه آمپر ولت مقاومت'],
             ['zap-off', 'قطع برق بی‌برق'],

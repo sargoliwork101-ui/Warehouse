@@ -62,6 +62,102 @@ def active_html() -> str:
     return re.sub(r'<!--.*?-->', '', read(INDEX), flags=re.S)
 
 
+PICKER_COMPILED = ROOT / 'static' / 'compiled' / 'admin' / 'icon-picker.js'
+PICKER_DATA = {}
+
+
+def picker_data():
+    """[۰.۲.۱۹] پنجرهٔ انتخاب آیکون را با یک React استاب واقعاً رندر می‌کند.
+
+    چرا این آزمون لازم شد: در نخستین پیاده‌سازیِ «گروه‌بندی‌شده»، آیتم‌های گروه
+    (`[نام، کلیدواژه]`) بدون تبدیل به شیء به کارت آیکون داده می‌شدند و
+    `item.keywords.split(...)` در مرورگر می‌شکست — پنجره باز نمی‌شد. این‌جا همان
+    تابع کامپایل‌شده اجرا و درخت خروجی بررسی می‌شود.
+    """
+    if 'data' in PICKER_DATA:
+        return PICKER_DATA['data']
+    script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+const ROOT = process.argv[1];
+
+const lucideModule = { exports: {} };
+const lucideCtx = { module: lucideModule, exports: lucideModule.exports, define: undefined, self: {}, globalThis: {} };
+vm.createContext(lucideCtx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/libs/lucide.min.js'), 'utf8'), lucideCtx);
+
+const createElement = (type, props, ...children) => ({ type, props: props || {}, children });
+let typed = '';
+const React = {
+  createElement,
+  useState: (initial) => [typeof initial === 'string' ? typed : initial, () => {}],
+  useEffect: () => {},
+  useMemo: (fn) => fn(),
+  useRef: (value) => ({ current: value }),
+};
+const window = { lucide: lucideModule.exports };
+const ctx = { window, React, console, setTimeout,
+  document: { addEventListener() {}, removeEventListener() {} } };
+vm.createContext(ctx);
+for (const file of ['static/js/core/icon-symbols.js', 'static/js/core/icon-keywords.js',
+  'static/js/core/icon-catalog.js']) {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), ctx);
+}
+ctx.window.IconSvg = () => null;
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/compiled/admin/icon-picker.js'), 'utf8'), ctx);
+
+const flatten = (node, out = []) => {
+  if (node === null || node === undefined || typeof node === 'boolean') return out;
+  if (Array.isArray(node)) { node.forEach((item) => flatten(item, out)); return out; }
+  if (typeof node !== 'object') return out;
+  out.push(node);
+  flatten(node.children, out);
+  return out;
+};
+
+const render = (query) => {
+  typed = query;
+  const tree = ctx.window.IconPicker({ open: true, current: '', onSelect() {}, onClose() {} });
+  const nodes = flatten(tree);
+  return {
+    options: nodes.filter((n) => n.props && n.props['data-icon-option']).map((n) => n.props['data-icon-option']),
+    groups: nodes.filter((n) => n.props && n.props['data-icon-group']).map((n) => n.props['data-icon-group']),
+    titles: nodes.filter((n) => n.props && n.props['data-icon-option'])
+      .map((n) => (n.children || []).map((child) => (child && child.children ? child.children.join('') : ''))
+        .filter(Boolean).join(' ')).slice(0, 3),
+  };
+};
+
+const all = render('');
+const drill = render('مته');
+const mechanical = render('مکانیک');
+const catalog = ctx.window.IconCatalog;
+const mechGroup = catalog.GROUPS.find((g) => g.title.indexOf('مکانیک') !== -1) || { items: [] };
+console.log(JSON.stringify({
+  total: catalog.total,
+  allCount: all.options.length,
+  groups: all.groups,
+  groupCounts: all.groups.map((title) => [title, all.options.length]).length,
+  mechGroupCount: mechGroup.items.length,
+  hasDrillInGrouped: all.options.indexOf('symbol-drill-bit') !== -1,
+  mechOptionCount: all.groups.indexOf('مکانیک و ماشین‌کاری') !== -1
+    ? all.options.filter((name) => mechGroup.items.some(([item]) => item === name)).length : 0,
+  drillSearch: drill.options,
+  drillGroups: drill.groups,
+  mechSearch: mechanical.options,
+}));
+"""
+    result = subprocess.run(
+        ['node', '-e', script, str(ROOT)],
+        capture_output=True, text=True, cwd=str(ROOT), timeout=180,
+    )
+    if result.returncode != 0:
+        raise AssertionError('رندر پنجرهٔ انتخاب آیکون شکست خورد:\n' + result.stdout + result.stderr)
+    PICKER_DATA['data'] = json.loads(result.stdout.strip().splitlines()[-1])
+    return PICKER_DATA['data']
+
+
 def node_available() -> bool:
     return shutil.which('node') is not None
 
@@ -180,6 +276,31 @@ C.categoryIcon({ Diode: { icon: 'arrow-right-circle', label: 'دیود (Diode)' 
     bridge: SYM['symbol-bridge'], regulator: SYM['symbol-regulator'], opamp: SYM['symbol-opamp'],
     gateAnd: SYM['symbol-gate-and'], photodiode: SYM['symbol-photodiode'], display: SYM['symbol-display'],
     heatsink: SYM['symbol-heatsink'], terminal: SYM['symbol-terminal'],
+  },
+  // [۰.۲.۱۹] مکانیک و ماشین‌کاری: گروه جدا، جستجوی فارسی، فیلد/دسته → نماد، و شکل هر نماد
+  mechGroupTitle: (C.GROUPS.find((g) => g.title.indexOf('مکانیک') !== -1) || { title: '' }).title,
+  mechGroupNames: ((C.GROUPS.find((g) => g.title.indexOf('مکانیک') !== -1) || { items: [] }).items || [])
+    .map(([name]) => name),
+  mechSearches: {
+    drill: C.search('مته').map((i) => i.name),
+    diamond: C.search('الماس').map((i) => i.name),
+    lathe: C.search('تراش').map((i) => i.name),
+    bearing: C.search('بلبرینگ').map((i) => i.name),
+    spring: C.search('فنر').map((i) => i.name),
+    gear: C.search('چرخ‌دنده').map((i) => i.name),
+    workshop: C.search('مکانیک').map((i) => i.name),
+  },
+  mechFields: ['مته', 'قلاویز', 'الماس', 'تراش', 'چرخ‌دنده', 'بلبرینگ', 'فنر', 'کولیس']
+    .map((label) => [label, C.fieldIcon(label)]),
+  mechCategories: ['مته ۱۰', 'قلاویز', 'الماس برش', 'دستگاه تراش', 'چرخ‌دنده', 'بلبرینگ', 'فنر', 'کولیس']
+    .map((label) => [label, C.categoryIcon({}, label)]),
+  mechSymbols: {
+    drill: SYM['symbol-drill-bit'], tap: SYM['symbol-tap'],
+    diamond: SYM['symbol-cutting-diamond'], lathe: SYM['symbol-lathe'],
+    gear: SYM['symbol-gear'], bearing: SYM['symbol-bearing'],
+    spring: SYM['symbol-spring'], caliper: SYM['symbol-caliper'],
+    screw: SYM['symbol-screw'], thread: SYM['symbol-thread'],
+    nut: SYM['symbol-nut'], washer: SYM['symbol-washer'],
   },
 }));
 """
@@ -650,6 +771,152 @@ class FieldIconMapTest(unittest.TestCase):
         self.assertIn('window.IconFieldMap', catalog, 'فهرست از جدول نام‌محور استفاده نمی‌کند')
         self.assertIn('window.IconCategoryMap', catalog, 'جدول نماد دسته‌ها استفاده نمی‌شود')
         self.assertIn('fieldIcon', catalog, 'تابع fieldIcon باید در دسترس باشد')
+
+
+
+@unittest.skipIf(not node_available(), 'Node.js نصب نیست')
+class MechanicalSymbolTest(unittest.TestCase):
+    """۰.۲.۱۹ — نمادهای مکانیکی + درشت‌تر شدن آیکون‌های نمایش.
+
+    خواستهٔ صاحب پروژه:
+      • «به لیست آیکون‌ها چند نماد مکانیکی هم اضافه کن، مثل پیچ، مته، الماس برش، دستگاه تراش و …»
+        ⇒ هشت نماد خطی تازه (مته، قلاویز، الماس برش، دستگاه تراش، چرخ‌دنده، بلبرینگ، فنر، کولیس)
+        در همان فایل نمادها، گروه جدا «مکانیک و ماشین‌کاری» در پنجرهٔ انتخاب، کلیدواژهٔ جستجوی
+        فارسی، و نگاشت «دسته/فیلد → نماد» تا انبار مکانیکی هم آیکون درست بگیرد.
+      • «در قسمت نمایش آیکون‌ها را یکم درشت‌تر کن که واضح‌تر دیده شوند، حدود ۱۰٪ یا بیشتر»
+        ⇒ خط مشخصات (`core/spec-line.jsx`) نشان‌های ۱۲ پیکسلی را ۱۴ پیکسل (+۱۷٪) و نشان‌های
+        کادردار ۱۰ پیکسلی را ۱۲ پیکسل (+۲۰٪) می‌کشد؛ اندازهٔ چاپ هم ۱۱→۱۲.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = catalog_data()
+
+    def test_mechanical_symbols_exist_and_are_in_their_own_group(self):
+        for name in ('symbol-drill-bit', 'symbol-tap', 'symbol-cutting-diamond', 'symbol-lathe',
+                     'symbol-gear', 'symbol-bearing', 'symbol-spring', 'symbol-caliper'):
+            self.assertIn(name, self.data['symbolNames'], f'نماد مکانیکی تعریف نشده: {name}')
+        self.assertIn('مکانیک', self.data['mechGroupTitle'],
+                      'نمادهای مکانیکی باید گروه خودشان را در پنجرهٔ انتخاب داشته باشند')
+        for name in ('symbol-drill-bit', 'symbol-cutting-diamond', 'symbol-lathe',
+                     'symbol-screw', 'symbol-nut', 'symbol-thread'):
+            self.assertIn(name, self.data['mechGroupNames'],
+                          f'این نماد در گروه «مکانیک و ماشین‌کاری» نیست: {name}')
+        # همان نمادها باید در فهرست تخت/جستجو هم باشند، وگرنه در پنجرهٔ انتخاب دیده نمی‌شوند
+        self.assertFalse([n for n in self.data['mechGroupNames'] if n not in
+                          [i for i in self.data['symbolNames']]],
+                         'نماد گروه مکانیک در فایل نمادها نیست')
+
+    def test_mechanical_search_words_find_the_right_symbol(self):
+        found = self.data['mechSearches']
+        self.assertIn('symbol-drill-bit', found['drill'], 'جستجوی «مته» نتیجه ندارد')
+        self.assertIn('symbol-cutting-diamond', found['diamond'], 'جستجوی «الماس» نتیجه ندارد')
+        self.assertIn('symbol-lathe', found['lathe'], 'جستجوی «تراش» نتیجه ندارد')
+        self.assertIn('symbol-bearing', found['bearing'], 'جستجوی «بلبرینگ» نتیجه ندارد')
+        self.assertIn('symbol-spring', found['spring'], 'جستجوی «فنر» نتیجه ندارد')
+        self.assertIn('symbol-gear', found['gear'], 'جستجوی «چرخ‌دنده» نتیجه ندارد')
+        for name in ('symbol-drill-bit', 'symbol-nut', 'symbol-washer'):
+            self.assertIn(name, found['workshop'], f'جستجوی «مکانیک» نماد {name} را نمی‌آورد')
+
+    def test_mechanical_field_and_category_names_pick_a_symbol(self):
+        expected = {
+            'مته': 'symbol-drill-bit', 'قلاویز': 'symbol-tap', 'الماس': 'symbol-cutting-diamond',
+            'تراش': 'symbol-lathe', 'چرخ‌دنده': 'symbol-gear', 'بلبرینگ': 'symbol-bearing',
+            'فنر': 'symbol-spring', 'کولیس': 'symbol-caliper',
+        }
+        fields = dict(self.data['mechFields'])
+        categories = dict(self.data['mechCategories'])
+        for label, symbol in expected.items():
+            self.assertEqual(fields[label], symbol, f'فیلد «{label}» نماد مکانیکی درست نگرفت')
+        for label, symbol in zip(['مته ۱۰', 'قلاویز', 'الماس برش', 'دستگاه تراش',
+                                  'چرخ‌دنده', 'بلبرینگ', 'فنر', 'کولیس'],
+                                 ['symbol-drill-bit', 'symbol-tap', 'symbol-cutting-diamond',
+                                  'symbol-lathe', 'symbol-gear', 'symbol-bearing',
+                                  'symbol-spring', 'symbol-caliper']):
+            self.assertEqual(categories[label], symbol, f'دستهٔ «{label}» نماد مکانیکی درست نگرفت')
+
+    def test_mechanical_symbols_have_their_real_shape(self):
+        shapes = self.data['mechSymbols']
+        for key in ('drill', 'tap', 'diamond', 'lathe', 'gear', 'bearing', 'spring', 'caliper'):
+            self.assertTrue(shapes[key], f'نماد مکانیکی خالی است: {key}')
+        drill, tap = str(shapes['drill']), str(shapes['tap'])
+        self.assertIn('M9.5 7l5 4', drill, 'مته باید شیار مارپیچ (ضربدری) داشته باشد، نه خط صاف')
+        self.assertIn('l2.5 6', drill, 'مته باید نوک تیز داشته باشد')
+        self.assertIn('M9.5 8h5M9.5 11.5h5M9.5 15h5', tap,
+                      'قلاویز باید سه دندهٔ افقی روی بدنه داشته باشد')
+        self.assertNotEqual(drill, tap, 'مته و قلاویز نباید هم‌شکل باشند')
+        self.assertNotEqual(drill, str(shapes['screw']), 'مته و پیچ نباید هم‌شکل باشند')
+        diamond = str(shapes['diamond'])
+        self.assertIn('M12 3l6 6.5-6 11.5-6-11.5z', diamond, 'الماس برش باید لوزی بسته باشد')
+        self.assertIn('M6 9.5h12', diamond, 'خط کمربند الماس کشیده نشده')
+        self.assertNotEqual(diamond, str(shapes['nut']), 'الماس برش و مهره نباید هم‌شکل باشند')
+        lathe = str(shapes['lathe'])
+        self.assertIn('M2 19h20', lathe, 'دستگاه تراش باید ریل/بستر داشته باشد')
+        self.assertIn("'circle'", lathe, 'دستگاه تراش باید سه‌نظام (چرخان) داشته باشد')
+        gear = str(shapes['gear'])
+        self.assertEqual(gear.count("'circle'"), 2, 'چرخ‌دنده باید قاب و سوراخ مرکزی داشته باشد')
+        self.assertIn('M12 2.5v3.5', gear, 'چرخ‌دنده باید دندانه داشته باشد')
+        bearing = str(shapes['bearing'])
+        self.assertGreaterEqual(bearing.count("'circle'"), 6, 'بلبرینگ باید رینگ‌ها و ساچمه‌ها را نشان دهد')
+        self.assertNotEqual(bearing, str(shapes['washer']), 'بلبرینگ و واشر نباید هم‌شکل باشند')
+        self.assertNotEqual(str(shapes['spring']), str(shapes['thread']),
+                            'فنر و رزوه نباید هم‌شکل باشند')
+        self.assertIn('M2 8h20', str(shapes['caliper']), 'کولیس باید خط‌کش/ریل اندازه‌گیری داشته باشد')
+        self.assertIn("'circle'", str(shapes['caliper']), 'کولیس باید فک‌ها و قطعهٔ اندازه‌گیری‌شده را نشان دهد')
+        bodies = [str(shapes[key]) for key in ('drill', 'tap', 'diamond', 'lathe',
+                                               'gear', 'bearing', 'spring', 'caliper')]
+        self.assertEqual(len(set(bodies)), len(bodies), 'هیچ دو نماد مکانیکی نباید هم‌شکل باشند')
+
+    def test_display_icons_are_ten_percent_bigger(self):
+        """آیکون‌های جدول‌ها/ردیف‌ها باید درشت‌تر از قبل باشند (خواستهٔ صاحب پروژه)."""
+        source = code_only(SPEC_LINE)
+        self.assertIn("'w-3.5 h-3.5 shrink-0'", source,
+                      'آیکون خط مشخصات باید از ۱۲ به ۱۴ پیکسل (+۱۷٪) بزرگ شود')
+        self.assertIn("'w-3 h-3 shrink-0'", source,
+                      'آیکون نشان‌های کادردار باید از ۱۰ به ۱۲ پیکسل (+۲۰٪) بزرگ شود')
+        self.assertNotIn("'w-2.5 h-2.5 shrink-0'", source,
+                         'اندازهٔ کوچک قبلی نباید بماند')
+        self.assertIn('text-[11px]', source, 'متن خط مشخصات هم باید یک پله درشت‌تر شود')
+        self.assertIn('svgMarkup(entry.icon, 12)', source, 'اندازهٔ آیکون در چاپ هم باید بزرگ‌تر شود')
+        self.assertIn('className="w-3.5 h-3.5 shrink-0"', read(UI_COMPONENTS),
+                      'آیکون کنار برچسب فیلدهای فرم هم باید درشت‌تر شود')
+
+
+
+@unittest.skipIf(not node_available(), 'Node.js نصب نیست')
+class IconPickerRenderTest(unittest.TestCase):
+    """۰.۲.۱۹ — پنجرهٔ انتخاب آیکون واقعاً رندر می‌شود: گروه‌بندی‌شده و در جستجو.
+
+    این آزمون یک ایراد واقعی مرورگری را پوشش می‌دهد: در نسخهٔ اول گروه‌بندی، آیتم‌های گروه
+    (`[نام، کلیدواژه]`) تبدیل به شیء نمی‌شدند و `item.keywords.split(...)` استثنا می‌داد؛
+    نتیجه این بود که با کلیک روی دکمهٔ آیکون، پنجره باز نمی‌شد (در تست زنده دیده شد).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = picker_data()
+
+    def test_picker_renders_every_icon_grouped(self):
+        self.assertEqual(self.data['allCount'], self.data['total'],
+                         'همهٔ آیکون‌ها باید در نمایش گروه‌بندی‌شده رندر شوند')
+        self.assertIn('مکانیک و ماشین‌کاری', self.data['groups'],
+                      'گروه «مکانیک و ماشین‌کاری» در پنجرهٔ انتخاب رندر نمی‌شود')
+        self.assertEqual(self.data['mechOptionCount'], self.data['mechGroupCount'],
+                         'همهٔ نمادهای گروه مکانیک باید کارت آیکون داشته باشند')
+
+    def test_grouped_items_are_objects_not_raw_pairs(self):
+        """اگر گروه‌ها بدون تبدیل آرایه به شیء رندر شوند، `.split` در مرورگر می‌شکند."""
+        self.assertTrue(self.data['hasDrillInGrouped'],
+                        'نماد مته در نمایش گروه‌بندی‌شده رندر نشد (خطای tuple/object)')
+
+    def test_search_renders_a_flat_list_of_the_matching_icons(self):
+        self.assertIn('symbol-drill-bit', self.data['drillSearch'],
+                      'جستجوی «مته» در پنجرهٔ واقعی نتیجه نمی‌دهد')
+        self.assertEqual(self.data['drillGroups'], [],
+                         'در حالت جستجو نباید عنوان گروه‌ها تکرار شود')
+        for name in ('symbol-screw', 'symbol-nut', 'symbol-bearing', 'symbol-lathe'):
+            self.assertIn(name, self.data['mechSearch'],
+                          f'جستجوی «مکانیک» نماد {name} را نمی‌آورد')
 
 
 if __name__ == '__main__':

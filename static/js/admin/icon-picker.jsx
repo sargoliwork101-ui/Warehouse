@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.18
+// نسخه: 0.2.19
 // فایل: admin/icon-picker.jsx
 //
 // توضیحات کلی ماژول:
@@ -34,7 +34,30 @@ window.IconPicker = ({ open, title = 'انتخاب آیکون', hint = '', curre
 
     const catalog = window.IconCatalog;
     const items = useMemo(() => (catalog ? catalog.search(query) : []), [query]);
+    const grouped = query.trim() === '';
     if (!open || !catalog) return null;
+
+    // یک «کاشی» آیکون؛ هم در نمایش گروه‌بندی‌شده و هم در نتیجهٔ جستجو استفاده می‌شود
+    const renderItem = (item) => {
+        const selected = item.name === current;
+        return (
+            <button
+                key={item.name}
+                type="button"
+                data-icon-option={item.name}
+                title={`${item.name} — ${item.keywords}`}
+                onClick={() => onSelect && onSelect(item.name)}
+                className={`flex flex-col items-center justify-center gap-1 py-2 rounded-xl border transition ${selected
+                    ? 'bg-nexus-primary/25 border-nexus-primary text-white shadow-lg'
+                    : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white'}`}
+            >
+                <window.IconSvg name={item.name} className="w-5 h-5" />
+                <span className="text-[9px] leading-none truncate w-full text-center px-0.5">
+                    {item.keywords.split(' ')[0]}
+                </span>
+            </button>
+        );
+    };
 
     return (
         <div
@@ -81,28 +104,24 @@ window.IconPicker = ({ open, title = 'انتخاب آیکون', hint = '', curre
                     {items.length === 0 && (
                         <p className="text-sm text-gray-400 text-center py-10">آیکونی با این عبارت پیدا نشد؛ واژهٔ دیگری بنویسید.</p>
                     )}
-                    <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
-                        {items.map(item => {
-                            const selected = item.name === current;
-                            return (
-                                <button
-                                    key={item.name}
-                                    type="button"
-                                    data-icon-option={item.name}
-                                    title={`${item.name} — ${item.keywords}`}
-                                    onClick={() => onSelect && onSelect(item.name)}
-                                    className={`flex flex-col items-center justify-center gap-1 py-2 rounded-xl border transition ${selected
-                                        ? 'bg-nexus-primary/25 border-nexus-primary text-white shadow-lg'
-                                        : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white'}`}
-                                >
-                                    <window.IconSvg name={item.name} className="w-5 h-5" />
-                                    <span className="text-[9px] leading-none truncate w-full text-center px-0.5">
-                                        {item.keywords.split(' ')[0]}
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                    {/* [۰.۲.۱۹] بی‌جستجو، آیکون‌ها زیر عنوان گروهشان می‌آیند تا گروه تازهٔ «مکانیک و
+                        ماشین‌کاری» (مته، الماس برش، دستگاه تراش …) پیدا شود؛ با جستجو، فهرست تخت. */}
+                    {grouped ? catalog.GROUPS.map(group => (
+                        <div key={group.title} data-icon-group={group.title} className="mb-4">
+                            <p className="flex items-center gap-2 text-[11px] font-bold text-gray-400 mb-2">
+                                <span className="h-px flex-1 bg-white/10"></span>
+                                <span>{group.title}</span>
+                                <span className="h-px flex-1 bg-white/10"></span>
+                            </p>
+                            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
+                                {group.items.map(([name, keywords]) => renderItem({ name, keywords, group: group.title }))}
+                            </div>
+                        </div>
+                    )) : (
+                        <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
+                            {items.map(item => renderItem(item))}
+                        </div>
+                    )}
                 </div>
 
                 <div className="px-5 py-3 border-t border-white/10 bg-white/[0.02] flex items-center justify-between gap-3">

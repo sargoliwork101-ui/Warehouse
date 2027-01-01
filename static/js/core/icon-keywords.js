@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.18
+// نسخه: 0.2.19
 // فایل: core/icon-keywords.js
 //
 // توضیحات کلی ماژول:
@@ -81,6 +81,15 @@ window.IconSymbolWords = {
     'symbol-nut': 'مهره',
     'symbol-washer': 'واشر',
     'symbol-thickness': 'ضخامت ضخامت ورق',
+    // [۰.۲.۱۹] مکانیک و ماشین‌کاری (خواستهٔ صاحب پروژه: «مته، الماس برش، دستگاه تراش و …»)
+    'symbol-drill-bit': 'مته دریل سوراخ‌کاری مته‌کاری drill',
+    'symbol-tap': 'قلاویز قلاویزکاری دنده‌زنی tap',
+    'symbol-cutting-diamond': 'الماس برش تیغه الماسه سنگ‌بری diamond cutter',
+    'symbol-lathe': 'تراش دستگاه تراش تراشکاری lathe',
+    'symbol-gear': 'چرخ‌دنده چرخ دنده دنده gear cog',
+    'symbol-bearing': 'بلبرینگ یاتاقان bearing',
+    'symbol-spring': 'فنر spring',
+    'symbol-caliper': 'کولیس اندازه‌گیری گیره caliper',
 };
 
 // ── ۲) از نام/برچسب دستهٔ قطعه به نماد همان قطعه ────────────────────────────────────────────────
@@ -108,6 +117,15 @@ window.IconCategoryMap = [
     [['مهره', 'nut'], 'symbol-nut'],
     [['واشر', 'washer', 'shim'], 'symbol-washer'],
     [['رزوه', 'thread'], 'symbol-thread'],
+    // [۰.۲.۱۹] دسته‌های مکانیکی هم نماد خودشان را می‌گیرند
+    [['مته', 'drill'], 'symbol-drill-bit'],
+    [['قلاویز', 'tap'], 'symbol-tap'],
+    [['الماس', 'diamond', 'سنگ برش'], 'symbol-cutting-diamond'],
+    [['تراش', 'lathe'], 'symbol-lathe'],
+    [['چرخ دنده', 'چرخ‌دنده', 'دنده', 'gear'], 'symbol-gear'],
+    [['بلبرینگ', 'یاتاقان', 'bearing'], 'symbol-bearing'],
+    [['فنر', 'spring'], 'symbol-spring'],
+    [['کولیس', 'caliper'], 'symbol-caliper'],
     [['مقاومت', 'resistor', 'rheostat', 'پتانسیومتر', 'potentiometer'], 'symbol-resistor'],
     [['خازن', 'capacitor', 'کاپاسیتور'], 'symbol-capacitor'],
     [['سلف', 'inductor', 'choke', 'کویل', 'coil'], 'symbol-inductor'],
@@ -147,6 +165,15 @@ window.IconFieldMap = [
     [['واشر', 'washer', 'shim'], 'symbol-washer'],
     [['قطر', 'diameter', 'سایز', 'size'], 'diameter'],
     [['ضخامت', 'thickness'], 'symbol-thickness'],
+    // [۰.۲.۱۹] فیلدهایی که کاربر در انبار مکانیکی می‌سازد (مته، قلاویز، بلبرینگ، فنر …)
+    [['مته', 'drill'], 'symbol-drill-bit'],
+    [['قلاویز', 'tap'], 'symbol-tap'],
+    [['الماس', 'diamond'], 'symbol-cutting-diamond'],
+    [['تراش', 'lathe'], 'symbol-lathe'],
+    [['چرخ‌دنده', 'چرخ دنده', 'دنده', 'gear'], 'symbol-gear'],
+    [['بلبرینگ', 'یاتاقان', 'bearing'], 'symbol-bearing'],
+    [['فنر', 'spring'], 'symbol-spring'],
+    [['کولیس', 'caliper'], 'symbol-caliper'],
     [['توان', 'وات', 'watt', 'قدرت'], 'symbol-power'],
     [['ولتاژ', 'ولت', 'voltage', 'vdc'], 'symbol-voltage'],
     [['جریان', 'آمپر', 'current', 'ampere'], 'symbol-current'],
