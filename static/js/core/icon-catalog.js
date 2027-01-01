@@ -1,5 +1,5 @@
 // ====================================================================================================
-// نسخه: 0.2.23
+// نسخه: 0.2.24
 // فایل: core/icon-catalog.js
 //
 // توضیحات کلی ماژول:
@@ -393,7 +393,8 @@ window.IconCatalog = (() => {
         return FLAT.filter(item => words.every(word => item.haystack.includes(word)));
     };
 
-    const exists = (name) => FLAT.some(item => item.name === normalize(name));
+    const exists = (name) => FLAT.some(item => item.name === normalize(name))
+        || !!(window.CustomIcons && window.CustomIcons.exists(normalize(name)));
 
     // [تگ: آیکون از نام فیلد] جدول «نام فیلد → آیکون» در `core/icon-keywords.js` است.
     //   خواستهٔ صاحب پروژه (۰.۲.۱۷): «آیکون برای مواردی مثل توان، نوع، ضخامت، قطر، نوع رزوه پیچ،
@@ -436,6 +437,10 @@ window.IconCatalog = (() => {
 
     // [چاپ] همان آیکون به شکل رشتهٔ SVG برای گزارش‌های HTML (بدون React و بدون شبکه)
     const svgMarkup = (name, size = 14) => {
+        const customName = String(name || '').toLowerCase();
+        if (customName.indexOf('custom:') === 0) {
+            return window.CustomIcons ? window.CustomIcons.svgMarkup(customName, size) : '';
+        }
         const symbols = window.IconSymbols || null;
         const shapesOf = (node) => node.map(([tag, attrs]) => '<' + tag + ' ' + Object.entries(attrs)
             .map(([attr, value]) => attr + '="' + value + '"').join(' ') + ' />').join('');
@@ -461,7 +466,11 @@ window.IconCatalog = (() => {
         GROUPS, LIST_DEFAULTS, LIST_LABELS, FLAT,
         normalize, search, exists, listIcon, categoryIcon, svgMarkup, symbolFor, LEGACY_GENERIC,
         fieldIcon, FIELD_ICONS, CATEGORY_SYMBOLS,
-        labelOf: (name) => (FLAT.find(item => item.name === normalize(name)) || {}).keywords || name,
+        labelOf: (name) => {
+            const custom = window.CustomIcons && window.CustomIcons.get(normalize(name));
+            if (custom) return custom.label;
+            return (FLAT.find(item => item.name === normalize(name)) || {}).keywords || name;
+        },
         total: FLAT.length,
     };
 })();

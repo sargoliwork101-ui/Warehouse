@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.2.23
+# نسخه: 0.2.24
 # فایل: routes.py
 # تهیه کننده: ------
 # توضیحات کلی فایل:
@@ -33,6 +33,7 @@ from server.routes.routes_admin import register_admin_routes
 from server.routes.routes_warehouses import register_warehouse_routes
 from server.routes.routes_backup import register_backup_routes
 from server.routes.routes_print_settings import register_print_settings_routes
+from server.routes.routes_icons import register_icon_routes
 from server.core.cors_policy import install_cors
 from server.core.precompiled import register_precompiled_static
 
@@ -70,3 +71,4 @@ def register_routes(app, server_state):
     register_warehouse_routes(app, server_state)
     register_backup_routes(app, server_state)
     register_print_settings_routes(app, server_state)
+    register_icon_routes(app, server_state)

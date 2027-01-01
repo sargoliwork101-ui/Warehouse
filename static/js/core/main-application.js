@@ -27,7 +27,7 @@ const { useState, useEffect, useCallback, useMemo, useRef } = React;
 // نسخهٔ نمایش‌داده‌شده در پایین سایدبار (۰.۱۸۳). درخواست صاحب پروژه: «هر بار ورژن می‌دی عددشو
 // اصلاح کن»؛ تستر Tester/test_sidebar_footer.py این عدد را با هدر همهٔ فایل‌های نسخه‌دار و بج
 // README مقایسه می‌کند، پس اگر در آپدیت بعدی فراموش شود، مجموعهٔ تست قرمز می‌شود.
-const APP_VERSION = '0.2.23';
+const APP_VERSION = '0.2.24';
 
 // ----------------------------------------------------------------------------------------------------
 // [تگ: کامپوننت اصلی (App)]
@@ -197,6 +197,11 @@ const App = () => {
     check(); const i = setInterval(check, 5000); return () => clearInterval(i); 
   }, []);
   
+  // آیکون‌های سفارشی فقط پس از ورود خوانده می‌شوند و با خروج از حافظه پاک می‌شوند.
+  useEffect(() => {
+    if (window.CustomIcons) window.CustomIcons.activate(user);
+  }, [user]);
+
   // ۴. دریافت تنظیمات پس از ورود (این مسیر توکن لازم دارد؛ قبل از ورود ۴۰۱ می‌شود)
   useEffect(() => {
     if (!user) return undefined;
@@ -446,7 +451,7 @@ const App = () => {
                   ? <InventoryPage />
                   : (window.ModuleLockedPage && <window.ModuleLockedPage moduleKey="inventory" status={licenseStatus} onActivated={onLicenseActivated} />))}
                 {activeTab === 'users' && hasPerm('users') && <UsersPage serverStatus={serverStatus} user={user} />}
-                {activeTab === 'management' && hasPerm('management') && <ManagementPage globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} projectConfig={projectConfig} onProjectConfigUpdate={setProjectConfig} />}
+                {activeTab === 'management' && hasPerm('management') && <ManagementPage globalConfig={globalConfig} onConfigUpdate={setGlobalConfig} projectConfig={projectConfig} onProjectConfigUpdate={setProjectConfig} canManage={user.role === 'admin'} />}
                 {activeTab === 'backup' && hasPerm('backup') && <BackupPage />}
                 {activeTab === 'projects' && hasPerm('projects') && (hasLicenseModule('projects')
                   ? <ProjectsPage user={user} serverStatus={serverStatus} globalConfig={globalConfig} projectConfig={projectConfig} />

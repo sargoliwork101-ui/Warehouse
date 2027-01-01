@@ -298,6 +298,12 @@ CREATE TABLE print_settings (
     username TEXT PRIMARY KEY, settings_json TEXT NOT NULL,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE custom_icons (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    svg_text TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 

@@ -222,7 +222,8 @@ window.useAdminManagementLogic = ({ globalConfig, onConfigUpdate, scope = 'parts
     };
 
     const applyIcon = (name) => {
-        if (selectedType && name && window.IconCatalog && window.IconCatalog.exists(name)) {
+        const customIcon = window.CustomIcons && window.CustomIcons.exists(name);
+        if (selectedType && name && window.IconCatalog && (window.IconCatalog.exists(name) || customIcon)) {
             if (iconPicker.scope === 'category') {
                 setConfig(previous => ({ ...previous, [selectedType]: { ...previous[selectedType], icon: name } }));
             } else if (iconPicker.listName) {

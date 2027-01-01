@@ -15,7 +15,8 @@
 | **۰.۲۱ (نسخهٔ جامع)** | هدر `routes.py` و `services.py` | **مهاجرت کامل از SQLite به MySQL**، ۳۷ اندپوینت API، نرخ لحظه‌ای دلار از TGJU با کش، Watchdog خاموش‌کردن سرور، بک‌آپ/بازیابی با `mysqldump`، تنظیمات سرور از داخل پنل ادمین |
 | **۰.۲۳** | هدر `database.py` = ۰.۲۳، نسخهٔ README = ۰.۲۳ | **ماژول پروژه‌ها (BOM):** تعریف/کپی پروژه، قطعات پروژه، محاسبهٔ بهای تمام‌شده، بررسی کسری، کسر گروهی، هزینه‌های جانبی، خروجی PyInstaller با نام `NexusWarehouse` |
 | **۰.۲۳ (تاریخی)** | — | نسخهٔ جاری در زمان خودش در شاخهٔ `arena/a9d6ac2c-warehouse`؛ فقط مستندسازی، بدون تغییر کد |
-| **۰.۲.۲۳ (جاری)** | `server/core/{project_categories,project_codes,db_migrations}.py`، `server/routes/routes_projects.py`، `static/js/projects/list.js` و خروجی کامپایل‌شده، بج README و `APP_VERSION` = ۰.۲.۲۳ | **رفع ناسازگاری‌های لبه‌ای دسته‌ها و کد پروژه:** config خالی با دستهٔ پیش‌فرض هماهنگ می‌شود، فیلد الزامیِ پنهان جلوی ذخیره را نمی‌گیرد و یکتایی کد برای ردیف‌های lowercase قدیمی هم اعمال می‌شود |
+| **۰.۲.۲۴ (جاری)** | `server/core/{custom_icons,database,db_migrations}.py`، `server/routes/routes_icons.py`، `static/js/core/{custom-icons,icon-catalog,icon-svg}.js` و `static/js/admin/icon-picker.jsx` | **آیکون SVG شخصی امن:** آپلود محدود و sanitizer، شناسهٔ پایدار در دیتابیس، نمایش در picker و چاپ، مدیریت فقط برای ادمین و شامل‌شدن در بک‌آپ کامل |
+| **۰.۲.۲۳** | `server/core/{project_categories,project_codes,db_migrations}.py`، `server/routes/routes_projects.py`، `static/js/projects/list.js` و خروجی کامپایل‌شده، بج README و `APP_VERSION` = ۰.۲.۲۳ | **رفع ناسازگاری‌های لبه‌ای دسته‌ها و کد پروژه:** config خالی با دستهٔ پیش‌فرض هماهنگ می‌شود، فیلد الزامیِ پنهان جلوی ذخیره را نمی‌گیرد و یکتایی کد برای ردیف‌های lowercase قدیمی هم اعمال می‌شود |
 | **۰.۲.۲۲** | `server/core/{config,db_migrations,warehouses}.py`، `server/routes/routes_admin.py`، `static/js/{admin,entry,core/user-guide.jsx}` | **انتقال آدرس‌های `General.locations` به مدل انبارها:** migration `015_move_general_locations` آدرس‌های قدیمی را بدون تکرار به «انبار اصلی» می‌آورد و سپس کلید قدیمی را از تنظیمات فعال حذف می‌کند |
 | **۰.۲.۲۱** | `server/core/{config,database,db_migrations,project_categories}.py`، `server/routes/{routes_admin,routes_projects}.py`، `static/js/{admin,projects,core}`، بج README و `APP_VERSION` = ۰.۲.۲۱ | **دسته‌ها و لیست‌های مستقل پروژه:** دستهٔ پیش‌فرض `PRJ` و انتقال پروژه‌های موجود به آن، مدیریت موازی دسته/لیست پروژه، پیشوند سراسری یکتا و اصلاح کد با حفظ نه رقم |
 | **۰.۲.۲۰** | `static/js/core/spec-line.jsx`، `static/js/core/ui-components.js`، `Tester/test_list_icons.py`، بج README و `APP_VERSION` = ۰.۲.۲۰ | **بازگشت چیدمان قبلی:** آیکون خط مشخصات دوباره ۱۲ پیکسل و نشان‌های کادردار ۱۰ پیکسل؛ متن خط مشخصات ۱۰ پیکسل و متن نشان ۹ پیکسل، آیکون برچسب فرم ۱۲ پیکسل و اندازهٔ چاپ ۱۱ پیکسل. نمادهای مکانیکی و گروه‌بندی پنجرهٔ انتخاب دست‌نخورده ماندند — جزئیات در «تغییرات» |
@@ -46,6 +47,21 @@
 ---
 
 ## تغییرات
+
+### ۰.۲.۲۴ — 2026-12-28 — آیکون SVG شخصی امن
+
+**درخواست و تصمیم:** انتخاب فقط از catalog داخلی معادل آیکون سفارشی نبود؛ نسخهٔ امن SVG با آپلود محدود، شناسهٔ پایدار و مدیریت ادمین اجرا شد.
+
+**تغییرات:**
+- جدول `custom_icons` و migration idempotent `016_custom_icons` در دیتابیس؛ چون `mysqldump` کل دیتابیس را بدون فیلتر جدول می‌گیرد، آیکون‌ها در بک‌آپ و بازیابی همراه بقیهٔ داده‌ها هستند.
+- `server/core/custom_icons.py`: سقف ۱۲۸ کیلوبایت، parser و allowlist برای شکل‌های برداری ساده، حذف script/event/href/ارجاع خارجی و تولید شناسهٔ تصادفی پایدار؛ SVG خام مستقیماً در UI یا چاپ استفاده نمی‌شود.
+- `routes_icons.py`: `GET /api/icons` برای نمایش، `POST /api/icons/upload` و `DELETE /api/icons/<id>` فقط با نقش فعلی `admin`؛ حذف آیکونی که هنوز در config استفاده شده با وضعیت 409 رد می‌شود.
+- پنجرهٔ انتخاب گروه «آیکون‌های سفارشی» و کنترل آپلود/حذف برای ادمین دارد؛ `IconSvg` و `IconCatalog.svgMarkup` همان shape پاک‌شده را برای React و چاپ می‌سازند. دارایی کامپایل‌شده به بستهٔ آفلاین اضافه شد.
+- راهنمای کاربر به محدودیت SVG، دسترسی ادمین و حضور آیکون‌ها در بک‌آپ به‌روز شد.
+
+**تست‌ها:** `Tester/test_custom_icons.py` امنیت sanitizer، محدودیت حجم، API ادمین/اپراتور، شناسه و حذف مصرف‌شده، migration، رندر React، خروجی چاپ و کنترل‌های UI را می‌آزماید. تست‌های هدفمند ۱۴۸ مورد سبز بودند. اجرای کامل نهایی: **۱۲۶۶ تست، ۱۲۶۳ موفق، ۳ ردشدهٔ محیطی، بدون شکست یا خطای اجرا** (لاگ: `/tmp/warehouse-custom-icons-suite-final.log`). MySQL واقعی و بازیابی واقعی `mysqldump` در این محیط آزمایش نشد؛ مسیر بک‌آپ همان دامپ کامل دیتابیس است.
+
+**نسخه:** فایل‌های نسخه‌دار، بج README، `APP_VERSION` و جدول تاریخچه به `0.2.24`.
 
 ### ۰.۲.۲۳ — 2026-12-28 — هم‌راستایی دسته‌ها، کد پروژه و اعتبارسنجی
 

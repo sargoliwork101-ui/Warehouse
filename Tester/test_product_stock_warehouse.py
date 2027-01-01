@@ -158,7 +158,7 @@ class ProductWarehouseMigrationTest(unittest.TestCase):
     def test_migration_is_registered(self):
         names = [name for name, _ in db_migrations.MIGRATIONS]
         self.assertIn("013_product_stock_warehouse", names)
-        self.assertEqual(names[-1], "015_move_general_locations", "مهاجرت انتقال آدرس‌های General باید آخرین باشد")
+        self.assertEqual(names[-1], "016_custom_icons", "جدول آیکون‌های سفارشی باید آخرین migration باشد")
 
     def test_old_total_moves_into_main_warehouse_with_document(self):
         # حالت نسخهٔ قبل: فقط عدد کل، بدون هیچ ردیف انبار

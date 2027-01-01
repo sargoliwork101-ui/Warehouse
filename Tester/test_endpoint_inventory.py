@@ -88,6 +88,9 @@ EXPECTED = [
     ("/api/projects/duplicate/<int:id>", ('POST',), "duplicate_project"),
     ("/api/print-settings", ('GET',), "get_print_settings"),
     ("/api/print-settings", ('POST',), "save_print_settings"),
+    ("/api/icons", ('GET',), "list_icons"),
+    ("/api/icons/upload", ('POST',), "upload_icon"),
+    ("/api/icons/<icon_id>", ('DELETE',), "delete_icon"),
     # ۰.۱۶۹: دروازهٔ لایسنس (routes_license.py) — وضعیت/فعال‌سازی/بازنشانی رمز مدیر اصلی
     ("/api/license/status", ('GET',), "license_status"),
     ("/api/license/activate", ('POST',), "license_activate"),
@@ -128,7 +131,7 @@ class EndpointInventoryTest(unittest.TestCase):
         self.assertEqual(duplicates, [], f"نام تابع تکراری: {duplicates}")
 
     def test_route_count_is_stable(self):
-        self.assertEqual(len(current_routes()), 72)
+        self.assertEqual(len(current_routes()), 75)
 
     def test_routes_py_is_only_wiring(self):
         """routes.py باید فقط سیم‌کشی باشد؛ هیچ اندپوینتی داخلش تعریف نشود."""
@@ -147,6 +150,7 @@ class EndpointInventoryTest(unittest.TestCase):
             "server/routes/routes_admin.py": "register_admin_routes",
             "server/routes/routes_backup.py": "register_backup_routes",
             "server/routes/routes_print_settings.py": "register_print_settings_routes",
+            "server/routes/routes_icons.py": "register_icon_routes",
         }
         for filename, func in modules.items():
             with open(os.path.join(ROOT, filename), encoding="utf-8") as fh:

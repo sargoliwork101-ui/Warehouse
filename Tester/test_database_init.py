@@ -48,7 +48,7 @@ class DatabaseInitTest(unittest.TestCase):
     def test_all_tables_are_created(self):
         database.init_db()
         expected = {"users", "parts", "purchase_log", "contacts", "app_config",
-                    "migrations", "projects", "project_bom", "project_costs", "entry_receipts"}
+                    "migrations", "projects", "project_bom", "project_costs", "entry_receipts", "custom_icons"}
         self.assertTrue(expected.issubset(self.tables()), f"جدول‌های ساخته‌نشده: {expected - self.tables()}")
 
     def test_adds_part_description_to_legacy_table_without_losing_data(self):

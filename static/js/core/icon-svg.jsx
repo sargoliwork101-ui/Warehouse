@@ -1,14 +1,7 @@
 // ====================================================================================================
-// نسخه: 0.2.23
+// نسخه: 0.2.24
 // فایل: core/icon-svg.jsx
-//
-// توضیحات کلی ماژول:
-// رندر مشترک آیکون برای همهٔ صفحه‌ها (خواستهٔ صاحب پروژه: آیکون‌هایی که انتخاب می‌شوند باید
-// «در برنامه دیده شوند»، نه فقط در پنجرهٔ انتخاب).
-//   • `<window.IconSvg name="zap" />` دادهٔ آیکون لوکال را به SVG واقعی تبدیل می‌کند.
-//   • چرا `data-lucide` نه؟ لوکال تگ `<i>` را با `<svg>` جایگزین می‌کند و React هنگام رندر
-//     مجدد همان گره با خطای removeChild می‌شکند (اشکال ۰.۱۰۵)؛ اینجا هیچ دست‌کاری DOM نمی‌شود.
-//   • این فایل هیچ درخواست شبکه‌ای ندارد و پیش از همهٔ صفحه‌ها بارگذاری می‌شود.
+// رندر مشترک آیکون برای همهٔ صفحه‌ها؛ آیکون سفارشی فقط از shape پاک‌شدهٔ سرور خوانده می‌شود.
 // ====================================================================================================
 
 const iconSvgLookup = {};
@@ -19,7 +12,6 @@ const iconSvgKebab = (name) => String(name || '')
     .toLowerCase();
 
 const iconSvgFind = (name) => {
-    // [۰.۲.۱۵] نمادهای خطی الکترونیک (core/icon-symbols.js) بر کتابخانهٔ عمومی مقدم‌اند
     const symbols = window.IconSymbols || null;
     if (symbols && name && symbols[name]) return symbols[name];
     const library = (window.lucide && window.lucide.icons) || null;
@@ -34,7 +26,40 @@ const iconSvgFind = (name) => {
     return key ? library[key] : null;
 };
 
+const customIconShapeNode = (node, index) => {
+    const children = (node.children || []).map(customIconShapeNode);
+    return React.createElement(node.tag, { key: index, ...node.attrs }, children);
+};
+
 window.IconSvg = ({ name, className = 'w-4 h-4' }) => {
+    const [, setCustomIconRevision] = React.useState(0);
+    React.useEffect(() => {
+        const custom = window.CustomIcons;
+        if (!name || String(name).indexOf('custom:') !== 0 || !custom || !custom.subscribe) return undefined;
+        return custom.subscribe(() => setCustomIconRevision(revision => revision + 1));
+    }, [name]);
+
+    const custom = window.CustomIcons;
+    const shape = custom && name ? custom.shapeFor(name) : null;
+    if (shape) {
+        return (
+            <svg
+                viewBox={shape.viewBox}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={className}
+                aria-hidden="true"
+                data-icon-name={name}
+                data-custom-icon="true"
+            >
+                {shape.nodes.map(customIconShapeNode)}
+            </svg>
+        );
+    }
+
     const node = iconSvgFind(name);
     if (!node) return <span className={className} aria-hidden="true"></span>;
     return (

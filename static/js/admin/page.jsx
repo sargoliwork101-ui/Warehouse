@@ -63,7 +63,7 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message }) => {
     );
 };
 
-const ManagementPage = ({ globalConfig, onConfigUpdate, projectConfig, onProjectConfigUpdate }) => {
+const ManagementPage = ({ globalConfig, onConfigUpdate, projectConfig, onProjectConfigUpdate, canManage = false }) => {
     const [configScope, setConfigScope] = useState('parts');
     const projectCategories = projectConfig || {};
     const activeConfig = configScope === 'projects' ? projectCategories : (globalConfig || {});
@@ -117,6 +117,7 @@ const ManagementPage = ({ globalConfig, onConfigUpdate, projectConfig, onProject
                 current={iconPicker.open ? currentIconName() : ''}
                 onSelect={applyIcon}
                 onClose={closeIconPicker}
+                canManage={canManage}
             />
             <CustomModal 
                 isOpen={renameModal.open} 

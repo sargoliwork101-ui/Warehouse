@@ -1,5 +1,5 @@
 # ==============================================================================
-# نسخه: 0.2.23 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
+# نسخه: 0.2.24 (مهاجرت کامل به MySQL - به همراه ماژول پروژه‌ها)
 # فایل: database.py
 # تهیه کننده: ------
 # توضیح توابع و ماژول های استفاده شده در برنامه:
@@ -20,6 +20,7 @@ from server.core.config import DB_CONFIG, BASE_DIR, legacy_component_config
 import server.core.db_secrets as db_secrets
 from server.core.auth_utils import hash_password
 from server.core.db_migrations import ensure_column_safe, run_migrations
+from server.core.custom_icons import custom_icon_table_ddl
 
 logger = logging.getLogger(__name__)
 
@@ -252,6 +253,10 @@ def init_db():
             settings_json LONGTEXT NOT NULL,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;''')
+
+        # آیکون‌های سفارشی در خود دیتابیس می‌مانند؛ بنابراین بک‌آپ mysqldump
+        # بدون هیچ فهرست جدول اختصاصی، آنها را هم با بازیابی شامل می‌کند.
+        cursor.execute(custom_icon_table_ddl(is_mysql=True))
 
         # ۶. ایجاد جدول مدیریت نسخه‌های دیتابیس (Migration Tracking)
         cursor.execute('''CREATE TABLE IF NOT EXISTS migrations (

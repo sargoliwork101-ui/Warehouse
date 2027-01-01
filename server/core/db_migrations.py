@@ -19,6 +19,7 @@ from typing import Any
 from server.core.product_stock import opening_balances as product_opening_balances
 from server.core.warehouse_stock import opening_balances, reconcile_with_totals
 from server.core.warehouses import import_legacy_addresses, retire_general_locations
+from server.core.custom_icons import custom_icon_table_ddl
 
 logger = logging.getLogger(__name__)
 
@@ -669,6 +670,16 @@ def _migration_015_move_general_locations(conn, is_mysql: bool) -> None:
         cursor.close()
 
 
+def _migration_016_custom_icons(conn, is_mysql: bool) -> None:
+    """جدول آیکون‌های سفارشیِ امن؛ بدون نوشتن در تنظیمات کاربر."""
+    cursor = conn.cursor()
+    try:
+        cursor.execute(custom_icon_table_ddl(is_mysql=is_mysql))
+        conn.commit()
+    finally:
+        cursor.close()
+
+
 MIGRATIONS = (
     ("001_core_indexes", _migration_001_core_indexes),
     ("002_part_code_counters", _migration_002_part_code_counters),
@@ -685,6 +696,7 @@ MIGRATIONS = (
     ("013_product_stock_warehouse", _migration_013_product_stock_warehouse),
     ("014_project_categories", _migration_014_project_categories),
     ("015_move_general_locations", _migration_015_move_general_locations),
+    ("016_custom_icons", _migration_016_custom_icons),
 )
 
 
